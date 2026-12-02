@@ -6,6 +6,7 @@ on:
   pull_request:
   push:
     branches: [main, develop]
+  workflow_dispatch:        # Actions 탭에서 [Run workflow] 로 직접 돌릴 수 있게
 
 permissions:
   contents: read
@@ -52,3 +53,18 @@ jobs:
           name: test-report
           path: build/reports/tests/test
           retention-days: 7
+
+      # 실패해도 합치기를 막지는 않는다(혼자 합치는 방식). 대신 무엇을 하면 되는지 결과 화면에 안내한다
+      - name: 실패 안내
+        if: failure()
+        run: |
+          echo "::error::빌드 또는 시험이 실패했습니다. 아래 안내를 확인하세요."
+          {
+            echo "## ❌ CI 실패 — 확인 부탁"
+            echo ""
+            echo "1. 위 **빌드와 시험** 단계를 펼쳐 \`FAILED\` 줄을 찾는다(어느 시험이 왜 실패했는지 나온다)."
+            echo "2. 자세한 결과는 이 화면 아래 **Artifacts → test-report** 를 받아 \`index.html\` 을 연다."
+            echo "3. 내 변경 때문이면 고쳐서 다시 push한다. 내 PC에서는 \`./gradlew test\` 로 같은 시험을 돌릴 수 있다."
+            echo "4. 원인을 모르겠거나 내 변경과 상관없어 보이면 **슬랙에 PR 링크와 함께 \"CI 실패, 확인 부탁\"** 을 남긴다."
+            echo "5. 빨간 X인 채로 합쳤다면 반드시 슬랙에 알린다(develop을 받은 팀원의 시험이 깨질 수 있다)."
+          } >> "$GITHUB_STEP_SUMMARY"
