@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | 이 README | 무엇을 만드는지, 폴더 구조, 누가 무엇을 맡는지 | 5분 |
 | 2 | [DEVELOPMENT.md](DEVELOPMENT.md) | 내 PC에서 실행하기, 비밀값, DB 계정, DB 구조 바꾸는 법, 시험 | 15분 + 첫 실행 |
-| 3 | [CONTRIBUTING.md](CONTRIBUTING.md) | 브랜치 → 커밋 → PR → 리뷰 → 합치기 (Git이 처음이면 이 문서대로 따라 하기) | 10분 |
+| 3 | [CONTRIBUTING.md](CONTRIBUTING.md) | 브랜치 → 커밋 → PR → 합치기 (Git이 처음이면 이 문서대로 따라 하기) | 10분 |
 | 4 | [AGENTS.md](AGENTS.md) | 팀 공통 규칙. **AI 도구(Claude Code, Codex, Cursor 등)도 이 파일을 읽고 따릅니다** | 5분 |
 
 ## 무엇을 만드나

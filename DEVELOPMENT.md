@@ -129,7 +129,7 @@ class StdCodeLoadTests {
 
 - 시험끼리 같은 DB를 쓰므로, 다른 시험이 넣은 데이터에 기대지 않게 쓴다(내가 넣은 데이터로만 확인).
 - `TestMedicodeApplication` 의 main 을 실행하면 `.env` 없이 임시 DB로 앱을 띄울 수 있다(끄면 데이터 사라짐, 시연 비밀번호는 `test-only-password`).
-- PR을 올리면 GitHub Actions(`.github/workflows/ci.yml`)가 같은 시험을 GitHub 서버에서 돌린다. **빨간 X가 뜨면 합치지 않는다.**
+- PR을 올리면 GitHub Actions(`.github/workflows/ci.yml`)가 같은 시험을 GitHub 서버에서 돌린다. **빨간 X가 뜨면 원인을 확인하고, 모르겠으면 슬랙에 "CI 실패, 확인 부탁"을 남긴다.**
 
 지금 있는 시험: 앱 시작·마이그레이션 적용, 시연 계정 생성, 로그인 성공·실패 기록, 비로그인 차단, 담당자의 관리자 화면 접근 차단, 감사 이력 수정·삭제 차단.
 
