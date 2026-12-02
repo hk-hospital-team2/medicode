@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · MediCode'">MediCode</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<!-- 위쪽 띠: 시스템 이름, 가상 병원 표기, 로그인한 사람 -->
+<header th:fragment="topbar" class="topbar">
+    <a class="brand" th:href="@{/}">MediCode</a>
+    <span class="hospital" th:text="${hospitalLabel}">가상 병원</span>
+    <span class="spacer"></span>
+    <span sec:authorize="isAuthenticated()" class="who">
+        <span sec:authentication="name">user</span>
+        (<span sec:authorize="hasRole('STAFF')">담당자</span><span sec:authorize="hasRole('APPROVER')">승인자</span><span sec:authorize="hasRole('ADMIN')">관리자</span>)
+    </span>
+    <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post" class="inline">
+        <button type="submit" class="link">로그아웃</button>
+    </form>
+</header>
+
+<!-- 왼쪽 메뉴: 역할별로 보이는 메뉴가 다르다(권한 검사는 서버에서 따로 한다) -->
+<nav th:fragment="menu" class="menu">
+    <a th:href="@{/}">대시보드</a>
+    <a th:href="@{/items}">품목 마스터</a>
+    <a th:href="@{/checks}">점검 결과</a>
+    <a sec:authorize="hasAnyRole('APPROVER','ADMIN')" th:href="@{/approvals}">승인함</a>
+    <a th:href="@{/std-codes}">표준코드 검색</a>
+    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/loads}">데이터 적재</a>
+    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/audit}">감사 이력</a>
+</nav>
+
+<!-- 아래쪽 띠 -->
+<footer th:fragment="footer" class="footer">
+    일산병원 공개 자료를 모델로 한 가상 병원입니다. 공개 자료의 저작권은 병원에 있으며 팀 내부 학습용으로만 사용합니다.
+</footer>
+
+</body>
+</html>

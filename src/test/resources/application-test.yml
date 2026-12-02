@@ -1,0 +1,9 @@
+# test: 자동 시험(./gradlew test, GitHub Actions)
+# DB 주소·계정은 Testcontainers 가 시험용 컨테이너 것으로 자동으로 넣는다(TestcontainersConfiguration).
+# 연습 데이터(db/seed)는 쓰지 않는다. 시험에 필요한 데이터는 각 시험이 직접 넣는다.
+spring:
+  flyway:
+    out-of-order: false     # 시험·CI는 번호 순서를 엄격하게 본다
+logging:
+  level:
+    org.testcontainers: INFO

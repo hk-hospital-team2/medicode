@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('대시보드')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <h1>대시보드</h1>
+        <p class="muted">뼈대 단계입니다. 표준코드 적재와 품목 병합이 끝나면 숫자가 채워집니다.</p>
+        <section class="cards">
+            <div class="card"><div class="label">원내코드 수</div><div class="value">—</div></div>
+            <div class="card"><div class="label">공식 코드 연결률</div><div class="value">—</div></div>
+            <div class="card"><div class="label">미처리 점검 결과</div><div class="value">—</div></div>
+            <div class="card"><div class="label">승인 대기</div><div class="value">—</div></div>
+        </section>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

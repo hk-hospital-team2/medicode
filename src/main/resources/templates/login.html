@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('로그인')}"></head>
+<body class="login-page">
+<main class="login-box">
+    <h1>MediCode</h1>
+    <p class="sub">병원 약품 품목 마스터 정합성 점검</p>
+    <p class="hospital-note" th:text="${hospitalLabel}">가상 병원</p>
+
+    <div th:if="${param.error != null and param.error[0] == 'locked'}" class="alert">
+        로그인 실패가 여러 번 있어 잠시 잠겼습니다. 10분 뒤 다시 시도하세요.
+    </div>
+    <div th:if="${param.error != null and param.error[0] != 'locked'}" class="alert">
+        아이디 또는 비밀번호가 맞지 않습니다.
+    </div>
+    <div th:if="${param.logout}" class="info">로그아웃했습니다.</div>
+
+    <form th:action="@{/login}" method="post">
+        <label>아이디 <input type="text" name="username" autocomplete="username" required autofocus></label>
+        <label>비밀번호 <input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">로그인</button>
+    </form>
+    <p class="note">계정은 관리자가 발급합니다.</p>
+</main>
+</body>
+</html>

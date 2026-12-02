@@ -1,0 +1,78 @@
+# MediCode 설정
+# 비밀값(DB 비밀번호, 시연 계정 비밀번호, API 키)은 이 파일에 적지 않는다.
+# 프로젝트 폴더의 .env 한 곳에만 두고, 여기서는 ${이름} 으로 가져다 쓴다. (.env.example 참고)
+#
+# 프로필
+#   local(기본) : 내 PC. Docker DB(3309)에 앱 계정으로 접속, 연습 데이터(db/seed) 사용
+#   test        : 자동 시험. 시험마다 새 DB 컨테이너(Testcontainers). src/test/resources/application-test.yml
+
+spring:
+  config:
+    import: optional:file:.env[.properties]   # 프로젝트 폴더에서 실행해야 .env 를 찾는다
+  application:
+    name: medicode
+  profiles:
+    default: local
+  flyway:
+    locations: classpath:db/migration        # 테이블 구조 변경 파일(규칙: DEVELOPMENT.md 3절)
+  batch:
+    job:
+      enabled: false                      # 앱이 뜰 때 자동 작업이 저절로 돌지 않게 한다
+    jdbc:
+      initialize-schema: never            # Batch 기록 테이블은 Flyway 마이그레이션이 만든다
+  thymeleaf:
+    cache: false
+  servlet:
+    multipart:
+      max-file-size: 100MB                # 표준코드 CSV(약 55MB) 업로드
+      max-request-size: 100MB
+
+server:
+  port: 8081   # 8080은 다른 프로젝트와 겹치기 쉬워 피한다
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true   # record 생성자에 열 이름으로 매핑
+
+medicode:
+  data-dir: ./data/raw
+  hospital-label: 일산병원 공개 자료를 모델로 한 가상 병원
+  # 시연 계정. 회원가입 화면은 없다(MDC-001: 계정은 관리자가 발급). 비밀번호는 .env 의 DEMO_PASSWORD.
+  # 역할: STAFF(담당자·약무정보), APPROVER(승인자·약제부 책임), ADMIN(관리자·전산팀)
+  demo-users:
+    - login-id: staff1
+      display-name: 담당자1
+      role: STAFF
+      initial-password: ${DEMO_PASSWORD:}
+    - login-id: approver1
+      display-name: 승인자1
+      role: APPROVER
+      initial-password: ${DEMO_PASSWORD:}
+    - login-id: admin1
+      display-name: 관리자1
+      role: ADMIN
+      initial-password: ${DEMO_PASSWORD:}
+
+public-api:
+  service-key: ${PUBLIC_API_KEY:}   # 공공데이터포털 인증 키(각자 발급). 비어 있으면 식약처 수집 기능만 꺼진다
+
+---
+# local: 내 PC에서 실행(./gradlew bootRun)
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:mariadb://127.0.0.1:3309/medicode
+    username: medicode_app                # 앱 계정: 데이터 읽기·쓰기만
+    password: ${DB_APP_PASSWORD}
+  flyway:
+    user: medicode_admin                  # 관리 계정: 테이블 생성·변경은 Flyway만
+    password: ${DB_ADMIN_PASSWORD}
+    out-of-order: true                    # 팀원 마이그레이션이 늦게 합쳐져도 내 DB에 적용
+    locations: classpath:db/migration, classpath:db/seed
+  docker:
+    compose:
+      lifecycle-management: start-only   # 앱을 꺼도 DB는 켜 둔다(다음 실행이 빠름)
