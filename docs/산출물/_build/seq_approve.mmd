@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    actor ST as 담당자
+    actor AP as 승인자
+    participant C as ProposalController
+    participant P as ProposalService
+    participant R as RecheckService
+    participant DB as MariaDB
+    participant A as AuditService
+    ST->>C: POST /api/proposals (품목, 새 보험코드, 근거)
+    C->>P: create()
+    P->>DB: INSERT link_proposal(PENDING)
+    P->>A: PROPOSE 기록
+    AP->>C: POST /api/proposals/{id}/approve
+    C->>P: approve()
+    alt 제안자 = 승인자
+        P-->>AP: 403 (+ FORBIDDEN 기록)
+    else 승인 전 확인 실패(9자리·현재 판·취소/종료)
+        P-->>AP: 422 PRECHECK_FAILED
+    else 통과
+        Note over P,DB: 한 트랜잭션
+        P->>DB: item_link 현재 연결 교체, 이전 연결 retired_at
+        P->>DB: link_proposal APPROVED
+        P->>A: APPROVE · LINK_APPLY 기록
+        P->>R: 그 품목만 재점검
+        R->>DB: check_result 갱신(해소 등), check_run
+        P-->>AP: 200 재점검 결과
+    end

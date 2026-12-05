@@ -1,0 +1,67 @@
+erDiagram
+    check_rule {
+        VARCHAR(10) rule_id PK "CHK-001 … CHK-012, EXT"
+        VARCHAR(100) name "규칙 이름"
+        CHAR(1) priority "M "
+        BOOLEAN counts_in_dashboard "대시보드 문제 건수에 넣음"
+        BOOLEAN count_by_group "그룹 수로 셈"
+    }
+    check_run {
+        BIGINT run_id PK "일련번호"
+        VARCHAR(10) trigger_type "LOAD 적재 "
+        BIGINT version_id FK "기준 판 → std_code_versio"
+        DATETIME started_at "시작"
+        DATETIME finished_at "끝"
+        INT new_cnt "신규"
+        INT keep_cnt "유지"
+        INT reopen_cnt "재발"
+        INT resolved_cnt "해소"
+    }
+    check_result {
+        BIGINT result_id PK "일련번호"
+        VARCHAR(10) rule_id FK "→ check_rule"
+        BIGINT item_id FK "→ hospital_item"
+        VARCHAR(20) group_key "CHK-005 그룹"
+        VARCHAR(500) cause_value "원인 값"
+        JSON detail_json "후속 코드 후보·근거, 취소일 등"
+        VARCHAR(10) priority_flag "URGENT 우선 검토 "
+        BIGINT first_run_id FK "처음 나온 실행 → check_run"
+        BIGINT last_run_id FK "마지막 실행 → check_run"
+        VARCHAR(10) run_state "NEW 신규 "
+        VARCHAR(10) status "OPEN 미처리 "
+        VARCHAR(500) note "처리 근거"
+        BIGINT handled_by FK "처리자 → app_user"
+        DATETIME handled_at "처리 시각"
+        BIGINT mfds_notice_id FK "EXT 규칙이면 → mfds_notice"
+        BOOLEAN is_demo "가상 데이터로 만든 건"
+    }
+    app_user {
+        BIGINT user_id PK "다른 영역: 사용자·기록"
+    }
+    style app_user fill:#F2F2F2,stroke:#BFBFBF
+    hospital_item {
+        BIGINT item_id PK "다른 영역: 병원 목록"
+    }
+    style hospital_item fill:#F2F2F2,stroke:#BFBFBF
+    link_proposal {
+        BIGINT proposal_id PK "다른 영역: 연결"
+    }
+    style link_proposal fill:#F2F2F2,stroke:#BFBFBF
+    mfds_notice {
+        BIGINT notice_id PK "다른 영역: 바깥 변경"
+    }
+    style mfds_notice fill:#F2F2F2,stroke:#BFBFBF
+    std_code_version {
+        BIGINT version_id PK "다른 영역: 기준정보"
+    }
+    style std_code_version fill:#F2F2F2,stroke:#BFBFBF
+    check_result ||--o{ link_proposal : "출발 검토"
+    check_rule ||--o{ check_result : "규칙"
+    hospital_item ||--o{ check_result : "대상 품목"
+    check_run ||--o{ check_result : "실행"
+    mfds_notice ||--o{ check_result : "EXT 원문"
+    app_user ||--o{ check_result : "처리자"
+    std_code_version ||--o{ check_run : "기준 판"
+    style check_rule fill:#EDE7F6,stroke:#7F7F7F
+    style check_run fill:#EDE7F6,stroke:#7F7F7F
+    style check_result fill:#EDE7F6,stroke:#7F7F7F

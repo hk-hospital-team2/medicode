@@ -1,0 +1,20 @@
+{
+  "theme": "base",
+  "themeVariables": {
+    "fontFamily": "Malgun Gothic, 맑은 고딕, sans-serif",
+    "fontSize": "16px",
+    "lineColor": "#595959",
+    "primaryTextColor": "#000000",
+    "edgeLabelBackground": "#FFFFFF",
+    "clusterBkg": "#FAFAFA",
+    "clusterBorder": "#BFBFBF"
+  },
+  "flowchart": {
+    "wrappingWidth": 260,
+    "nodeSpacing": 22,
+    "rankSpacing": 34,
+    "padding": 8,
+    "curve": "basis",
+    "diagramPadding": 4
+  }
+}

@@ -1,0 +1,63 @@
+erDiagram
+    std_code_version {
+        BIGINT version_id PK "일련번호"
+        DATE base_date UK "기준일"
+        VARCHAR(200) file_name "원본 파일 이름"
+        INT row_count "적재 행 수"
+        INT skipped_count "건너뛴 행 수"
+        BOOLEAN is_current "현재 판"
+        DATETIME loaded_at "적재 시각"
+        BIGINT loaded_by FK "적재한 사람 → app_user"
+    }
+    std_code {
+        BIGINT std_id PK "일련번호"
+        BIGINT version_id FK "→ std_code_version"
+        CHAR(13) std_code "표준코드"
+        CHAR(13) rep_code "대표코드"
+        CHAR(9) product_code "제품코드"
+        CHAR(9) std9 "표준코드 4~12번째 자리"
+        CHAR(9) rep9 "대표코드 4~12번째 자리"
+        VARCHAR(9) item_seq "품목기준코드"
+        VARCHAR(300) product_name "한글 상품명"
+        VARCHAR(100) company "업체명"
+        VARCHAR(100) company_norm "업체명 정리값"
+        VARCHAR(200) spec "약품규격"
+        VARCHAR(20) special_class "특수관리약품구분"
+        DATE cancel_date "취소일자"
+        DATE transfer_end_date "양도양수 종료일자"
+        TEXT raw_line "원래 CSV 줄"
+    }
+    std_compare {
+        BIGINT compare_id PK "일련번호"
+        BIGINT from_version_id FK "이전 판 → std_code_versio"
+        BIGINT to_version_id FK "새 판 → std_code_version"
+        INT added "신규 등록"
+        INT removed "파일에서 제거"
+        INT cancelled "허가 취소"
+        INT transfer_ended "양도양수 종료"
+        INT company_changed "업체명 변경"
+        INT changed_total "바뀐 코드 합계"
+        DECIMAL(5_2) changed_ratio "바뀐 비율"
+        INT hospital_affected "영향 받은 원내 품목 수"
+        DATETIME created_at "집계 시각"
+    }
+    app_user {
+        BIGINT user_id PK "다른 영역: 사용자·기록"
+    }
+    style app_user fill:#F2F2F2,stroke:#BFBFBF
+    check_run {
+        BIGINT run_id PK "다른 영역: 점검"
+    }
+    style check_run fill:#F2F2F2,stroke:#BFBFBF
+    item_link {
+        BIGINT link_id PK "다른 영역: 연결"
+    }
+    style item_link fill:#F2F2F2,stroke:#BFBFBF
+    std_code_version ||--o{ std_code : "판"
+    std_code_version ||--o{ std_compare : "비교"
+    app_user ||--o{ std_code_version : "적재자"
+    std_code_version ||--o{ item_link : "판정 판"
+    std_code_version ||--o{ check_run : "기준 판"
+    style std_code_version fill:#E2EFDA,stroke:#7F7F7F
+    style std_code fill:#E2EFDA,stroke:#7F7F7F
+    style std_compare fill:#E2EFDA,stroke:#7F7F7F
