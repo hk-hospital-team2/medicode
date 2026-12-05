@@ -1,0 +1,21 @@
+sequenceDiagram
+    autonumber
+    actor U as 사용자
+    participant S as Spring Security
+    participant L as AppUserDetailsService
+    participant DB as MariaDB(app_user)
+    participant A as AuditService
+    U->>S: POST /login (아이디, 비밀번호, CSRF)
+    S->>L: 아이디로 사용자 찾기
+    L->>DB: SELECT app_user
+    alt 잠금 중(locked_until > 지금)
+        S-->>U: /login?error=locked (남은 시간)
+    else 비밀번호 맞음(BCrypt)
+        S->>DB: failed_count = 0
+        S->>A: LOGIN_SUCCESS 기록
+        S-->>U: 세션 ID 바꿈 → / (대시보드)
+    else 틀림
+        S->>DB: failed_count + 1 (5번이면 10분 잠금)
+        S->>A: LOGIN_FAIL 기록
+        S-->>U: /login?error=bad (남은 횟수)
+    end

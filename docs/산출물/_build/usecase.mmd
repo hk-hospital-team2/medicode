@@ -1,0 +1,29 @@
+flowchart LR
+    ST(["👤 담당자<br/>STAFF"])
+    AP(["👤 승인자<br/>APPROVER"])
+    AD(["👤 관리자<br/>ADMIN"])
+    EX[["외부 시스템<br/>공공데이터포털"]]
+    subgraph SYS["MediCode"]
+        direction TB
+        UC1(["로그인·로그아웃"])
+        UC2(["대시보드 보기"])
+        UC3(["표준코드 검색"])
+        UC4(["품목 마스터 조회"])
+        UC5(["점검 결과 처리·일괄 처리"])
+        UC6(["연결 변경 제안"])
+        UC7(["제안 승인·반려"])
+        UC8(["입찰 내역서 업로드·병합"])
+        UC9(["제조사 변경 확인"])
+        UC10(["표준코드 판 적재·비교"])
+        UC11(["식약처 수집(지금 수집)"])
+        UC12(["감사 이력·작업 기록 보기"])
+        UC13(["자동 연결·재점검(시스템)"])
+    end
+    ST --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC8 & UC9
+    AP --- UC1 & UC2 & UC4 & UC7 & UC12
+    AD --- UC10 & UC11 & UC12 & UC7
+    UC11 --- EX
+    UC6 -. "«include» 승인함으로" .-> UC7
+    UC7 -. "«include»" .-> UC13
+    UC10 -. "«include»" .-> UC13
+    style SYS fill:#FAFAFA,stroke:#7F7F7F

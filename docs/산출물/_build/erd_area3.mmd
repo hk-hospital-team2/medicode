@@ -1,0 +1,74 @@
+erDiagram
+    bid_notice {
+        BIGINT notice_id PK "일련번호"
+        VARCHAR(10) notice_no UK "게시판 글 번호"
+        DATE posted_date "게시일"
+        VARCHAR(10) kind "REGULAR 정기 본공고 "
+        VARCHAR(10) form_type "REGULAR 정기형 "
+        SMALLINT bid_year "입찰 연도"
+        VARCHAR(200) file_name "원본 파일 이름"
+        INT row_count "행 수"
+        INT error_count "오류 행 수"
+        BIGINT uploaded_by FK "올린 사람 → app_user"
+        DATETIME uploaded_at "올린 시각"
+    }
+    bid_item {
+        BIGINT bid_item_id PK "일련번호"
+        BIGINT notice_id FK "→ bid_notice"
+        INT row_no "엑셀 행 번호"
+        VARCHAR(12) hosp_code "원내코드"
+        VARCHAR(20) ins_code_raw "'표준코드' 열 원본 값"
+        CHAR(9) ins_code "9자리로 맞춘 보험코드"
+        VARCHAR(300) ingredient "성분명"
+        VARCHAR(200) spec "규격"
+        VARCHAR(50) form "제형"
+        VARCHAR(100) bid_group "입찰그룹명"
+        BOOLEAN is_exit_prevent "퇴장방지 의약품"
+        VARCHAR(100) cand_codes "입찰 후보 제품코드"
+        VARCHAR(200) error_reason "오류 행이면 원인"
+    }
+    hospital_item {
+        BIGINT item_id PK "일련번호"
+        VARCHAR(12) hosp_code UK "원내코드"
+        BIGINT first_notice_id FK "처음 나온 공고 → bid_notice"
+        INT appear_count "등장 횟수"
+        CHAR(9) ins_code "대표 보험코드"
+        VARCHAR(300) ingredient "성분명"
+        VARCHAR(200) spec "규격"
+        VARCHAR(50) form "제형"
+        VARCHAR(100) bid_group "입찰그룹명"
+        BOOLEAN is_exit_prevent "퇴장방지"
+        BOOLEAN is_demo "가상"
+        DATETIME merged_at "병합 시각"
+    }
+    year_list {
+        SMALLINT bid_year PK "입찰 연도"
+        VARCHAR(12) hosp_code PK "원내코드"
+        CHAR(9) ins_code "그해 보험코드"
+    }
+    app_user {
+        BIGINT user_id PK "다른 영역: 사용자·기록"
+    }
+    style app_user fill:#F2F2F2,stroke:#BFBFBF
+    check_result {
+        BIGINT result_id PK "다른 영역: 점검"
+    }
+    style check_result fill:#F2F2F2,stroke:#BFBFBF
+    item_link {
+        BIGINT link_id PK "다른 영역: 연결"
+    }
+    style item_link fill:#F2F2F2,stroke:#BFBFBF
+    link_proposal {
+        BIGINT proposal_id PK "다른 영역: 연결"
+    }
+    style link_proposal fill:#F2F2F2,stroke:#BFBFBF
+    bid_notice ||--o{ bid_item : "공고 행"
+    bid_notice ||--o{ hospital_item : "처음 공고"
+    app_user ||--o{ bid_notice : "올린 사람"
+    hospital_item ||--o{ item_link : "연결"
+    hospital_item ||--o{ link_proposal : "제안 대상"
+    hospital_item ||--o{ check_result : "대상 품목"
+    style bid_notice fill:#FFF2CC,stroke:#7F7F7F
+    style bid_item fill:#FFF2CC,stroke:#7F7F7F
+    style hospital_item fill:#FFF2CC,stroke:#7F7F7F
+    style year_list fill:#FFF2CC,stroke:#7F7F7F

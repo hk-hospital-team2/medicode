@@ -1,0 +1,88 @@
+erDiagram
+    app_user {
+        BIGINT user_id PK "사용자 계정·역할·잠금"
+    }
+    audit_log {
+        BIGINT audit_id PK "변경·감사 이력, 추가만"
+    }
+    std_code_version {
+        BIGINT version_id PK "표준코드 판(기준일)"
+    }
+    std_code {
+        BIGINT std_id PK "표준코드 포장 행(판별, 원본 불변)"
+    }
+    std_compare {
+        BIGINT compare_id PK "두 판 비교 집계"
+    }
+    bid_notice {
+        BIGINT notice_id PK "입찰 공고"
+    }
+    bid_item {
+        BIGINT bid_item_id PK "공고의 품목 행(원본 불변)"
+    }
+    hospital_item {
+        BIGINT item_id PK "원내코드 기준 병합 품목"
+    }
+    item_link {
+        BIGINT link_id PK "원내 품목 ↔ 표준코드 연결(현재 + 폐기 보존)"
+    }
+    link_proposal {
+        BIGINT proposal_id PK "연결 변경 제안·결재"
+    }
+    check_rule {
+        VARCHAR rule_id PK "점검 규칙 목록"
+    }
+    check_run {
+        BIGINT run_id PK "점검 실행(재점검) 한 번"
+    }
+    check_result {
+        BIGINT result_id PK "검토 대상과 처리 상태"
+    }
+    maker_change {
+        BIGINT change_id PK "제조사 변경 안내 행(원본 불변)"
+    }
+    mfds_notice {
+        BIGINT notice_id PK "식약처 공급중단·회수 원문"
+    }
+    year_list {
+        SMALLINT bid_year PK "연도별 정기입찰 목록 (Should)"
+    }
+    app_setting {
+        VARCHAR setting_key PK "설정 (Should)"
+    }
+    std_code_version ||--o{ std_code : "판"
+    std_code_version ||--o{ std_compare : "비교"
+    app_user ||--o{ std_code_version : "적재자"
+    bid_notice ||--o{ bid_item : "공고 행"
+    bid_notice ||--o{ hospital_item : "처음 공고"
+    app_user ||--o{ bid_notice : "올린 사람"
+    hospital_item ||--o{ item_link : "연결"
+    std_code_version ||--o{ item_link : "판정 판"
+    link_proposal ||--o{ item_link : "승인 반영"
+    hospital_item ||--o{ link_proposal : "제안 대상"
+    app_user ||--o{ link_proposal : "제안·결재"
+    check_result ||--o{ link_proposal : "출발 검토"
+    check_rule ||--o{ check_result : "규칙"
+    hospital_item ||--o{ check_result : "대상 품목"
+    check_run ||--o{ check_result : "실행"
+    mfds_notice ||--o{ check_result : "EXT 원문"
+    app_user ||--o{ check_result : "처리자"
+    std_code_version ||--o{ check_run : "기준 판"
+    app_user ||--o{ app_setting : "바꾼 사람"
+    style app_user fill:#DDEBF7,stroke:#7F7F7F
+    style audit_log fill:#DDEBF7,stroke:#7F7F7F
+    style std_code_version fill:#E2EFDA,stroke:#7F7F7F
+    style std_code fill:#E2EFDA,stroke:#7F7F7F
+    style std_compare fill:#E2EFDA,stroke:#7F7F7F
+    style bid_notice fill:#FFF2CC,stroke:#7F7F7F
+    style bid_item fill:#FFF2CC,stroke:#7F7F7F
+    style hospital_item fill:#FFF2CC,stroke:#7F7F7F
+    style item_link fill:#FCE4D6,stroke:#7F7F7F
+    style link_proposal fill:#FCE4D6,stroke:#7F7F7F
+    style check_rule fill:#EDE7F6,stroke:#7F7F7F
+    style check_run fill:#EDE7F6,stroke:#7F7F7F
+    style check_result fill:#EDE7F6,stroke:#7F7F7F
+    style maker_change fill:#E0F7FA,stroke:#7F7F7F
+    style mfds_notice fill:#E0F7FA,stroke:#7F7F7F
+    style year_list fill:#FFF2CC,stroke:#7F7F7F
+    style app_setting fill:#DDEBF7,stroke:#7F7F7F

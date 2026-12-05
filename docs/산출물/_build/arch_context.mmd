@@ -1,0 +1,24 @@
+flowchart LR
+    U["사용자 브라우저<br/>담당자 · 승인자 · 관리자"]
+    subgraph APP["Spring Boot 4.1.3 앱 (Java 17, 내장 Tomcat)"]
+        direction TB
+        SEC["Spring Security<br/>세션 로그인 · 역할 · CSRF · 제안자≠승인자"]
+        WEB["Controller<br/>Thymeleaf 화면(GET) · JSON API(/api, fetch)"]
+        SVC["Service<br/>연결 · 점검 · 재점검 · 승인 규칙<br/>@Transactional · AuditService"]
+        MAP["MyBatis Mapper<br/>SQL(XML)"]
+        JOB["Spring Batch 작업<br/>STD_LOAD · BID_MERGE · LINK_AUTO<br/>RECHECK · MFDS_COLLECT"]
+        RC["RestClient"]
+        SEC --> WEB --> SVC --> MAP
+        SVC --> JOB --> MAP
+        JOB --> RC
+    end
+    DB[("MariaDB 11.8 (Docker)<br/>업무 테이블 17 · BATCH_* · Flyway 이력<br/>앱 계정 medicode_app: 데이터만<br/>audit_log 수정·삭제는 트리거가 거절")]
+    EXT["공공데이터포털<br/>식약처 공급중단 · 회수 API<br/>(심평원 약가기준 · Should)"]
+    F["파일 입력(화면에서 올림)<br/>표준코드 CSV(cp949) · 입찰 내역서 xlsx · 제조사 변경 xlsx<br/>원본은 각자 PC data/raw (저장소 제외)"]
+    U -- "HTTP 세션 쿠키" --> SEC
+    F -. "업로드" .-> WEB
+    MAP -- "JDBC" --> DB
+    RC -- "HTTPS" --> EXT
+    style DB fill:#DDEBF7,stroke:#2F5597
+    style EXT fill:#FFF2CC,stroke:#BF9000
+    style F fill:#F2F2F2,stroke:#7F7F7F
