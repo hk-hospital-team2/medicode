@@ -6,6 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -18,6 +21,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
@@ -32,19 +36,61 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class StdVersionController {
 
     private final StdLoadService service;
+    private final StdCompareService compareService;
     private final TaskExecutor executor;
 
-    public StdVersionController(StdLoadService service, @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
+    public StdVersionController(StdLoadService service, StdCompareService compareService,
+                                @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this.service = service;
+        this.compareService = compareService;
         this.executor = executor;
+    }
+
+    /** 비교 요청 본문(STD-005). */
+    public record CompareRequest(@NotNull Long fromId, @NotNull Long toId) {
     }
 
     @GetMapping("/std/versions")
     public String page(Model model) {
         List<StdVersionView> versions = service.versions();
+        List<StdVersionView> done = versions.stream().filter(v -> "COMPLETED".equals(v.jobStatus())).toList();
         model.addAttribute("versions", versions);
+        model.addAttribute("comparable", done);
+        model.addAttribute("compares", compareService.list());
         model.addAttribute("loading", service.isRunning() || versions.stream().anyMatch(StdVersionView::loading));
         return "stdcode/versions";
+    }
+
+    /** SCR-03 두 판 비교(MDC-004). 기준일이 이른 판을 이전 판으로 놓는다. */
+    @PostMapping("/std/versions/compare")
+    public String compare(@RequestParam long fromId, @RequestParam long toId, RedirectAttributes ra) {
+        try {
+            StdCompare c = compareService.compare(fromId, toId, null);
+            ra.addFlashAttribute("info", c.fromBaseDate() + " → " + c.toBaseDate() + " 비교를 마쳤습니다. 바뀐 코드 "
+                    + String.format("%,d", c.changedTotal()) + "개(" + c.changedRatio() + "%).");
+            ra.addFlashAttribute("highlight", c.compareId());
+        } catch (StdLoadException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/std/versions#compare";
+    }
+
+    /** STD-005 두 판 비교: 200 집계 / 400 같은 판 / 404 없는 판 / 409 적재 안 끝남 */
+    @PostMapping("/api/std/compare")
+    @ResponseBody
+    public ResponseEntity<Object> compareApi(@Valid @RequestBody CompareRequest req) {
+        try {
+            return ResponseEntity.ok(compareService.compare(req.fromId(), req.toId(), null));
+        } catch (StdLoadException e) {
+            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    /** 지금까지 비교한 결과 목록 */
+    @GetMapping("/api/std/compare")
+    @ResponseBody
+    public List<StdCompare> compares() {
+        return compareService.list();
     }
 
     @PostMapping("/std/versions")
