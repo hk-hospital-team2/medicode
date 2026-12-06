@@ -116,7 +116,7 @@ class BidTests {
     static byte[] exitFile() throws IOException {
         return xlsx(REGULAR_HEADER, true,
                 reg(9, "퇴장방지그룹", "O", "XTEST04", "640000011", "Fakemycin 1g/vial", "1G/VIA", null, null),
-                reg(9, "퇴장방지그룹", "O", "XTEST05", "640000022", "Fakemycin 2g/vial", "2G/VIA", null, null));
+                reg(9, "퇴장방지그룹", "O", "XTEST05", "640000022", "Fakemycin 2g/vial", "2G/VIA", "640000099", "640000022"));
     }
 
     /** '그룹' 열이 없는 수시형(한 칸 밀림): 이미 있는 XTEST02 와 새 XTEST06 */
@@ -190,6 +190,9 @@ class BidTests {
         up(mainFile(), "2026_regular_main_99449.xlsx", null, "2091-04-21", null);
         up(exitFile(), "2026_regular_exit_99450.xlsx", null, "2091-04-21", null);
 
+        assertThat(jdbc.queryForMap("SELECT cand_codes, company FROM bid_item WHERE hosp_code = 'XTEST05'"))
+                .containsEntry("cand_codes", "640000099,640000022")
+                .containsEntry("company", null);                            // 후보 1번이 이 코드가 아니면 비교하지 않음(I-19)
         BidMergeResult first = merge.merge(2091);
         assertThat(first.total()).isEqualTo(5);           // 정상 3 + 퇴장방지 2
         assertThat(first.inserted()).isEqualTo(5);

@@ -100,5 +100,11 @@ class StdCsvFormatTests {
         assertThat(CompanyNames.normalize("가짜제약 주식회사")).isEqualTo("가짜제약");
         assertThat(CompanyNames.normalize("(유)가짜. 제약")).isEqualTo("가짜제약");
         assertThat(CompanyNames.normalize("(주)")).isNull();
+        assertThat(CompanyNames.normalize("사노피-아벤티스코리아(주)")).isEqualTo("사노피아벤티스코리아");   // 붙임표(I-19)
+        assertThat(CompanyNames.normalize("Fake Pharma, Inc.")).isEqualTo("fakepharmainc");          // 쉼표·소문자
+        assertThat(CompanyNames.normalize("가짜(한국)제약")).isEqualTo("가짜(한국)제약");               // 다른 괄호는 둠
+        assertThat(CompanyNames.same("한국가짜제약", "(주)가짜제약")).isTrue();                        // 한쪽이 다른 쪽을 포함
+        assertThat(CompanyNames.same("가짜제약", "다른제약")).isFalse();
+        assertThat(CompanyNames.same(null, "가짜제약")).isFalse();
     }
 }

@@ -53,7 +53,7 @@ public final class LinkViews {
         /** 업체명이 달라서인지, 비교할 수 없어서인지 */
         public String reason() {
             if (CompanyNames.normalize(hospCompany) == null) {
-                return "비교 불가: 병원 내역서에 이 코드의 업체명이 없음";
+                return "비교 불가: 병원 내역서 입찰 후보 1번이 이 코드가 아님";
             }
             if (stdNorms == null || stdNorms.isBlank()) {
                 return "비교 불가: 표준코드 파일에 업체명이 없음";
