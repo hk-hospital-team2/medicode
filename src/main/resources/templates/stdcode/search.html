@@ -18,7 +18,7 @@
         <form class="searchbar" th:action="@{/std/search}" method="get" role="search">
             <label for="q" class="sr-only">검색어</label>
             <input id="q" name="q" type="search" th:value="${result.q}" maxlength="100" autofocus
-                   placeholder="보험코드·표준코드·품목기준코드 앞자리, 또는 제품명·업체명 일부">
+                   placeholder="보험코드·표준코드·제품코드·품목기준코드 앞자리, 또는 제품명·업체명 일부">
             <button type="submit" class="btn">검색</button>
         </form>
 
@@ -30,6 +30,8 @@
             <!-- ② 결과 목록 100건씩 -->
             <section class="list" aria-label="검색 결과">
                 <p class="note" th:unless="${result.searched}">숫자만 넣으면 코드 앞자리로, 글자가 섞이면 제품명·업체명 일부로 찾습니다.</p>
+
+                <p class="empty" th:if="${result.hint != null}" th:text="${result.hint}">코드는 4자리 이상</p>
 
                 <!-- ④ 결과 없음 안내 -->
                 <p class="empty" th:if="${result.searched and result.total == 0}">
@@ -44,7 +46,7 @@
                     </p>
                     <table class="grid selectable">
                         <thead>
-                        <tr><th>표준코드</th><th>제품코드</th><th>제품명</th><th>업체명</th><th>규격</th></tr>
+                        <tr><th>표준코드</th><th>보험코드</th><th>제품명</th><th>업체명</th><th>규격</th></tr>
                         </thead>
                         <tbody>
                         <tr th:each="r : ${result.rows}"
@@ -53,14 +55,14 @@
                                 <a th:href="@{/std/search(q=${result.q}, page=${result.page}, id=${r.stdId})}"
                                    th:text="${r.stdCode}">8800000000000</a>
                             </td>
-                            <td class="code" th:text="${r.productCode}">000000000</td>
+                            <td class="code" th:text="${r.std9}">000000000</td>
                             <td>
                                 <span th:text="${r.productName}">제품명</span>
                                 <span class="tag danger" th:if="${r.cancelDate != null}">취소</span>
                                 <span class="tag ref" th:if="${r.cancelDate == null and r.transferEndDate != null}">양도양수 종료</span>
                             </td>
                             <td th:text="${r.company}">업체</td>
-                            <td th:text="${r.spec}">규격</td>
+                            <td class="nowrap" th:text="${r.spec}">규격</td>
                         </tr>
                         </tbody>
                     </table>
@@ -79,7 +81,8 @@
                     <dl>
                         <dt>표준코드</dt><dd class="code" th:text="${detail.stdCode}">-</dd>
                         <dt>대표코드</dt><dd class="code" th:text="${detail.repCode} ?: '-'">-</dd>
-                        <dt>제품코드(보험코드)</dt><dd class="code" th:text="${detail.productCode} ?: '-'">-</dd>
+                        <dt>보험코드(9자리)</dt><dd class="code" th:text="${detail.std9}">-</dd>
+                        <dt>제품코드(개정후)</dt><dd class="code" th:text="${detail.productCode} ?: '-'">-</dd>
                         <dt>품목기준코드</dt><dd class="code" th:text="${detail.itemSeq} ?: '-'">-</dd>
                         <dt>업체명</dt><dd th:text="${detail.company} ?: '-'">-</dd>
                         <dt>약품규격</dt><dd th:text="${detail.spec} ?: '-'">-</dd>

@@ -26,6 +26,11 @@ public class AuditService {
         mapper.insert(actor, role, action, targetType, targetId, detail, null);
     }
 
+    /** 배경 작업(적재 등)처럼 로그인 정보가 없는 스레드에서, 작업을 시작한 사람 이름으로 기록한다. */
+    public void recordFor(String actor, String action, String targetType, String targetId, String detail) {
+        mapper.insert(actor, null, action, targetType, targetId, detail, null);
+    }
+
     /** 로그인 전처럼 인증 정보가 없을 때 주체와 IP를 직접 넘겨 기록한다. */
     public void recordAs(String actor, String action, String detail, String ip) {
         mapper.insert(actor, null, action, "USER", actor, detail, ip);

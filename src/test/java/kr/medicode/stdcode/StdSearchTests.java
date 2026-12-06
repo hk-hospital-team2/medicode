@@ -63,8 +63,13 @@ class StdSearchTests {
         assertThat(page.rows().get(0).productCode()).isEqualTo("012345678");
 
         // 표준코드 앞자리, 사이 공백·붙임표가 있어도 찾는다
-        assertThat(service.search("880012", 1).total()).isEqualTo(1);
+        assertThat(service.search("880012", 1).total()).isEqualTo(1);   // 6자리
         assertThat(service.search(" 0123-45678 ", 1).total()).isEqualTo(1);
+
+        // 너무 짧은 코드는 검색하지 않고 안내한다(31만 행 거의 전부가 걸림)
+        assertThat(service.search("012", 1).hint()).contains("4자리");
+        assertThat(service.search("88001", 1).hint()).contains("6자리");
+        assertThat(service.search("88001", 1).rows()).isEmpty();
     }
 
     @Test
@@ -88,6 +93,18 @@ class StdSearchTests {
         StdSearchPage page = service.search("옛판에만", 1);
         assertThat(page.version().versionId()).isEqualTo(v);
         assertThat(page.total()).isZero();
+    }
+
+    @Test
+    void codesStillInUseComeFirstAndNineDigitCodeIsShown() {
+        long v = version("2099-01-31", true);
+        row(v, "8800111111111", null, "가나다정렬정", "가짜제약", "2098-05-01");   // 취소됨, 이름은 앞
+        row(v, "8800222222222", null, "하하정렬정", "가짜제약", null);
+
+        StdSearchPage page = service.search("정렬정", 1);
+        assertThat(page.rows()).extracting(StdSearchRow::productName).containsExactly("하하정렬정", "가나다정렬정");
+        assertThat(page.rows().get(0).std9()).isEqualTo("022222222");   // 제품코드가 없어도 9자리 보험코드
+        assertThat(page.rows().get(0).productCode()).isNull();
     }
 
     @Test

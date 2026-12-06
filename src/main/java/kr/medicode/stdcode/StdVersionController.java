@@ -1,0 +1,121 @@
+package kr.medicode.stdcode;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/**
+ * 표준코드 판 관리 화면과 API(MDC-003, SCR-03, STD-001~004). 관리자만 쓴다.
+ * 적재는 배경에서 돌고, 화면은 판 목록의 작업 상태로 진행을 보여 준다.
+ */
+@Controller
+@PreAuthorize("hasRole('ADMIN')")
+public class StdVersionController {
+
+    private final StdLoadService service;
+    private final TaskExecutor executor;
+
+    public StdVersionController(StdLoadService service, @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
+        this.service = service;
+        this.executor = executor;
+    }
+
+    @GetMapping("/std/versions")
+    public String page(Model model) {
+        List<StdVersionView> versions = service.versions();
+        model.addAttribute("versions", versions);
+        model.addAttribute("loading", service.isRunning() || versions.stream().anyMatch(StdVersionView::loading));
+        return "stdcode/versions";
+    }
+
+    @PostMapping("/std/versions")
+    public String upload(@RequestParam("file") MultipartFile file,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
+                         Authentication auth, RedirectAttributes ra) throws IOException {
+        try {
+            StdLoadService.Ticket t = start(file, baseDate, auth);
+            ra.addFlashAttribute("info", "기준일 " + t.baseDate() + " 판 적재를 시작했습니다. 31만 행이면 몇 분 걸립니다. "
+                    + "이 화면을 새로 고치면 상태가 바뀝니다.");
+        } catch (StdLoadException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute("reasons", e.reasons());
+        }
+        return "redirect:/std/versions";
+    }
+
+    @PostMapping("/std/versions/{id}/current")
+    public String makeCurrent(@PathVariable long id, RedirectAttributes ra) {
+        try {
+            StdVersion v = service.makeCurrent(id);
+            ra.addFlashAttribute("info", "기준일 " + v.baseDate() + " 판을 현재 판으로 바꿨습니다.");
+        } catch (StdLoadException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/std/versions";
+    }
+
+    /** STD-003 판 목록 */
+    @GetMapping("/api/std/versions")
+    @ResponseBody
+    public List<StdVersionView> versions() {
+        return service.versions();
+    }
+
+    /** STD-002 적재 시작: 202 {versionId} / 400 형식 다름 / 409 같은 기준일·적재 중 */
+    @PostMapping("/api/std/versions")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> uploadApi(@RequestParam("file") MultipartFile file,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
+            Authentication auth) throws IOException {
+        try {
+            StdLoadService.Ticket t = start(file, baseDate, auth);
+            return ResponseEntity.accepted().body(Map.of("versionId", t.versionId(), "baseDate", t.baseDate().toString()));
+        } catch (StdLoadException e) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("message", e.getMessage());
+            body.put("reasons", e.reasons());
+            return ResponseEntity.status(e.status()).body(body);
+        }
+    }
+
+    /** STD-004 현재 판 바꾸기 */
+    @PostMapping("/api/std/versions/{id}/current")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> makeCurrentApi(@PathVariable long id) {
+        try {
+            StdVersion v = service.makeCurrent(id);
+            return ResponseEntity.ok(Map.of("versionId", v.versionId(), "baseDate", v.baseDate().toString()));
+        } catch (StdLoadException e) {
+            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    private StdLoadService.Ticket start(MultipartFile file, LocalDate baseDate, Authentication auth) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new StdLoadException(HttpStatus.BAD_REQUEST, "올릴 CSV 파일을 골라 주세요.");
+        }
+        StdLoadService.Ticket ticket = service.prepare(file.getInputStream(), file.getOriginalFilename(), baseDate);
+        String actor = auth.getName();
+        executor.execute(() -> service.run(ticket, actor));   // prepare 가 커밋된 뒤 배경에서 적재
+        return ticket;
+    }
+}
