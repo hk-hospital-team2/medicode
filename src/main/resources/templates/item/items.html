@@ -226,7 +226,7 @@
                                            th:value="${draftCode} ?: ${newCode}" placeholder="예: 642100030">
                                 </label>
                                 <label>근거(필수, 500자까지)
-                                    <textarea name="reason" rows="2" maxlength="500" required th:text="${draftReason}"
+                                    <textarea name="reason" rows="2" maxlength="500" required th:text="${draftReason} ?: ${reasonHint}"
                                               placeholder="예: CHK-004 양도양수 종료, 같은 품목기준코드의 후속 제품 제품코드"></textarea>
                                 </label>
                                 <button type="submit" class="btn">연결 변경 제안</button>

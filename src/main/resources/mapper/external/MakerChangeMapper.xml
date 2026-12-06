@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  제조사 변경 확인(MDC-021, EXT-002·003). 안내 행은 원본 그대로 두고 판정 열만 채운다.
+  병원 목록에 있음 = 변경 전 보험코드가 원내 품목(병원 내역서 '표준코드')에 있음.
+  입찰 후보에 있음 = 변경 후 보험코드가 입찰 내역서의 제품코드1~5(cand_codes)에 있음.
+-->
+<mapper namespace="kr.medicode.external.MakerChangeMapper">
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO maker_change (source_file, row_no, ins_code_new, product_new, company_new,
+                                         ins_code_old, product_old, company_old)
+        VALUES (#{file}, #{r.rowNo}, #{r.insCodeNew}, #{r.productNew}, #{r.companyNew},
+                #{r.insCodeOld}, #{r.productOld}, #{r.companyOld})
+    </insert>
+
+    <!-- file 이 null 이면 모든 안내 파일을 다시 판정한다.
+         병원이 내역서를 새 코드로 바꿔 변경 전 코드가 사라져도, 전에 찾은 원내코드는 남겨 지금 상태를 이어 본다 -->
+    <update id="judge">
+        UPDATE maker_change m
+           SET m.hosp_code_old = COALESCE((SELECT MIN(h.hosp_code) FROM hospital_item h WHERE h.ins_code = m.ins_code_old), m.hosp_code_old),
+               m.in_hospital_list = EXISTS (SELECT 1 FROM hospital_item h WHERE h.ins_code = m.ins_code_old),
+               m.hosp_code_new = (SELECT MIN(b.hosp_code) FROM bid_item b
+                                   WHERE b.error_reason IS NULL AND FIND_IN_SET(m.ins_code_new, b.cand_codes) > 0),
+               m.in_candidates = EXISTS (SELECT 1 FROM bid_item b
+                                          WHERE b.error_reason IS NULL AND FIND_IN_SET(m.ins_code_new, b.cand_codes) > 0)
+        <where><if test="file != null">m.source_file = #{file}</if></where>
+    </update>
+
+    <select id="list" resultType="kr.medicode.external.MakerChangeViews$Row">
+        SELECT m.change_id, m.source_file, m.row_no, m.ins_code_old, m.product_old, m.company_old,
+               m.ins_code_new, m.product_new, m.company_new, m.in_hospital_list, m.in_candidates,
+               m.hosp_code_old, m.hosp_code_new, m.loaded_at, h.item_id,
+               CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS current_code,
+               (SELECT p.proposal_id FROM link_proposal p WHERE p.item_id = h.item_id AND p.status = 'PENDING'
+                 ORDER BY p.proposal_id LIMIT 1) AS pending_proposal_id
+          FROM maker_change m
+          LEFT JOIN hospital_item h ON h.hosp_code = m.hosp_code_old
+          LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE
+         <where><if test="file != null">m.source_file = #{file}</if></where>
+         ORDER BY m.source_file, m.row_no
+    </select>
+
+    <select id="files" resultType="string">
+        SELECT source_file FROM maker_change GROUP BY source_file ORDER BY MAX(loaded_at) DESC, source_file
+    </select>
+</mapper>

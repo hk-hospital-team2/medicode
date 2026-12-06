@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('바깥 변경 확인')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <style>
+            /* 이 화면만: 탭, 상태 거르기, 변경 전 → 후 두 칸 */
+            .tabs, .filters { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
+            .tabs a, .filters a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+            .tabs a[aria-current], .filters a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
+            .summary { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 0; font-size: 14px; }
+            table.grid td.change { min-width: 15rem; }
+            table.grid td.change .note { display: block; }
+            .arrow { color: var(--muted); }
+        </style>
+
+        <div class="page-head">
+            <h1>바깥 변경 확인</h1>
+            <span class="muted">병원이 알린 제조사 변경과 식약처 공지를 원내 품목과 맞춰 봅니다. 확인할 품목은 품목 마스터에서 연결 변경을 제안합니다.</span>
+        </div>
+
+        <nav class="tabs" aria-label="바깥 변경 종류">
+            <a th:href="@{/external(tab='maker')}" th:attr="aria-current=${tab == 'maker'} ? 'page' : null">제조사 변경</a>
+            <a th:href="@{/external(tab='mfds')}" th:attr="aria-current=${tab == 'mfds'} ? 'page' : null">식약처 공지</a>
+        </nav>
+
+        <th:block th:if="${tab == 'maker'}">
+            <div class="alert" th:if="${error}" role="alert">
+                <strong th:text="${error}">오류</strong>
+                <ul th:if="${problems != null and !problems.isEmpty()}">
+                    <li th:each="p : ${problems}" th:text="${p}">원인</li>
+                </ul>
+            </div>
+            <div class="info" th:if="${judged != null}" role="status">안내 <strong th:text="${judged}">0</strong>행을 지금 원내 품목·입찰 내역으로 다시 판정했습니다.</div>
+            <div class="info" th:if="${uploaded}" role="status" th:with="u=${uploaded}">
+                <span class="code" th:text="${u.sourceFile}">파일</span>을 올렸습니다.
+                안내 <strong th:text="${u.total}">0</strong>행(새로 저장 <span th:text="${u.inserted}">0</span>, 이미 있음 <span th:text="${u.alreadyIn}">0</span>).
+                병원 목록에 있음 <strong th:text="${u.inHospitalList}">0</strong>,
+                입찰 후보에 있음 <strong th:text="${u.inCandidates}">0</strong>,
+                둘 다 <strong th:text="${u.both}">0</strong>.
+                <th:block th:unless="${u.problems.isEmpty()}">건너뛴 행 <span th:text="${u.problems.size()}">0</span>개:
+                    <span th:each="p : ${u.problems}" th:text="${p} + ' '">원인</span></th:block>
+            </div>
+
+            <form sec:authorize="hasAnyRole('STAFF','ADMIN')" class="upload" th:action="@{/external/maker-changes}" method="post" enctype="multipart/form-data">
+                <label>제조사 변경 안내 파일(xlsx)
+                    <input type="file" name="file" accept=".xlsx" required>
+                </label>
+                <button type="submit" class="btn">올리고 대조</button>
+                <p class="note">병원 입찰 게시판의 「제조사 변경 안내」 엑셀입니다. '변경 후'·'변경 전' 보험코드 열을 찾아 읽고, 같은 파일을 다시 올려도 행이 늘지 않습니다.
+                    변경 전 코드가 원내 품목에 있는지, 변경 후 코드가 입찰 내역서의 제품코드1~5에 있는지 봅니다.</p>
+            </form>
+            <form sec:authorize="hasAnyRole('STAFF','ADMIN')" th:if="${!files.isEmpty()}" class="upload" th:action="@{/external/maker-changes/judge}" method="post">
+                <button type="submit" class="btn">다시 판정</button>
+                <p class="note">입찰 내역서를 새로 합쳤거나 원내 품목이 바뀐 뒤에 누르면 올려 둔 안내를 모두 다시 맞춰 봅니다.</p>
+            </form>
+
+            <p class="empty" th:if="${files.isEmpty()}">아직 올린 제조사 변경 안내가 없습니다.</p>
+            <th:block th:unless="${files.isEmpty()}">
+                <form class="upload" th:action="@{/external}" method="get">
+                    <input type="hidden" name="tab" value="maker">
+                    <label>안내 파일
+                        <select name="file" onchange="this.form.submit()">
+                            <option value="">모든 파일</option>
+                            <option th:each="f : ${files}" th:value="${f}" th:text="${f}" th:selected="${f == file}">파일</option>
+                        </select>
+                    </label>
+                    <noscript><button type="submit" class="btn">보기</button></noscript>
+                </form>
+
+                <div class="summary" th:with="s=${summary}">
+                    <span>안내 <strong th:text="${s.total}">0</strong>행</span>
+                    <span>병원 목록에 있음 <strong th:text="${s.inHospitalList}">0</strong></span>
+                    <span>입찰 후보에 있음 <strong th:text="${s.inCandidates}">0</strong></span>
+                    <span>둘 다 <strong th:text="${s.both}">0</strong></span>
+                    <span>· 지금: 연결 변경 필요 <strong th:text="${s.todo}">0</strong>,
+                        제안 대기 <strong th:text="${s.pending}">0</strong>,
+                        새 코드로 연결됨 <strong th:text="${s.applied}">0</strong></span>
+                </div>
+
+                <nav class="filters" aria-label="지금 상태">
+                    <a th:href="@{/external(tab='maker', file=${file})}" th:attr="aria-current=${state == null} ? 'page' : null">모두</a>
+                    <a th:each="st : ${ {'TODO','PENDING','APPLIED','NOT_IN_LIST'} }" th:href="@{/external(tab='maker', file=${file}, state=${st})}"
+                       th:attr="aria-current=${st == state} ? 'page' : null"
+                       th:text="${st == 'TODO'} ? '연결 변경 필요' : (${st == 'PENDING'} ? '제안 대기' : (${st == 'APPLIED'} ? '새 코드로 연결됨' : '병원 목록에 없음'))">상태</a>
+                </nav>
+
+                <p class="empty" th:if="${rows.isEmpty()}">해당하는 안내 행이 없습니다.</p>
+                <table class="grid" th:unless="${rows.isEmpty()}">
+                    <thead>
+                    <tr class="nowrap"><th>행</th><th>변경 전(보험코드 · 제품 · 업체)</th><th></th><th>변경 후(보험코드 · 제품 · 업체)</th>
+                        <th>병원 목록</th><th>입찰 후보</th><th>지금 상태</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${rows}">
+                        <td class="num" th:text="${r.rowNo}" th:title="${r.sourceFile}">3</td>
+                        <td class="change"><span class="code" th:text="${r.insCodeOld}">000000000</span>
+                            <span th:text="${r.productOld}">제품</span>
+                            <span class="note" th:text="${r.companyOld}">업체</span></td>
+                        <td class="arrow">→</td>
+                        <td class="change"><strong class="code" th:text="${r.insCodeNew}">000000000</strong>
+                            <span th:text="${r.productNew}">제품</span>
+                            <span class="note" th:text="${r.companyNew}">업체</span></td>
+                        <td class="nowrap">
+                            <span class="tag" th:classappend="${r.inHospitalList} ? 'ok' : 'danger'" th:text="${r.inHospitalList} ? '있음' : '없음'">있음</span>
+                            <a class="code" th:if="${r.itemId != null}" th:href="@{/items(q=${r.hospCodeOld}, id=${r.itemId}, tab='link')}" th:text="${r.hospCodeOld}">원내코드</a>
+                        </td>
+                        <td class="nowrap">
+                            <span class="tag" th:classappend="${r.inCandidates} ? 'ok' : 'danger'" th:text="${r.inCandidates} ? '있음' : '없음'">있음</span>
+                            <span class="code note" th:if="${r.hospCodeNew != null and r.hospCodeNew != r.hospCodeOld}" th:text="${r.hospCodeNew}">원내코드</span>
+                        </td>
+                        <td class="nowrap">
+                            <span class="tag" th:classappend="${r.state() == 'APPLIED'} ? 'ok' : (${r.state() == 'TODO'} ? 'danger' : 'ref')"
+                                  th:text="${r.stateLabel()}">연결 변경 필요</span>
+                            <div class="note" th:if="${r.itemId != null and r.state() != 'APPLIED'}">지금 <span class="code" th:text="${r.currentCode} ?: '(연결 없음)'">-</span></div>
+                            <a sec:authorize="hasAnyRole('STAFF','ADMIN')" th:if="${r.state() == 'TODO'}" class="propose"
+                               th:href="@{/items(q=${r.hospCodeOld}, id=${r.itemId}, tab='link', newCode=${r.insCodeNew}, reason=${'제조사 변경 안내(' + r.sourceFile + ' ' + r.rowNo + '행): ' + r.insCodeOld + ' → ' + r.insCodeNew})}">연결 변경 제안</a>
+                            <th:block th:if="${r.state() == 'PENDING'}">
+                                <a sec:authorize="hasAnyRole('APPROVER','ADMIN')" th:href="@{/approvals(id=${r.pendingProposalId})}"
+                                   th:text="'제안 #' + ${r.pendingProposalId}">제안 #1</a>
+                                <span sec:authorize="!hasAnyRole('APPROVER','ADMIN')" class="note" th:text="'제안 #' + ${r.pendingProposalId}">제안 #1</span>
+                            </th:block>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </th:block>
+        </th:block>
+
+        <th:block th:if="${tab == 'mfds'}">
+            <p class="empty">식약처 공지 수집(MDC-027)은 다음 단계에서 붙입니다.</p>
+        </th:block>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
