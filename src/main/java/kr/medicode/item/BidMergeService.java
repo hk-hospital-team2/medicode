@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,10 +33,12 @@ public class BidMergeService {
 
     private final BidMapper mapper;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
 
-    public BidMergeService(BidMapper mapper, AuditService audit) {
+    public BidMergeService(BidMapper mapper, AuditService audit, ApplicationEventPublisher events) {
         this.mapper = mapper;
         this.audit = audit;
+        this.events = events;
     }
 
     private static final class Acc {
@@ -101,6 +104,8 @@ public class BidMergeService {
         BidMergeResult result = new BidMergeResult(year, rows.size(), inserted, rows.size() - inserted, byNotice);
         audit.record("BID_MERGE", "BID_YEAR", String.valueOf(year), "공고 " + byNotice.size() + "건 → 원내코드 "
                 + result.total() + "개(새로 " + inserted + ", 고침 " + result.updated() + ")");
+        // 커밋 뒤 자동 연결 → 재점검(현재 판이 있을 때, MDC-020 적재 뒤 자동 재점검)
+        events.publishEvent(new ItemsMergedEvent(year, result.total(), inserted, result.updated()));
         return result;
     }
 
