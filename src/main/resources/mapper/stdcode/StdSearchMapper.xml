@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 표준코드 검색(MDC-005). 현재 판 하나만 본다.
+     숫자만 넣으면 코드 앞자리로 찾고(인덱스 사용), 글자가 섞이면 제품명·업체명 일부로 찾는다.
+     q 는 서비스가 LIKE 특수문자(\ % _)를 \ 로 막아서 넘긴다. -->
+<mapper namespace="kr.medicode.stdcode.StdSearchMapper">
+
+    <sql id="where">
+        WHERE s.version_id = #{versionId}
+        <choose>
+            <when test="digits">
+              AND (s.product_code LIKE CONCAT(#{q}, '%')
+                   OR s.std_code LIKE CONCAT(#{q}, '%')
+                   OR s.std9 LIKE CONCAT(#{q}, '%')
+                   OR s.item_seq LIKE CONCAT(#{q}, '%'))
+            </when>
+            <otherwise>
+              AND (s.product_name LIKE CONCAT('%', #{q}, '%')
+                   OR s.company LIKE CONCAT('%', #{q}, '%')
+                   OR s.company_norm LIKE CONCAT('%', #{q}, '%'))
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM std_code s
+        <include refid="where"/>
+    </select>
+
+    <select id="search" resultType="kr.medicode.stdcode.StdSearchRow">
+        SELECT s.std_id, s.std_code, s.product_code, s.product_name, s.company, s.spec,
+               s.cancel_date, s.transfer_end_date
+          FROM std_code s
+        <include refid="where"/>
+         ORDER BY s.product_name, s.std_code
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>
