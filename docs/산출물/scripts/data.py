@@ -148,7 +148,7 @@ SCREENS = [
     dict(id="SCR-03", name="표준코드 판 관리", roles="관리자", funcs="FN-03, FN-04", pri="M", owner="A", url="GET /std/versions", menu="표준코드 판 관리",
          filters=["[파일 올리기]", "기준일"], columns=["기준일", "행 수", "건너뛴 행", "현재 판", "적재 시각"],
          detail=["두 판 고르기", "신규 / 제거 / 취소", "양도양수 종료 / 업체명 변경", "변경 비율", "병원 영향 품목 수"], buttons=["비교", "현재 판으로"],
-         notes=["CSV 올리기 → 열 이름·개수 확인 → 적재 진행(작업 기록)", "판 목록과 현재 판 표시", "두 판 비교 집계(예: 2025-10-31 → 2026-08-31 15,014개, 4.92%)", "같은 기준일을 다시 올리면 거부(409)"]),
+         notes=["CSV 올리기 → 열 이름·개수 확인 → 적재 진행(작업 기록)", "판 목록과 현재 판 표시", "두 판 비교 집계(예: 2025-10-31 → 2026-08-31 15,014개, 4.91%)", "같은 기준일을 다시 올리면 거부(409)"]),
     dict(id="SCR-04", name="표준코드 검색", roles="전원", funcs="FN-05", pri="M", owner="D", url="GET /std/search", menu="표준코드 검색",
          filters=["보험코드·표준코드·제품명·업체명"], columns=["표준코드", "제품코드", "제품명", "업체명", "규격"],
          detail=["대표코드", "품목기준코드", "약품규격", "취소일자", "양도양수 일자"], buttons=[],
@@ -240,21 +240,22 @@ TABLES = [
         ("raw_line", "TEXT", "", "NOT NULL", "", "원래 CSV 줄(보존)"),
         ("search_text", "VARCHAR(502)", "IDX", "", "AS CONCAT_WS(' ', product_name, company, company_norm)", "이름 검색용(DB 계산 열, 넣지 않음)"),
         ("is_ended", "BOOLEAN", "IDX", "", "AS (cancel_date IS NOT NULL OR transfer_end_date IS NOT NULL)", "취소·양도양수 종료(DB 계산 열, 목록에서 뒤로)")],
-         notes="IDX (version_id, product_code), (version_id, rep9), (version_id, std9), (version_id, item_seq), (version_id, product_name), (version_id, is_ended, search_text). UK (version_id, std_code). 이름 검색 31만 행 3.7초 → 0.1초(V20261206_1130)"),
-    dict(name="std_compare", area="기준정보", comment="두 판 비교 집계", req="MDC-004", owner="A", built="V20261206_0110", cols=[
+         notes="IDX (version_id, product_code), (version_id, rep9), (version_id, std9), (version_id, item_seq), (version_id, product_name), (version_id, is_ended, search_text), (version_id, std_code, cancel_date, transfer_end_date, company, company_norm). UK (version_id, std_code). 이름 검색 31만 행 3.7초 → 0.1초(V20261206_1130), 판 비교 13.6초 → 2.4초(V20261206_1500)"),
+    dict(name="std_compare", area="기준정보", comment="두 판 비교 집계", req="MDC-004", owner="A", built="V20261206_0110·1500", cols=[
         PK("compare_id"),
         ("from_version_id", "BIGINT", "FK", "NOT NULL", "", "이전 판 → std_code_version"),
         ("to_version_id", "BIGINT", "FK", "NOT NULL", "", "새 판 → std_code_version"),
         ("added", "INT", "", "NOT NULL", "0", "신규 등록"),
         ("removed", "INT", "", "NOT NULL", "0", "파일에서 제거"),
-        ("cancelled", "INT", "", "NOT NULL", "0", "허가 취소"),
-        ("transfer_ended", "INT", "", "NOT NULL", "0", "양도양수 종료"),
-        ("company_changed", "INT", "", "NOT NULL", "0", "업체명 변경"),
-        ("changed_total", "INT", "", "NOT NULL", "0", "바뀐 코드 합계"),
-        ("changed_ratio", "DECIMAL(5,2)", "", "NOT NULL", "0", "바뀐 비율(%)"),
+        ("cancelled", "INT", "", "NOT NULL", "0", "새로 허가 취소"),
+        ("transfer_ended", "INT", "", "NOT NULL", "0", "새로 양도양수 종료"),
+        ("company_changed", "INT", "", "NOT NULL", "0", "업체명 표기 변경"),
+        ("company_norm_changed", "INT", "", "NOT NULL", "0", "실제 업체 변경"),
+        ("changed_total", "INT", "", "NOT NULL", "0", "바뀐 코드(중복 없이)"),
+        ("changed_ratio", "DECIMAL(5,2)", "", "NOT NULL", "0", "바뀐 비율(%, 이전 판 행 수 대비)"),
         ("hospital_affected", "INT", "", "NOT NULL", "0", "영향 받은 원내 품목 수"),
-        ("created_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "집계 시각")],
-         notes="UK (from_version_id, to_version_id)"),
+        ("created_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "집계 시각(다시 비교하면 덮어씀)")],
+         notes="UK (from_version_id, to_version_id). 취소·양도양수 종료·업체명은 두 판에 모두 있는 코드끼리 비교, 바뀐 코드 = 셋 중 하나라도 해당. 실제 업체 변경 = (주)·공백 등 표기 차이를 빼고도 다른 것. 병원 영향 = 지금 연결된 원내 품목 중 연결 코드가 제거·변경된 품목. 2025-10-31 → 2026-08-31: 바뀐 코드 15,014(4.91%), 신규 4,484, 제거 117, 취소 3,019, 양도양수 종료 745, 업체명 11,488(실제 업체 1,222)"),
     dict(name="bid_notice", area="병원 목록", comment="입찰 공고", req="MDC-006", owner="A", built="V20261206_0111", cols=[
         PK("notice_id"),
         ("notice_no", "VARCHAR(10)", "UK", "NOT NULL", "", "게시판 글 번호"),
@@ -422,7 +423,7 @@ API = [
     ("STD-002", "SCR-03", "표준코드 적재", "/api/std/versions", "POST", "multipart: file(CSV), baseDate(비우면 파일 이름의 날짜)", "StdVersionController.uploadApi() → StdLoadService → StdLoadJob(Spring Batch)", "202 {versionId} / 400 열 불일치·cp949 아님 / 409 같은 기준일·적재 중", "cp949 22열 확인 후 1,000행씩 배경 적재(2026-08-31판 309,889행 약 30초)", "A · MDC-003 (반영됨)"),
     ("STD-003", "SCR-03", "판 목록", "/api/std/versions", "GET", "-", "StdVersionController.versions() → StdLoadService", "JSON 기준일·행 수·건너뛴 행·현재 판·작업 상태", "", "A · MDC-003 (반영됨)"),
     ("STD-004", "SCR-03", "현재 판 바꾸기", "/api/std/versions/{id}/current", "POST", "id", "StdVersionController.makeCurrentApi() → StdLoadService", "200 / 409 적재 안 끝남", "StdVersionActivatedEvent 발행(재연결·재점검이 받아 시작)", "A · MDC-003 (반영됨)"),
-    ("STD-005", "SCR-03", "두 판 비교", "/api/std/compare", "POST", "{fromId, toId}", "StdCodeController.compare() → StdCompareService", "JSON 종류별 건수·비율·병원 영향 수", "", "A · MDC-004"),
+    ("STD-005", "SCR-03", "두 판 비교", "/api/std/compare", "POST", "{fromId, toId}", "StdVersionController.compareApi() → StdCompareService", "200 JSON 종류별 건수·비율·병원 영향 수 / 400 같은 판 / 404 없는 판 / 409 적재 안 끝남", "기준일이 이른 판을 이전 판으로. 적재가 끝나면 바로 앞 판과 자동 비교. 화면 폼은 POST /std/versions/compare, 목록은 GET /api/std/compare", "A · MDC-004 (반영됨)"),
     ("STD-006", "SCR-04", "표준코드 검색 화면", "/std/search", "GET", "q, page, id", "StdSearchController.page() → StdSearchService", "stdcode/search.html", "id를 주면 오른쪽 상세를 채움", "S,P,A · MDC-005 (반영됨)"),
     ("STD-007", "SCR-04", "표준코드 검색", "/api/std/search", "GET", "q, page", "StdSearchController.search() → StdSearchService", "JSON 목록(100건씩)·전체 건수·기준일", "현재 판 대상. 숫자만이면 코드 앞자리, 아니면 제품명·업체명 일부", "S,P,A · MDC-005 (반영됨)"),
     ("STD-008", "SCR-04", "표준코드 상세", "/api/std/codes/{id}", "GET", "id", "StdSearchController.detail() → StdSearchService", "JSON 심평원 정보 / 404", "대표코드·품목기준코드·규격·취소일자·양도양수 일자", "S,P,A · MDC-005 (반영됨)"),
@@ -475,7 +476,7 @@ EXTERNAL_API = [
 # ───────────────────────── 요구사항 추적 (화면·테이블·API·시험) ─────────────────────────
 TRACE = {  # 요구사항 → (테이블, 시험)
     "MDC-001": ("app_user, audit_log", "T-01 · LoginTests"), "MDC-002": ("app_user, audit_log", "T-02, T-03 · LoginTests(403)"),
-    "MDC-003": ("std_code_version, std_code", "T-04~07 · StdLoadTests, StdCsvFormatTests"), "MDC-004": ("std_compare", "T-08"), "MDC-005": ("std_code", "T-09 · StdSearchTests"),
+    "MDC-003": ("std_code_version, std_code", "T-04~07 · StdLoadTests, StdCsvFormatTests"), "MDC-004": ("std_compare", "T-08 · StdCompareTests"), "MDC-005": ("std_code", "T-09 · StdSearchTests"),
     "MDC-006": ("bid_notice, bid_item", "T-10"), "MDC-007": ("hospital_item", "T-11"), "MDC-008": ("hospital_item, item_link", "T-12"),
     "MDC-009": ("year_list", "(Should)"), "MDC-010": ("item_link", "T-13, T-14"), "MDC-011": ("std_code", "(Should)"),
     "MDC-012": ("link_proposal, item_link", "T-03, T-15~17"), "MDC-013": ("check_result", "T-18"), "MDC-014": ("check_result", "T-19"),
@@ -488,7 +489,8 @@ TRACE = {  # 요구사항 → (테이블, 시험)
 }
 # 12-06 기준 구현 상태 (저장소 develop ea2a3a3)
 STATUS = {"MDC-001": "구현(뼈대)", "MDC-002": "일부 구현(역할·403, 제안자 확인은 MDC-012와 함께)", "MDC-022": "구현(기록 부품·DB 보호)",
-          "MDC-003": "구현(적재 작업·판 관리, 재점검 연결은 MDC-020 때)", "MDC-005": "구현(검색 화면·API, StdSearchTests)",
+          "MDC-003": "구현(적재 작업·판 관리, 재점검 연결은 MDC-020 때)", "MDC-004": "구현(집계·자동 비교, StdCompareTests. 실제 15,014)",
+"MDC-005": "구현(검색 화면·API, StdSearchTests)",
           "MDC-030": "일부 구현(공통 틀·역할별 메뉴·목록/상세 칸)", "MDC-031": "구현(실행·CI)", "MDC-028": "일부 구현(표기·.env·.gitignore)", "MDC-029": "규칙 확정"}
 
 
@@ -540,7 +542,7 @@ WBS = [
     ("4.1", 2, "발판 데이터(품목 20개·표준코드 일부·0건 규칙 가상)", "A", "12-07", "12-07", "", "", "예정", "db/seed R__", 2),
     ("4.2", 2, "표준코드 적재 Spring Batch(MDC-003)", "A", "12-07", "12-08", "12-06", "12-06", "완료", "T-04~06 · D가 먼저 구현", 5),
     ("4.3", 2, "입찰 내역서 업로드·병합 → 1,803(MDC-006·007)", "A", "12-07", "12-08", "", "", "예정", "T-10·11", 5),
-    ("4.4", 2, "두 판 비교 집계(MDC-004)", "A", "12-08", "12-08", "", "", "예정", "T-08", 2),
+    ("4.4", 2, "두 판 비교 집계(MDC-004)", "A", "12-08", "12-08", "12-06", "12-06", "완료", "T-08 · D가 먼저 구현", 2),
     ("4.5", 2, "제조사 변경 확인(MDC-021)", "A", "12-08", "12-09", "", "", "예정", "T-25", 2),
     ("4.6", 2, "식약처 수집 — 버튼 먼저(MDC-027)", "A", "12-08", "12-09", "", "", "예정", "T-29·30", 3),
     ("5", 1, "구현 — 연결·점검(B)", "", "", "", "", "", "", "", 0),
@@ -596,6 +598,7 @@ ISSUES = [
     ("I-12", "12-06", "12-02 이후 Slack에 저장소·규칙 안내가 없음, 팀원 반응 없음", "팀원이 시작 방법을 모름", "C(PM)", "12-07", "열림", "README·DEVELOPMENT 링크와 역할 확정 요청 공지", "Slack 12-01 이후 메시지 없음"),
     ("I-13", "12-06", "심평원 2026-08-31판에 없는 날짜 5행(양도양수종료일자 '20111131' 등)", "그대로면 5행이 빠져 309,884행", "D", "12-06", "해결", "그 달 마지막 날로 맞춰 적재(원본은 raw_line 보존) → 309,889행 전부 적재", "StdCsvFormatTests"),
     ("I-14", "12-06", "표준코드 이름 검색이 31만 행에서 3.7초", "화면 응답 느림", "D", "12-06", "해결", "계산 열 search_text·is_ended + 인덱스, 먼저 100건 id만 고르기 → 0.1~0.5초. 880처럼 너무 짧은 코드는 안내만", "V20261206_1130"),
+    ("I-15", "12-06", "판 비교 15,014개의 정의가 문서에 없고, 비율 4.92%가 15,014 / 305,522 = 4.914%와 맞지 않음", "시연·통합테스트(T-08) 기대값이 흔들림", "D", "12-06", "해결", "실제 두 판으로 정의를 찾음: 두 판에 모두 있는 코드 중 새로 취소·새로 양도양수 종료·업체명 표기 변경(중복 없이) = 15,014. 비율은 이전 판 대비 4.91%로 표시. 업체명 11,488건 중 표기만 바뀐 것을 빼면 1,222건이라 따로 보여 줌. 요구사항 원문(4.92%)은 팀 확인 후 고침", "StdCompareTests, V20261206_1500"),
 ]
 # 리스크: (ID, 내용, 가능성, 영향, 등급, 대응, 징후, 담당, 상태)
 RISKS = [

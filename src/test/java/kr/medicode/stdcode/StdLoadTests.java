@@ -55,6 +55,7 @@ class StdLoadTests {
     @AfterEach
     void cleanUp() {
         String fake = "SELECT version_id FROM std_code_version WHERE base_date BETWEEN '2095-01-01' AND '2097-12-31'";
+        jdbc.update("DELETE FROM std_compare WHERE from_version_id IN (" + fake + ") OR to_version_id IN (" + fake + ")");
         jdbc.update("DELETE FROM std_code WHERE version_id IN (" + fake + ")");
         jdbc.update("DELETE FROM std_code_version WHERE base_date BETWEEN '2095-01-01' AND '2097-12-31'");
     }

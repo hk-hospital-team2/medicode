@@ -52,8 +52,9 @@ public class StdLoadService {
     public record Ticket(long versionId, LocalDate baseDate, Path file) {
     }
 
-    /** 적재 결과. status 는 Spring Batch 상태(COMPLETED, FAILED 등). */
-    public record Result(long versionId, String status, long written, long skipped, boolean madeCurrent) {
+    /** 적재 결과. status 는 Spring Batch 상태(COMPLETED, FAILED 등). compared 는 바로 앞 판과의 비교(없으면 null). */
+    public record Result(long versionId, String status, long written, long skipped, boolean madeCurrent,
+                         StdCompare compared) {
     }
 
     private final StdLoadMapper mapper;
@@ -61,18 +62,20 @@ public class StdLoadService {
     private final JobOperator jobOperator;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
+    private final StdCompareService compare;
     private final Path uploadDir;
     private final AtomicBoolean running = new AtomicBoolean();
     /** 지금 적재 중인 판(0이면 없음). 작업이 끝나도 행 수를 적기 전까지는 '적재 중'으로 보인다. */
     private final AtomicLong runningVersion = new AtomicLong();
 
     public StdLoadService(StdLoadMapper mapper, StdLoadJob jobs, JobOperator jobOperator, AuditService audit,
-                          ApplicationEventPublisher events, MedicodeProperties properties) {
+                          ApplicationEventPublisher events, StdCompareService compare, MedicodeProperties properties) {
         this.mapper = mapper;
         this.jobs = jobs;
         this.jobOperator = jobOperator;
         this.audit = audit;
         this.events = events;
+        this.compare = compare;
         this.uploadDir = Path.of(properties.dataDir(), "uploads");
     }
 
@@ -144,19 +147,20 @@ public class StdLoadService {
             if (execution.getStatus() != BatchStatus.COMPLETED) {
                 audit.recordFor(actor, "STD_LOAD_FAIL", "STD_VERSION", String.valueOf(versionId),
                         "기준일 " + ticket.baseDate() + ", 상태 " + execution.getStatus() + ", 넣은 행 " + written);
-                return new Result(versionId, execution.getStatus().name(), written, skipped, false);
+                return new Result(versionId, execution.getStatus().name(), written, skipped, false, null);
             }
             mapper.finishVersion(versionId, skipped);
             boolean madeCurrent = activateIfNewest(versionId, ticket.baseDate());
             audit.recordFor(actor, "STD_LOAD_DONE", "STD_VERSION", String.valueOf(versionId),
                     "기준일 " + ticket.baseDate() + ", 넣은 행 " + written + ", 건너뛴 행 " + skipped
                             + (madeCurrent ? ", 현재 판으로 바꿈" : ""));
-            return new Result(versionId, BatchStatus.COMPLETED.name(), written, skipped, madeCurrent);
+            StdCompare compared = compareWithPrevious(versionId, actor);
+            return new Result(versionId, BatchStatus.COMPLETED.name(), written, skipped, madeCurrent, compared);
         } catch (Exception e) {
             log.error("표준코드 적재 실패 versionId={}", versionId, e);
             audit.recordFor(actor, "STD_LOAD_FAIL", "STD_VERSION", String.valueOf(versionId),
                     "기준일 " + ticket.baseDate() + ", " + e.getClass().getSimpleName());
-            return new Result(versionId, BatchStatus.FAILED.name(), 0, 0, false);
+            return new Result(versionId, BatchStatus.FAILED.name(), 0, 0, false, null);
         } finally {
             runningVersion.set(0);
             running.set(false);
@@ -197,6 +201,16 @@ public class StdLoadService {
         mapper.makeCurrent(versionId);
         events.publishEvent(new StdVersionActivatedEvent(versionId, baseDate));
         return true;
+    }
+
+    /** 바로 앞 판과 비교 집계(MDC-004). 실패해도 적재는 끝난 것으로 둔다(화면에서 다시 비교할 수 있다). */
+    private StdCompare compareWithPrevious(long versionId, String actor) {
+        try {
+            return compare.compareWithPrevious(versionId, actor).orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("적재 뒤 자동 비교 실패 versionId={}", versionId, e);
+            return null;
+        }
     }
 
     private static List<String> checkHeader(Path file) throws IOException {
