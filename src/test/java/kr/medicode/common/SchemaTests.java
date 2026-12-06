@@ -3,10 +3,12 @@ package kr.medicode.common;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,22 @@ class SchemaTests {
         List<String> actual = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()", String.class);
         assertThat(actual).containsAll(expected);
+    }
+
+    /** V20261206_1900: 이미 적재한 판의 업체명 정리 값을 새 규칙(쉼표·붙임표 지움, 소문자)으로 고친다(I-19) */
+    @Test
+    void companyNormMigrationRewritesOldValues() throws Exception {
+        jdbc.update("INSERT INTO std_code_version (base_date, file_name, row_count) VALUES ('2089-01-31', 'fake.csv', 3)");
+        long v = jdbc.queryForObject("SELECT version_id FROM std_code_version WHERE base_date = '2089-01-31'", Long.class);
+        String sql = "INSERT INTO std_code (version_id, std_code, product_name, company, company_norm, raw_line) VALUES (?, ?, '가짜약', ?, ?, '가짜 줄')";
+        jdbc.update(sql, v, "8808900000011", "사노피-아벤티스코리아(주)", "사노피-아벤티스코리아");   // 앞 규칙으로 정리한 값
+        jdbc.update(sql, v, "8808900000028", "Fake Pharma, Inc.", "FakePharma,Inc");
+        jdbc.update(sql, v, "8808900000035", "-", "-");
+        String migration = new String(new ClassPathResource("db/migration/V20261206_1900__company_norm_hyphen.sql")
+                .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        jdbc.update(String.join(" ", migration.lines().filter(l -> !l.startsWith("--")).toList()).replace(";", ""));
+        assertThat(jdbc.queryForList("SELECT company_norm FROM std_code WHERE version_id = ? ORDER BY std_code", String.class, v))
+                .containsExactly("사노피아벤티스코리아", "fakepharmainc", null);
     }
 
     @Test

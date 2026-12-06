@@ -124,8 +124,8 @@ public final class BidExcelReader {
             String c = insCode(text(row, col.get("제품코드" + k)));
             if (c != null) {
                 cand.add(c);
-                if (company == null && c.equals(ins)) {
-                    company = text(row, col.get("입찰선정회사" + k));
+                if (k == 1 && c.equals(ins)) {      // 팀 대조 규칙(I-19): 후보 1번이 이 코드일 때만 그 회사로 비교
+                    company = text(row, col.get("입찰선정회사1"));
                 }
             }
         }

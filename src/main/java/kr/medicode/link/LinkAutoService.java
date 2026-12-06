@@ -31,8 +31,9 @@ import kr.medicode.stdcode.CompanyNames;
  * <ol>
  *   <li>① 보험코드 9자리 = 제품코드(개정후)</li>
  *   <li>②-1 = 대표코드 4~12번째 자리</li>
- *   <li>②-2 = 포장 표준코드 4~12번째 자리. 병원 쪽 업체명(입찰 후보 중 이 코드의 회사, 수시형은 제약회사)과
- *       표준코드 업체명을 (주)·주식회사·공백 등을 지우고 비교해 같을 때만 연결. 다르거나 한쪽이 없으면 '확인 필요'</li>
+ *   <li>②-2 = 포장 표준코드 4~12번째 자리. 병원 쪽 업체명(입찰 후보 1번의 제품코드가 이 코드일 때 그 '입찰선정회사1',
+ *       수시형은 제약회사)과 표준코드 업체명을 {@link CompanyNames} 로 정리해 한쪽이 다른 쪽을 포함하면 연결.
+ *       다르거나 한쪽이 없으면 '확인 필요'(I-19: 실제 일치 137 · 다름 12 · 비교 불가 14)</li>
  *   <li>③ 어디에도 없거나 보험코드가 9자리 숫자가 아니면 '연결 없음'</li>
  * </ol>
  * 승인으로 바뀐 연결(MANUAL)은 건드리지 않는다. 판정이 그대로인 연결은 판만 새로 적고(행이 늘지 않음),
@@ -133,7 +134,7 @@ public class LinkAutoService {
             return new Decision(LinkMethod.REP, ins, m.repCode(), m.itemSeq());
         }
         if ((m = pack.get(t.itemId())) != null) {
-            boolean ok = !uncomparable(t, m) && norms(m).contains(CompanyNames.normalize(t.company()));
+            boolean ok = !uncomparable(t, m) && norms(m).stream().anyMatch(s -> CompanyNames.same(t.company(), s));
             return new Decision(ok ? LinkMethod.PACK_OK : LinkMethod.PACK_CHECK, ins, m.repCode(), m.itemSeq());
         }
         return new Decision(LinkMethod.NONE, null, null, null);
