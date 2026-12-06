@@ -1,6 +1,6 @@
 """docx 2종: 2.요구사항명세서 · 0.개발예정보고서 (학원 양식 그대로, 글자만 채움)
 사용: python build_diagrams.py 다음에 python build_docx.py
-- 요구사항: v1.0.0(김형준 작성, 31개) 본문 + v1.1.0 보완(우선·담당·완료 확인·보완) → 요구사항 1개 = 양식 표 1개
+- 요구사항: 팀 공식본 v0.2.0(31개) 본문 + v1.1.0 우선·담당·완료 확인 + 구현 메모 → 요구사항 1개 = 양식 표 1개
 - 개발예정 보고서: _template/0.개발예정보고서.docx (학원 .doc를 Word로 docx 변환본)"""
 import copy
 import os
@@ -149,7 +149,7 @@ def build_req():
     page_break()
     heading("요구사항 목록")
     must = sum(D.is_must(r["priority"]) for r in reqs)
-    note(f"기준: 「MediCode 요구사항 명세서」 v1.0.0(12-01, 김형준) + v1.1.0 보완안. 요구사항 {len(reqs)}개 = Must {must} · Should {len(reqs) - must}. "
+    note(f"기준: 「MediCode 요구사항 명세서」 {D.REQ_BASE_NAME}(v1.0.0 김형준 + v1.1.0 보완안을 합친 판). 요구사항 {len(reqs)}개 = Must {must} · Should {len(reqs) - must}. "
          "담당 A~D: A 데이터 들여오기, B 연결·점검, C 처리·승인, D 공통·화면 (이름은 역할 확정 후 채움)")
     grid(["고유번호", "요구사항 ID", "요구사항", "구분", "우선", "담당", "구현(12-06)"],
          [[r["no"], r["req_id"], r["title"], r["category"].split("–")[0].strip(), r["priority"].split()[0], r["owner"],
@@ -176,10 +176,10 @@ def build_req():
     pic.add_run().add_picture(os.path.join(BUILD, "usecase.png"), height=Cm(13.5))
     new_section(False)
 
-    # v1.1.0 보완 요약
-    heading("v1.1.0 보완 요약 (팀 확인용)")
-    note("v1.0.0 본문은 그대로 두고, 보완한 항목만 모음. 각 요구사항 표의 '보완(v1.1.0)' 줄과 같은 내용")
-    grid(["고유번호", "요구사항", "보완 내용"],
+    # 구현 메모 요약
+    heading("구현 메모 (팀 확인용)")
+    note("공식본 본문은 그대로 두고, 실제 구현이 본문과 다르거나 더 자세한 점만 모음. 각 요구사항 표의 '구현 메모' 줄과 같은 내용")
+    grid(["고유번호", "요구사항", "구현 메모"],
          [[r["no"], r["title"], r["patch"]] for r in reqs if r["patch"]], [900, 2400, 5800], size=8)
 
     # 요구사항 표: 양식 표 그대로 + 아래 4줄(우선·담당·완료 확인·보완)
@@ -193,7 +193,7 @@ def build_req():
                  ("담당", f"{r['owner']} ({D.OWNER_ROLE.get(r['owner'][0], '')})" if r["owner"][:1] in "ABCD" else r["owner"]),
                  ("완료 확인 방법", r["check"])]
         if r["patch"]:
-            extra.append(("보완(v1.1.0)", r["patch"]))
+            extra.append(("구현 메모", r["patch"]))
         prev = src_tr
         for _ in extra:
             new = copy.deepcopy(src_tr)
