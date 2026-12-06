@@ -67,7 +67,7 @@ def build_func_def():
     ws["A1"] = "기능정의서"
     ws["A1"].font = f(16, True, "1F3864")
     ws.merge_cells("A1:E1")
-    ws["A2"] = f"{D.PROJECT_FULL} · 판 {version('MDC-03')} · 기준: 요구사항 명세서 v1.1.0 (M = Must, S = Should)"
+    ws["A2"] = f"{D.PROJECT_FULL} · 판 {version('MDC-03')} · 기준: 요구사항 명세서 {D.REQ_BASE_NAME} (M = Must, S = Should)"
     ws["A2"].font = f(9, color="555555")
     ws.merge_cells("A2:E2")
     heads = ["기능 ID", "대분류", "소분류(기능)", "설명", "비고(요구사항 · 우선 · 담당 · 화면)"]
