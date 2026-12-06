@@ -12,8 +12,8 @@ erDiagram
     std_code {
         BIGINT std_id PK "일련번호"
         BIGINT version_id FK "→ std_code_version"
-        CHAR(13) std_code "표준코드"
-        CHAR(13) rep_code "대표코드"
+        VARCHAR(13) std_code "표준코드"
+        VARCHAR(13) rep_code "대표코드"
         CHAR(9) product_code "제품코드"
         CHAR(9) std9 "표준코드 4~12번째 자리"
         CHAR(9) rep9 "대표코드 4~12번째 자리"
