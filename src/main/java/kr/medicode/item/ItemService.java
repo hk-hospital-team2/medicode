@@ -79,7 +79,7 @@ public class ItemService {
     }
 
     /** 점검 엔진·자동 연결과 같은 순서: 제품코드로 맞은 행이 있으면 그것만, 없으면 대표코드, 그다음 포장코드 */
-    static List<StdInfo> cascade(List<StdInfo> rows) {
+    public static List<StdInfo> cascade(List<StdInfo> rows) {
         for (String via : List.of("P", "R", "S")) {
             List<StdInfo> hit = rows.stream().filter(r -> via.equals(r.via())).toList();
             if (!hit.isEmpty()) {
