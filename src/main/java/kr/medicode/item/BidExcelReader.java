@@ -173,7 +173,7 @@ public final class BidExcelReader {
     }
 
     /** 9자리 숫자면 그대로, 8자리 숫자면 앞에 0, 그 밖('없음', 'A03900711' 등)은 null. */
-    static String insCode(String raw) {
+    public static String insCode(String raw) {
         if (raw == null) {
             return null;
         }
@@ -203,7 +203,7 @@ public final class BidExcelReader {
     }
 
     /** 셀을 문자열로. 숫자는 지수·소수점 없이(653102471.0 → "653102471"). 비었으면 null. */
-    static String text(Cell c) {
+    public static String text(Cell c) {
         if (c == null) {
             return null;
         }
