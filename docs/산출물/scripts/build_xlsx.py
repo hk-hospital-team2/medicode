@@ -214,7 +214,7 @@ def build_table_def():
     style_row(ws2, 1, 1, 8, HEAD_FILL, True, h="center")
     for n, t in enumerate(D.TABLES, 1):
         vals = [n, t["name"], t["area"], t["comment"], t["req"], t["owner"], len(t["cols"]),
-                "반영됨(V20261202_0900)" if t.get("built") else "설계(V2 예정)"]
+                f"반영됨({t['built']})" if t.get("built") else "설계(마이그레이션 예정)"]
         for i, v in enumerate(vals, 1):
             ws2.cell(row=n + 1, column=i, value=v)
         style_row(ws2, n + 1, 1, 8, DONE_FILL if t.get("built") else None)
@@ -226,7 +226,7 @@ def build_table_def():
     overview_sheet(wb, "MDC-06.1", [f"업무 테이블 {len(D.TABLES)}개(Should 2개 포함) + 프레임워크 테이블",
                                     "공통 규칙: 코드는 문자열(CHAR/VARCHAR, 앞자리 0 보존) · 원본(std_code·bid_item·maker_change·mfds_notice)은 적재 뒤 UPDATE 하지 않음 · 결과마다 기준 판(version_id)",
                                     "PK 이름은 <테이블>_id BIGINT AUTO_INCREMENT(뼈대 V1과 같은 규칙)",
-                                    "app_user·audit_log는 저장소에 반영됨. 나머지는 V2 마이그레이션 예정(이 문서와 같게 만든다)",
+                                    "모든 업무 테이블이 저장소 마이그레이션(V20261202_0900, V20261206_0110~0115)에 반영됨. 열을 바꾸면 새 마이그레이션 + 이 문서를 함께 고친다",
                                     "DB 계정: 관리 계정(medicode_admin, Flyway) / 앱 계정(medicode_app, 데이터만). audit_log는 트리거가 UPDATE·DELETE 거절"])
     wb.save(out("6.1.테이블정의서.xlsx"))
 

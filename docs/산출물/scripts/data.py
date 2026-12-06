@@ -190,7 +190,7 @@ MENU = [("대시보드", "SPA"), ("품목 마스터", "SPA"), ("점검 결과", 
 # 열: (이름, 형식, 키, NOT NULL, 기본값, 설명)
 PK = lambda n: (n, "BIGINT", "PK", "NOT NULL", "AUTO_INCREMENT", "일련번호")
 TABLES = [
-    dict(name="app_user", area="사용자·기록", comment="사용자 계정·역할·잠금 (V20261202_0900, 반영됨)", req="MDC-001·002", owner="D", built=True, cols=[
+    dict(name="app_user", area="사용자·기록", comment="사용자 계정·역할·잠금 (V20261202_0900, 반영됨)", req="MDC-001·002", owner="D", built="V20261202_0900", cols=[
         PK("user_id"),
         ("login_id", "VARCHAR(50)", "UK", "NOT NULL", "", "로그인 아이디"),
         ("display_name", "VARCHAR(50)", "", "NOT NULL", "", "표시 이름(시연 계정은 가명)"),
@@ -201,7 +201,7 @@ TABLES = [
         ("locked_until", "DATETIME", "", "", "", "잠금 끝 시각"),
         ("created_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "만든 시각")],
          notes="CHECK role IN ('STAFF','APPROVER','ADMIN')"),
-    dict(name="audit_log", area="사용자·기록", comment="변경·감사 이력, 추가만 (V20261202_0900, 반영됨)", req="MDC-022", owner="D", built=True, cols=[
+    dict(name="audit_log", area="사용자·기록", comment="변경·감사 이력, 추가만 (V20261202_0900, 반영됨)", req="MDC-022", owner="D", built="V20261202_0900", cols=[
         PK("audit_id"),
         ("occurred_at", "DATETIME(3)", "", "NOT NULL", "CURRENT_TIMESTAMP(3)", "발생 시각(밀리초)"),
         ("actor_login", "VARCHAR(50)", "", "", "", "작업한 사람 로그인 아이디"),
@@ -212,7 +212,7 @@ TABLES = [
         ("detail", "TEXT", "", "", "", "근거·바뀐 값"),
         ("client_ip", "VARCHAR(45)", "", "", "", "요청 IP")],
          notes="IDX ix_audit_target(target_type, target_id), ix_audit_time(occurred_at). 트리거 trg_audit_log_no_update·no_delete가 UPDATE·DELETE 거절"),
-    dict(name="std_code_version", area="기준정보", comment="표준코드 판(기준일)", req="MDC-003", owner="A", cols=[
+    dict(name="std_code_version", area="기준정보", comment="표준코드 판(기준일)", req="MDC-003", owner="A", built="V20261206_0110", cols=[
         PK("version_id"),
         ("base_date", "DATE", "UK", "NOT NULL", "", "기준일(예: 2026-08-31)"),
         ("file_name", "VARCHAR(200)", "", "NOT NULL", "", "원본 파일 이름"),
@@ -221,14 +221,14 @@ TABLES = [
         ("is_current", "BOOLEAN", "", "NOT NULL", "FALSE", "현재 판(하나만 TRUE)"),
         ("loaded_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "적재 시각"),
         ("loaded_by", "BIGINT", "FK", "", "", "적재한 사람 → app_user")]),
-    dict(name="std_code", area="기준정보", comment="표준코드 포장 행(판별, 원본 불변)", req="MDC-003·005", owner="A", cols=[
+    dict(name="std_code", area="기준정보", comment="표준코드 포장 행(판별, 원본 불변)", req="MDC-003·005", owner="A", built="V20261206_0110", cols=[
         PK("std_id"),
         ("version_id", "BIGINT", "FK", "NOT NULL", "", "→ std_code_version"),
-        ("std_code", "CHAR(13)", "IDX", "NOT NULL", "", "표준코드(포장 단위)"),
-        ("rep_code", "CHAR(13)", "", "", "", "대표코드"),
+        ("std_code", "VARCHAR(13)", "IDX", "NOT NULL", "", "표준코드(포장 단위)"),
+        ("rep_code", "VARCHAR(13)", "", "", "", "대표코드"),
         ("product_code", "CHAR(9)", "IDX", "", "", "제품코드(개정후), 8자리는 앞에 0"),
-        ("std9", "CHAR(9)", "IDX", "NOT NULL", "", "표준코드 4~12번째 자리(계산)"),
-        ("rep9", "CHAR(9)", "IDX", "", "", "대표코드 4~12번째 자리(계산)"),
+        ("std9", "CHAR(9)", "IDX", "", "AS SUBSTRING(std_code,4,9)", "표준코드 4~12번째 자리(DB 계산 열, 넣지 않음)"),
+        ("rep9", "CHAR(9)", "IDX", "", "AS SUBSTRING(rep_code,4,9)", "대표코드 4~12번째 자리(DB 계산 열, 넣지 않음)"),
         ("item_seq", "VARCHAR(9)", "IDX", "", "", "품목기준코드(식약처 대조 키)"),
         ("product_name", "VARCHAR(300)", "IDX", "NOT NULL", "", "한글 상품명"),
         ("company", "VARCHAR(100)", "", "", "", "업체명"),
@@ -239,7 +239,7 @@ TABLES = [
         ("transfer_end_date", "DATE", "", "", "", "양도양수 종료일자(9999-12-31은 NULL)"),
         ("raw_line", "TEXT", "", "NOT NULL", "", "원래 CSV 줄(보존)")],
          notes="IDX (version_id, product_code), (version_id, rep9), (version_id, std9), (version_id, item_seq), (version_id, product_name). UK (version_id, std_code)"),
-    dict(name="std_compare", area="기준정보", comment="두 판 비교 집계", req="MDC-004", owner="A", cols=[
+    dict(name="std_compare", area="기준정보", comment="두 판 비교 집계", req="MDC-004", owner="A", built="V20261206_0110", cols=[
         PK("compare_id"),
         ("from_version_id", "BIGINT", "FK", "NOT NULL", "", "이전 판 → std_code_version"),
         ("to_version_id", "BIGINT", "FK", "NOT NULL", "", "새 판 → std_code_version"),
@@ -253,7 +253,7 @@ TABLES = [
         ("hospital_affected", "INT", "", "NOT NULL", "0", "영향 받은 원내 품목 수"),
         ("created_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "집계 시각")],
          notes="UK (from_version_id, to_version_id)"),
-    dict(name="bid_notice", area="병원 목록", comment="입찰 공고", req="MDC-006", owner="A", cols=[
+    dict(name="bid_notice", area="병원 목록", comment="입찰 공고", req="MDC-006", owner="A", built="V20261206_0111", cols=[
         PK("notice_id"),
         ("notice_no", "VARCHAR(10)", "UK", "NOT NULL", "", "게시판 글 번호"),
         ("posted_date", "DATE", "", "NOT NULL", "", "게시일"),
@@ -265,7 +265,7 @@ TABLES = [
         ("error_count", "INT", "", "NOT NULL", "0", "오류 행 수"),
         ("uploaded_by", "BIGINT", "FK", "", "", "올린 사람 → app_user"),
         ("uploaded_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "올린 시각")]),
-    dict(name="bid_item", area="병원 목록", comment="공고의 품목 행(원본 불변)", req="MDC-006·017", owner="A", cols=[
+    dict(name="bid_item", area="병원 목록", comment="공고의 품목 행(원본 불변)", req="MDC-006·017", owner="A", built="V20261206_0111", cols=[
         PK("bid_item_id"),
         ("notice_id", "BIGINT", "FK", "NOT NULL", "", "→ bid_notice"),
         ("row_no", "INT", "", "NOT NULL", "", "엑셀 행 번호(오류 안내용)"),
@@ -280,7 +280,7 @@ TABLES = [
         ("cand_codes", "VARCHAR(100)", "", "", "", "입찰 후보 제품코드(쉼표로, 최대 5개)"),
         ("error_reason", "VARCHAR(200)", "", "", "", "오류 행이면 원인(정상 행만 병합)")],
          notes="UK (notice_id, row_no)"),
-    dict(name="hospital_item", area="병원 목록", comment="원내코드 기준 병합 품목", req="MDC-007·008", owner="A", cols=[
+    dict(name="hospital_item", area="병원 목록", comment="원내코드 기준 병합 품목", req="MDC-007·008", owner="A", built="V20261206_0111", cols=[
         PK("item_id"),
         ("hosp_code", "VARCHAR(12)", "UK", "NOT NULL", "", "원내코드"),
         ("first_notice_id", "BIGINT", "FK", "NOT NULL", "", "처음 나온 공고 → bid_notice"),
@@ -293,20 +293,20 @@ TABLES = [
         ("is_exit_prevent", "BOOLEAN", "", "NOT NULL", "FALSE", "퇴장방지"),
         ("is_demo", "BOOLEAN", "", "NOT NULL", "FALSE", "가상(시연용) 품목이면 TRUE"),
         ("merged_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "병합 시각")]),
-    dict(name="item_link", area="연결", comment="원내 품목 ↔ 표준코드 연결(현재 + 폐기 보존)", req="MDC-010·012", owner="B", cols=[
+    dict(name="item_link", area="연결", comment="원내 품목 ↔ 표준코드 연결(현재 + 폐기 보존)", req="MDC-010·012", owner="B", built="V20261206_0114", cols=[
         PK("link_id"),
         ("item_id", "BIGINT", "FK", "NOT NULL", "", "→ hospital_item"),
         ("version_id", "BIGINT", "FK", "NOT NULL", "", "판정한 판 → std_code_version"),
         ("ins_code", "CHAR(9)", "", "", "", "연결한 9자리"),
         ("link_method", "VARCHAR(12)", "", "NOT NULL", "", "PRODUCT ① / REP ②-1 / PACK_OK ②-2 업체명 일치 / PACK_CHECK 확인 필요 / NONE ③ / MANUAL 승인"),
-        ("rep_code", "CHAR(13)", "", "", "", "연결된 대표코드"),
+        ("rep_code", "VARCHAR(13)", "", "", "", "연결된 대표코드"),
         ("item_seq", "VARCHAR(9)", "", "", "", "연결된 품목기준코드"),
         ("is_current", "BOOLEAN", "", "NOT NULL", "TRUE", "지금 쓰는 연결(품목당 하나)"),
         ("retired_at", "DATETIME", "", "", "", "폐기 시각(승인으로 바뀐 이전 연결)"),
         ("proposal_id", "BIGINT", "FK", "", "", "승인으로 생겼으면 → link_proposal"),
         ("created_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "만든 시각")],
          notes="IDX (item_id, is_current). 자동 연결을 다시 돌려도 MANUAL은 덮어쓰지 않음"),
-    dict(name="link_proposal", area="연결", comment="연결 변경 제안·결재", req="MDC-012", owner="C", cols=[
+    dict(name="link_proposal", area="연결", comment="연결 변경 제안·결재", req="MDC-012", owner="C", built="V20261206_0114", cols=[
         PK("proposal_id"),
         ("item_id", "BIGINT", "FK", "NOT NULL", "", "→ hospital_item"),
         ("old_ins_code", "CHAR(9)", "", "", "", "이전 보험코드"),
@@ -320,15 +320,15 @@ TABLES = [
         ("decided_at", "DATETIME", "", "", "", "결재 시각"),
         ("reject_reason", "VARCHAR(500)", "", "", "", "반려 사유(반려 시 필수)"),
         ("precheck_json", "JSON", "", "", "", "승인 전 확인 3가지 결과")],
-         notes="CHECK status IN ('PENDING','APPROVED','REJECTED'). 같은 품목의 PENDING은 하나만(서비스에서 409)"),
-    dict(name="check_rule", area="점검", comment="점검 규칙 목록", req="MDC-013~019·027", owner="B", cols=[
+         notes="CHECK status IN ('PENDING','APPROVED','REJECTED'), CHECK decided_by <> proposed_by(제안자≠결재자를 DB도 막음). 같은 품목의 PENDING은 하나만(서비스에서 409)"),
+    dict(name="check_rule", area="점검", comment="점검 규칙 목록", req="MDC-013~019·027", owner="B", built="V20261206_0113", cols=[
         ("rule_id", "VARCHAR(10)", "PK", "NOT NULL", "", "CHK-001 … CHK-012, EXT-001, EXT-002"),
         ("name", "VARCHAR(100)", "", "NOT NULL", "", "규칙 이름"),
         ("priority", "CHAR(1)", "", "NOT NULL", "", "M / S"),
         ("counts_in_dashboard", "BOOLEAN", "", "NOT NULL", "TRUE", "대시보드 문제 건수에 넣음(CHK-012만 FALSE)"),
         ("count_by_group", "BOOLEAN", "", "NOT NULL", "FALSE", "그룹 수로 셈(CHK-005만 TRUE)")],
          notes="마이그레이션에서 10행을 넣는다"),
-    dict(name="check_run", area="점검", comment="점검 실행(재점검) 한 번", req="MDC-020", owner="C", cols=[
+    dict(name="check_run", area="점검", comment="점검 실행(재점검) 한 번", req="MDC-020", owner="C", built="V20261206_0113", cols=[
         PK("run_id"),
         ("trigger_type", "VARCHAR(10)", "", "NOT NULL", "", "LOAD 적재 / APPROVE 승인 / MFDS 수집 / MANUAL"),
         ("version_id", "BIGINT", "FK", "NOT NULL", "", "기준 판 → std_code_version"),
@@ -338,7 +338,7 @@ TABLES = [
         ("keep_cnt", "INT", "", "NOT NULL", "0", "유지"),
         ("reopen_cnt", "INT", "", "NOT NULL", "0", "재발"),
         ("resolved_cnt", "INT", "", "NOT NULL", "0", "해소")]),
-    dict(name="check_result", area="점검", comment="검토 대상과 처리 상태", req="MDC-013~020·027", owner="B·C", cols=[
+    dict(name="check_result", area="점검", comment="검토 대상과 처리 상태", req="MDC-013~020·027", owner="B·C", built="V20261206_0113", cols=[
         PK("result_id"),
         ("rule_id", "VARCHAR(10)", "FK", "NOT NULL", "", "→ check_rule"),
         ("item_id", "BIGINT", "FK", "NOT NULL", "", "→ hospital_item"),
@@ -356,7 +356,7 @@ TABLES = [
         ("mfds_notice_id", "BIGINT", "FK", "", "", "EXT 규칙이면 → mfds_notice"),
         ("is_demo", "BOOLEAN", "", "NOT NULL", "FALSE", "가상 데이터로 만든 건")],
          notes="UK (rule_id, item_id, group_key). 재점검 때 같은 키면 원인 값을 비교해 KEEP/REOPEN, 없어진 키는 RESOLVED"),
-    dict(name="maker_change", area="바깥 변경", comment="제조사 변경 안내 행(원본 불변)", req="MDC-021", owner="A", cols=[
+    dict(name="maker_change", area="바깥 변경", comment="제조사 변경 안내 행(원본 불변)", req="MDC-021", owner="A", built="V20261206_0112", cols=[
         PK("change_id"),
         ("source_file", "VARCHAR(200)", "", "NOT NULL", "", "안내 파일 이름"),
         ("row_no", "INT", "", "NOT NULL", "", "파일 행 번호"),
@@ -370,7 +370,7 @@ TABLES = [
         ("in_candidates", "BOOLEAN", "", "", "", "변경 후 코드가 입찰 후보에 있음"),
         ("loaded_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "올린 시각")],
          notes="UK (source_file, row_no)"),
-    dict(name="mfds_notice", area="바깥 변경", comment="식약처 공급중단·회수 원문", req="MDC-027", owner="A", cols=[
+    dict(name="mfds_notice", area="바깥 변경", comment="식약처 공급중단·회수 원문", req="MDC-027", owner="A", built="V20261206_0112", cols=[
         PK("notice_id"),
         ("source", "VARCHAR(10)", "", "NOT NULL", "", "SUPPLY 공급중단 / RECALL 회수·판매중지"),
         ("notice_key", "VARCHAR(50)", "", "NOT NULL", "", "원문 고유 값"),
@@ -383,11 +383,11 @@ TABLES = [
         ("raw_json", "JSON", "", "NOT NULL", "", "원문"),
         ("fetched_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "수집 시각")],
          notes="UK (source, notice_key) → 같은 공고는 한 번만 저장"),
-    dict(name="year_list", area="병원 목록", comment="연도별 정기입찰 목록 (Should)", req="MDC-009", owner="A", cols=[
+    dict(name="year_list", area="병원 목록", comment="연도별 정기입찰 목록 (Should)", req="MDC-009", owner="A", built="V20261206_0111", cols=[
         ("bid_year", "SMALLINT", "PK", "NOT NULL", "", "입찰 연도"),
         ("hosp_code", "VARCHAR(12)", "PK", "NOT NULL", "", "원내코드"),
         ("ins_code", "CHAR(9)", "", "", "", "그해 보험코드")]),
-    dict(name="app_setting", area="사용자·기록", comment="설정 (Should)", req="MDC-002", owner="D", cols=[
+    dict(name="app_setting", area="사용자·기록", comment="설정 (Should)", req="MDC-002", owner="D", built="V20261206_0115", cols=[
         ("setting_key", "VARCHAR(50)", "PK", "NOT NULL", "", "login.max_fail, login.lock_minutes, mfds.cron"),
         ("setting_value", "VARCHAR(200)", "", "NOT NULL", "", "값"),
         ("updated_by", "BIGINT", "FK", "", "", "바꾼 사람 → app_user"),
@@ -523,7 +523,7 @@ WBS = [
     ("2", 1, "설계", "", "", "", "", "", "", "", 0),
     ("2.1", 2, "기능정의서·화면설계·ERD·API·아키텍처 v1.0(md)", "김태경", "12-02", "12-02", "12-02", "12-02", "완료", "설계 초안(BL-1)", 3),
     ("2.2", 2, "학원 양식 산출물(1단계 12종)", "김태경", "12-06", "12-07", "12-06", "", "진행", "0~8, 11번 산출물", 3),
-    ("2.3", 2, "Flyway V2: 나머지 테이블 15개 + 점검 규칙 10행", "D(+B)", "12-07", "12-07", "", "", "예정", "6.1 테이블정의서와 같게", 3),
+    ("2.3", 2, "Flyway V2: 나머지 테이블 15개 + 점검 규칙 10행", "D(+B)", "12-07", "12-07", "12-06", "12-06", "완료", "6.1 테이블정의서와 같게", 3),
     ("3", 1, "구현 — 공통(D)", "", "", "", "", "", "", "", 0),
     ("3.1", 2, "저장소·브랜치·PR 규칙, CI", "김태경", "12-02", "12-02", "12-02", "12-02", "완료", "CONTRIBUTING, ci.yml", 2),
     ("3.2", 2, "프로젝트 뼈대·DB 계정 분리·.env", "김태경", "12-02", "12-02", "12-02", "12-02", "완료", "MedicodeApplicationTests", 3),
