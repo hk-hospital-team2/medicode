@@ -96,7 +96,7 @@
                         </th>
                     </tr>
                     <tr>
-                        <td class="code"><span th:text="${r.hospCode}">X</span>
+                        <td class="code"><a th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='check')}" th:text="${r.hospCode}">X</a>
                             <span class="tag ref" th:if="${r.demo}">시연용 데이터</span></td>
                         <td th:text="${r.ingredient}">성분</td>
                         <td th:text="${r.spec}">규격</td>

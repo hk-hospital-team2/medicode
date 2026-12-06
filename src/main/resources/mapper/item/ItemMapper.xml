@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  품목 마스터 조회(MDC-008, ITEM-002·003).
+  품목의 보험코드 = 지금 연결이 있으면(연결 없음 제외) 그 코드, 없으면 병원 내역서 값(점검 엔진 CheckMapper 와 같다).
+  검토 대상은 해소(RESOLVED)되지 않은 점검 결과. 제품명은 현재 판에서 그 보험코드에 맞는 표준코드 행의 이름이다.
+-->
+<mapper namespace="kr.medicode.item.ItemMapper">
+
+    <sql id="code">CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END</sql>
+
+    <!-- 자동 연결로 item_link 를 한꺼번에 채운 직후에는 통계가 비어 있어 옵티마이저가 인덱스를 버리고 전체를 맞대 본다
+         (실측 1,803개 제품명 검색 1.4초 → 인덱스 0.1초). 품목마다 현재 연결은 하나이므로 인덱스를 정해 둔다. -->
+    <sql id="from">
+        FROM hospital_item h
+        LEFT JOIN item_link l FORCE INDEX (ix_item_link_current) ON l.item_id = h.item_id AND l.is_current = TRUE
+    </sql>
+
+    <sql id="where">
+        <where>
+            <if test="f.q != null">
+                AND (h.hosp_code LIKE CONCAT(#{f.q}, '%')
+                     OR h.ins_code LIKE CONCAT(#{f.q}, '%')
+                     OR l.ins_code LIKE CONCAT(#{f.q}, '%')
+                     OR h.ingredient LIKE CONCAT('%', #{f.q}, '%')
+                     <if test="versionId != null">
+                     OR EXISTS (SELECT 1 FROM std_code s WHERE s.version_id = #{versionId} AND s.product_code = <include refid="code"/>
+                                   AND s.product_name LIKE CONCAT('%', #{f.q}, '%'))
+                     OR EXISTS (SELECT 1 FROM std_code s WHERE s.version_id = #{versionId} AND s.rep9 = <include refid="code"/>
+                                   AND s.product_name LIKE CONCAT('%', #{f.q}, '%'))
+                     OR EXISTS (SELECT 1 FROM std_code s WHERE s.version_id = #{versionId} AND s.std9 = <include refid="code"/>
+                                   AND s.product_name LIKE CONCAT('%', #{f.q}, '%'))
+                     </if>)
+            </if>
+            <choose>
+                <when test="f.check == 'ANY'">
+                    AND EXISTS (SELECT 1 FROM check_result c WHERE c.item_id = h.item_id AND c.run_state &lt;&gt; 'RESOLVED')
+                </when>
+                <when test="f.check == 'NONE'">
+                    AND NOT EXISTS (SELECT 1 FROM check_result c WHERE c.item_id = h.item_id AND c.run_state &lt;&gt; 'RESOLVED')
+                </when>
+                <when test="f.check != null">
+                    AND EXISTS (SELECT 1 FROM check_result c WHERE c.item_id = h.item_id AND c.run_state &lt;&gt; 'RESOLVED'
+                                   AND c.rule_id = #{f.check})
+                </when>
+            </choose>
+            <choose>
+                <when test="f.linkMethod == 'UNLINKED'">AND l.link_id IS NULL</when>
+                <when test="f.linkMethod != null">AND l.link_method = #{f.linkMethod}</when>
+            </choose>
+            <if test="f.bidGroup != null">AND h.bid_group = #{f.bidGroup}</if>
+            <if test="f.exitPrevent">AND h.is_exit_prevent = TRUE</if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        <include refid="from"/>
+        <include refid="where"/>
+    </select>
+
+    <!-- 먼저 100건을 고른 뒤 그 행만 제품명·검토 대상을 붙인다 -->
+    <select id="list" resultType="kr.medicode.item.ItemViews$ItemRow">
+        SELECT k.item_id, k.hosp_code, k.ins_code, k.hosp_ins_code, k.ingredient, k.spec, k.bid_group, k.exit_prevent,
+               k.demo, k.link_method,
+               <choose>
+                   <when test="versionId != null">
+                       COALESCE((SELECT s.product_name FROM std_code s
+                                  WHERE s.version_id = #{versionId} AND s.product_code = k.ins_code
+                                  ORDER BY s.std_code LIMIT 1),
+                                (SELECT s.product_name FROM std_code s
+                                  WHERE s.version_id = #{versionId} AND s.rep9 = k.ins_code
+                                  ORDER BY s.std_code LIMIT 1),
+                                (SELECT s.product_name FROM std_code s
+                                  WHERE s.version_id = #{versionId} AND s.std9 = k.ins_code
+                                  ORDER BY s.std_code LIMIT 1))
+                   </when>
+                   <otherwise>NULL</otherwise>
+               </choose> AS product_name,
+               (SELECT GROUP_CONCAT(DISTINCT c.rule_id ORDER BY c.rule_id)
+                  FROM check_result c WHERE c.item_id = k.item_id AND c.run_state &lt;&gt; 'RESOLVED') AS checks,
+               EXISTS (SELECT 1 FROM check_result c
+                        WHERE c.item_id = k.item_id AND c.run_state &lt;&gt; 'RESOLVED' AND c.priority_flag = 'URGENT') AS urgent
+          FROM (SELECT h.item_id, h.hosp_code, <include refid="code"/> AS ins_code, h.ins_code AS hosp_ins_code,
+                       h.ingredient, h.spec, h.bid_group, h.is_exit_prevent AS exit_prevent, h.is_demo AS demo,
+                       l.link_method
+                  <include refid="from"/>
+                  <include refid="where"/>
+                 ORDER BY h.hosp_code
+                 LIMIT #{limit} OFFSET #{offset}) k
+         ORDER BY k.hosp_code
+    </select>
+
+    <select id="hospital" resultType="kr.medicode.item.ItemViews$HospitalInfo">
+        SELECT h.item_id, h.hosp_code, h.ins_code AS hosp_ins_code, <include refid="code"/> AS ins_code,
+               (SELECT b.ins_code_raw
+                  FROM bid_item b JOIN bid_notice bn ON bn.notice_id = b.notice_id
+                 WHERE b.hosp_code = h.hosp_code AND b.error_reason IS NULL
+                 ORDER BY bn.posted_date DESC, b.bid_item_id DESC LIMIT 1) AS ins_code_raw,
+               h.ingredient, h.spec, h.form, h.bid_group, h.company, h.is_exit_prevent AS exit_prevent,
+               h.is_demo AS demo, h.appear_count, n.notice_no AS first_notice_no, n.posted_date AS first_notice_date,
+               (SELECT b.cand_codes
+                  FROM bid_item b JOIN bid_notice bn ON bn.notice_id = b.notice_id
+                 WHERE b.hosp_code = h.hosp_code AND b.error_reason IS NULL AND b.cand_codes IS NOT NULL
+                 ORDER BY bn.posted_date DESC, b.bid_item_id DESC LIMIT 1) AS cand_codes,
+               h.merged_at
+        <include refid="from"/>
+          LEFT JOIN bid_notice n ON n.notice_id = h.first_notice_id
+         WHERE h.item_id = #{itemId}
+    </select>
+
+    <sql id="stdCols">
+        s.std_id, s.std_code, s.rep_code, s.product_code, s.item_seq, s.product_name, s.company, s.spec, s.cancel_date,
+        s.transfer_end_date
+    </sql>
+
+    <select id="stdRows" resultType="kr.medicode.item.ItemViews$StdInfo">
+        SELECT 'P' AS via, <include refid="stdCols"/> FROM std_code s WHERE s.version_id = #{versionId} AND s.product_code = #{code}
+        UNION ALL
+        SELECT 'R' AS via, <include refid="stdCols"/> FROM std_code s WHERE s.version_id = #{versionId} AND s.rep9 = #{code}
+        UNION ALL
+        SELECT 'S' AS via, <include refid="stdCols"/> FROM std_code s WHERE s.version_id = #{versionId} AND s.std9 = #{code}
+        ORDER BY via, std_code
+    </select>
+
+    <select id="links" resultType="kr.medicode.item.ItemViews$LinkInfo">
+        SELECT l.link_id, l.link_method, l.ins_code, l.rep_code, l.item_seq, v.base_date, l.is_current, l.created_at,
+               l.retired_at, l.proposal_id
+          FROM item_link l
+          JOIN std_code_version v ON v.version_id = l.version_id
+         WHERE l.item_id = #{itemId}
+         ORDER BY l.is_current DESC, l.link_id DESC
+    </select>
+
+    <select id="checks" resultType="kr.medicode.item.ItemViews$CheckInfo">
+        SELECT c.result_id, c.rule_id, r.name AS rule_name, c.group_key, c.cause_value, c.priority_flag, c.run_state,
+               c.status, c.note, v.base_date
+          FROM check_result c
+          JOIN check_rule r ON r.rule_id = c.rule_id
+          JOIN check_run cr ON cr.run_id = c.last_run_id
+          JOIN std_code_version v ON v.version_id = cr.version_id
+         WHERE c.item_id = #{itemId}
+         ORDER BY (c.run_state = 'RESOLVED'), c.rule_id
+    </select>
+
+    <select id="proposals" resultType="kr.medicode.item.ItemViews$ProposalInfo">
+        SELECT p.proposal_id, p.old_ins_code, p.new_ins_code, p.reason, p.status, pu.display_name AS proposed_by,
+               p.proposed_at, du.display_name AS decided_by, p.decided_at, p.reject_reason
+          FROM link_proposal p
+          JOIN app_user pu ON pu.user_id = p.proposed_by
+          LEFT JOIN app_user du ON du.user_id = p.decided_by
+         WHERE p.item_id = #{itemId}
+         ORDER BY p.proposal_id DESC
+    </select>
+
+    <select id="notices" resultType="kr.medicode.item.ItemViews$NoticeInfo">
+        SELECT n.notice_no, n.posted_date, n.kind, b.row_no, b.ins_code_raw, b.cand_codes, b.company, b.error_reason
+          FROM bid_item b
+          JOIN bid_notice n ON n.notice_id = b.notice_id
+         WHERE b.hosp_code = #{hospCode}
+         ORDER BY n.posted_date DESC, b.bid_item_id DESC
+    </select>
+</mapper>
