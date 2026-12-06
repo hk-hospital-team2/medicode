@@ -26,10 +26,12 @@ public class CheckController {
         return service.tabs();
     }
 
-    /** CHECK-003 한 규칙의 검토 대상(all=true 면 해소 포함). 상세 값(후속 코드 근거 등)을 함께 준다 */
+    /** CHECK-003 한 규칙의 검토 대상(all=true 면 해소 포함, status·urgent 로 거름). 상세 값(후속 코드 근거 등)을 함께 준다 */
     @GetMapping("/api/checks")
-    public List<CheckViews.ResultItem> list(@RequestParam String rule, @RequestParam(defaultValue = "false") boolean all) {
-        return service.results(rule, all);
+    public List<CheckViews.ResultItem> list(@RequestParam String rule, @RequestParam(defaultValue = "false") boolean all,
+                                            @RequestParam(required = false) String status,
+                                            @RequestParam(defaultValue = "false") boolean urgent) {
+        return service.results(rule, all, status, urgent);
     }
 
     /** CHECK-007 재점검(현재 판, MANUAL): 200 결과 / 409 현재 판 없음. 담당자·관리자 */

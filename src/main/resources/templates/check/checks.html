@@ -2,6 +2,16 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/layout :: head('점검 결과')}"></head>
 <body>
+<style>
+    .filters { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin: .5rem 0; }
+    table.grid .pick { width: 2rem; text-align: center; }
+    table.grid td.handled { min-width: 10rem; }
+    table.grid td.handled .note { display: block; max-width: 22rem; white-space: normal; }
+    .handle-panel { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--line, #d0d7de); border-radius: 6px; }
+    .handle-panel .choices { display: flex; gap: 1.25rem; margin-bottom: .5rem; }
+    .handle-panel label.block { display: block; margin-bottom: .5rem; }
+    .handle-panel textarea { display: block; width: 100%; max-width: 40rem; margin-top: .25rem; }
+</style>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <div class="shell">
     <nav th:replace="~{fragments/layout :: menu}"></nav>
@@ -12,6 +22,12 @@
         </div>
 
         <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+
+        <div class="info" th:if="${handled}" role="status" th:with="h=${handled}">
+            <strong th:text="${h.handled}">0</strong>건을 처리했습니다(<strong th:text="${h.statusLabel()}">조치 완료</strong>).
+            <th:block th:if="${h.skipped > 0}">이미 처리했거나 해소된 <span th:text="${h.skipped}">0</span>건은 건너뛰었습니다.</th:block>
+            다음 재점검에서 원인 값이 같으면 처리 상태가 그대로 남고, 바뀌거나 다시 나오면 재발로 미처리가 됩니다.
+        </div>
 
         <div class="info" th:if="${ran}" role="status" th:with="r=${ran}">
             기준일 <strong th:text="${r.baseDate}">2026-08-31</strong> 판으로 점검했습니다.
@@ -35,7 +51,7 @@
             <input type="hidden" name="rule" th:value="${rule}">
             <button type="submit" class="btn">다시 점검</button>
             <p class="note">현재 표준코드 판으로 CHK-001~005를 다시 돌립니다. 원인 값이 같으면 유지, 바뀌었거나 해소됐다 다시 나오면 재발(미처리로 되돌림),
-                이번에 안 나온 대상은 해소로 표시합니다. 처리(조치 완료·정상 예외)는 검토 처리 화면(MDC-020)에서 합니다.</p>
+                이번에 안 나온 대상은 해소로 표시합니다. 처리(조치 완료·정상 예외)는 아래 목록에서 대상을 골라 합니다.</p>
         </form>
 
         <!-- 규칙 탭 -->
@@ -59,24 +75,45 @@
                 <span class="code" th:text="${tab.ruleId}">CHK-001</span> <span th:text="${tab.name}">규칙</span>
                 <span class="muted" th:text="(${tab.countByGroup} ? ${tab.active} + '그룹 · ' : '') + ${items.size()} + '건'">0건</span>
             </h2>
+            <form th:action="@{/checks}" method="get" class="filters" aria-label="검토 대상 거르기">
+                <input type="hidden" name="rule" th:value="${rule}">
+                <label>처리 상태
+                    <select name="status">
+                        <option value="">전체</option>
+                        <option value="OPEN" th:selected="${status == 'OPEN'}">미처리</option>
+                        <option value="DONE" th:selected="${status == 'DONE'}">조치 완료</option>
+                        <option value="EXCEPT" th:selected="${status == 'EXCEPT'}">정상(예외)</option>
+                    </select>
+                </label>
+                <label><input type="checkbox" name="urgent" value="true" th:checked="${urgent}"> 우선 검토만</label>
+                <label><input type="checkbox" name="all" value="true" th:checked="${all}"> 해소된 대상도 보기</label>
+                <button type="submit" class="btn">거르기</button>
+                <a th:if="${status != null or urgent or all}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
+            </form>
             <p class="note">
-                <a th:unless="${all}" th:href="@{/checks(rule=${rule}, all=true)}">해소된 대상도 보기</a>
-                <a th:if="${all}" th:href="@{/checks(rule=${rule})}">해소된 대상 숨기기</a>
                 <th:block th:switch="${rule}">
                     <span th:case="'CHK-001'"> · 내역서 보험코드가 9자리 숫자가 아닌 품목('없음', 빈칸 등). 표준코드 검색으로 맞는 코드를 찾아 연결 변경 제안합니다.</span>
                     <span th:case="'CHK-002'"> · 9자리인데 현재 판의 제품코드·대표코드·포장코드 어디에도 없는 품목입니다.</span>
                     <span th:case="'CHK-003'"> · 맞는 포장이 모두 허가 취소된 품목. 취소일이 처음 나온 공고일보다 앞이면 우선 검토, 아니면 공고 후.</span>
                     <span th:case="'CHK-004'"> · 맞는 포장이 모두 양도양수로 사용이 끝난 품목. 종료일이 공고일 이후면 공고 후, 앞인데 입찰 후보에 다른 코드가 있으면 전환 중, 없으면 우선 검토.
                         후속 코드는 같은 품목기준코드의 다른 업체 제품 중 규격·입찰 후보가 맞는 것으로 고르고, 근거를 함께 보여 줍니다.</span>
-                    <span th:case="'CHK-005'"> · 같은 보험코드를 둘 이상의 원내코드가 씁니다. 보험코드별로 묶어 보여 주고, 그룹 하나를 한 건으로 셉니다.</span>
+                    <span th:case="'CHK-005'"> · 같은 보험코드를 둘 이상의 원내코드가 씁니다. 보험코드별로 묶어 보여 주고, 그룹 하나를 한 건으로 셉니다. 처리도 그룹 단위입니다.</span>
                     <span th:case="*"> · 이 규칙은 아직 점검 엔진에 없습니다(다른 담당 기능에서 결과를 만듭니다).</span>
                 </th:block>
             </p>
 
             <p class="empty" th:if="${items.isEmpty()}">검토 대상이 없습니다.</p>
-            <table class="grid" th:unless="${items.isEmpty()}">
+            <form id="handle-form" th:action="@{/checks/handle}" method="post" th:unless="${items.isEmpty()}">
+            <input type="hidden" name="rule" th:value="${rule}">
+            <input type="hidden" name="filterStatus" th:value="${status}">
+            <input type="hidden" name="urgent" th:if="${urgent}" value="true">
+            <input type="hidden" name="all" th:if="${all}" value="true">
+            <table class="grid">
                 <thead>
                 <tr class="nowrap">
+                    <th th:if="${canHandle}" class="pick">
+                        <input type="checkbox" id="pick-all" aria-label="처리할 수 있는 대상 모두 고르기" th:disabled="${handleableCount == 0}">
+                    </th>
                     <th>원내코드</th><th>성분명</th><th>규격</th><th>보험코드</th>
                     <th th:if="${rule == 'CHK-003'}">취소일</th>
                     <th th:if="${rule == 'CHK-004'}">양도양수 종료일</th>
@@ -90,12 +127,22 @@
                 <tbody>
                 <th:block th:each="x, st : ${items}" th:with="r=${x.row}, d=${x.detail}">
                     <tr th:if="${rule == 'CHK-005' and (st.first or items[st.index - 1].row.groupKey != r.groupKey)}">
+                        <td th:if="${canHandle}" class="pick">
+                            <input type="checkbox" name="ids" th:if="${groupPick[r.groupKey] != null}" th:value="${groupPick[r.groupKey]}"
+                                   th:checked="${draftIds != null and draftIds.contains(groupPick[r.groupKey])}"
+                                   th:attr="aria-label='보험코드 ' + ${r.groupKey} + ' 그룹 고르기'">
+                        </td>
                         <th colspan="7" scope="rowgroup">
                             보험코드 <a class="code" th:href="@{/std/search(q=${r.groupKey})}" th:text="${r.groupKey}">000000000</a>
                             <span class="muted" th:text="'· 원내코드 ' + ${d['members'] != null ? d['members'].size() : 0} + '개'">· 원내코드 2개</span>
                         </th>
                     </tr>
                     <tr>
+                        <td th:if="${canHandle}" class="pick">
+                            <input type="checkbox" name="ids" th:if="${rule != 'CHK-005' and r.handleable()}" th:value="${r.resultId}"
+                                   th:checked="${draftIds != null and draftIds.contains(r.resultId)}"
+                                   th:attr="aria-label=${r.hospCode} + ' 고르기'">
+                        </td>
                         <td class="code"><a th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='check')}" th:text="${r.hospCode}">X</a>
                             <span class="tag ref" th:if="${r.demo}">시연용 데이터</span></td>
                         <td th:text="${r.ingredient}">성분</td>
@@ -136,12 +183,46 @@
                         </td>
                         <td class="nowrap"><span class="tag" th:classappend="${r.runState == 'RESOLVED'} ? 'ok' : (${r.runState == 'REOPEN'} ? 'danger' : 'ref')"
                                                  th:text="${r.stateLabel()}">신규</span></td>
-                        <td class="nowrap" th:text="${r.statusLabel()}">미처리</td>
+                        <td class="handled">
+                            <span class="nowrap" th:text="${r.statusLabel()}">미처리</span>
+                            <th:block th:if="${r.note != null}">
+                                <span class="note" th:text="(${r.status == 'OPEN'} ? '이전 근거: ' : '') + ${r.note}">근거</span>
+                                <span class="note muted" th:if="${r.handledAt != null}"
+                                      th:text="${r.handledByName} + ' · ' + ${#temporals.format(r.handledAt, 'MM-dd HH:mm')}">담당자 · 12-06 10:00</span>
+                            </th:block>
+                        </td>
                         <td class="nowrap" th:text="${r.baseDate}">2026-08-31</td>
                     </tr>
                 </th:block>
                 </tbody>
             </table>
+
+            <fieldset class="handle-panel" th:if="${canHandle}" th:disabled="${handleableCount == 0}">
+                <legend>고른 대상 처리</legend>
+                <p class="note" th:if="${handleableCount == 0}">이 목록에는 처리할 미처리 대상이 없습니다.</p>
+                <div class="choices">
+                    <label><input type="radio" name="status" value="DONE" required
+                                  th:checked="${draftStatus == null or draftStatus == 'DONE'}"> 조치 완료</label>
+                    <label><input type="radio" name="status" value="EXCEPT" th:checked="${draftStatus == 'EXCEPT'}"> 정상(예외)</label>
+                </div>
+                <label class="block">근거 메모(필수, 500자까지)
+                    <textarea name="note" rows="2" maxlength="500" required th:text="${draftNote}"
+                              placeholder="예: 후속 제품 코드로 연결 변경 제안함 / 병원 확인 결과 같은 제품이라 정상"></textarea>
+                </label>
+                <button type="submit" class="btn">처리</button>
+                <span class="note">한 건이든 여러 건이든 고른 대상에 같은 처리와 근거를 남깁니다. 건마다 감사 이력에 기록됩니다.
+                    <th:block th:if="${rule == 'CHK-005'}">그룹을 고르면 그 그룹의 미처리 원내코드를 모두 처리합니다.</th:block></span>
+            </fieldset>
+            </form>
+            <script th:if="${canHandle}">
+                (function () {
+                    var all = document.getElementById('pick-all');
+                    if (!all) { return; }
+                    all.addEventListener('change', function () {
+                        document.querySelectorAll('#handle-form input[name=ids]').forEach(function (b) { b.checked = all.checked; });
+                    });
+                })();
+            </script>
         </th:block>
     </main>
 </div>

@@ -123,13 +123,17 @@
 
     <select id="results" resultType="kr.medicode.check.CheckViews$ResultRow">
         SELECT c.result_id, c.rule_id, c.item_id, c.group_key, c.cause_value, c.detail_json, c.priority_flag, c.run_state,
-               c.status, h.hosp_code, h.ingredient, h.spec, h.bid_group, v.base_date, (c.is_demo OR h.is_demo) AS demo
+               c.status, h.hosp_code, h.ingredient, h.spec, h.bid_group, v.base_date, (c.is_demo OR h.is_demo) AS demo,
+               c.note, u.display_name AS handled_by_name, c.handled_at
           FROM check_result c
           JOIN hospital_item h ON h.item_id = c.item_id
           JOIN check_run r ON r.run_id = c.last_run_id
           JOIN std_code_version v ON v.version_id = r.version_id
+          LEFT JOIN app_user u ON u.user_id = c.handled_by
          WHERE c.rule_id = #{ruleId}
            <if test="!all">AND c.run_state &lt;&gt; 'RESOLVED'</if>
+           <if test="status != null">AND c.status = #{status}</if>
+           <if test="urgent">AND c.priority_flag = 'URGENT'</if>
          ORDER BY (c.run_state = 'RESOLVED'),
                   FIELD(c.priority_flag, 'URGENT', 'SWITCHING', 'AFTER', 'INFO'), c.group_key, h.hosp_code
          LIMIT 1000
