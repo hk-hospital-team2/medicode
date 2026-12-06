@@ -151,7 +151,7 @@ def build_rtm():
         style_row(ws2, i, 1, 2, HEAD_FILL if i == 1 else None, i == 1)
     overview_sheet(wb, "MDC-02.1", [f"요구사항 {must + should}개(Must {must} · Should {should}) 모두 기능·화면·테이블·API·시험과 연결",
                                     "시험 ID T-01~35는 통합테스트 시나리오(12번, 3단계에 학원 양식으로), 이름이 붙은 것은 저장소의 자동 시험 클래스",
-                                    "구현 상태는 12-06 develop(ea2a3a3) 기준. 노란 줄 = Should",
+                                    "구현 상태는 12-06 기준(develop + 표준코드 검색). 노란 줄 = Should",
                                     "적힌 ID(화면·테이블·관계)는 만들 때마다 data.py에서 자동 검사(없는 ID면 멈춤)"])
     wb.save(out("2.1.요구사항추적표.xlsx"))
     return must, should

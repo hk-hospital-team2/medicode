@@ -421,8 +421,9 @@ API = [
     ("STD-003", "SCR-03", "판 목록", "/api/std/versions", "GET", "-", "StdCodeController.versions() → StdCodeService", "JSON 기준일·행 수·건너뛴 행·현재 판", "", "A · MDC-003"),
     ("STD-004", "SCR-03", "현재 판 바꾸기", "/api/std/versions/{id}/current", "PUT", "id", "StdCodeController.setCurrent() → StdCodeService", "200 + 재연결·재점검 작업 시작", "", "A · MDC-003"),
     ("STD-005", "SCR-03", "두 판 비교", "/api/std/compare", "POST", "{fromId, toId}", "StdCodeController.compare() → StdCompareService", "JSON 종류별 건수·비율·병원 영향 수", "", "A · MDC-004"),
-    ("STD-006", "SCR-04", "표준코드 검색 화면", "/std/search", "GET", "-", "StdCodePageController.search()", "stdcode/search.html", "", "S,P,A · MDC-005"),
-    ("STD-007", "SCR-04", "표준코드 검색", "/api/std/search", "GET", "q, page, size", "StdCodeController.search() → StdCodeService", "JSON 목록(100건씩)", "현재 판 대상", "S,P,A · MDC-005"),
+    ("STD-006", "SCR-04", "표준코드 검색 화면", "/std/search", "GET", "q, page, id", "StdSearchController.page() → StdSearchService", "stdcode/search.html", "id를 주면 오른쪽 상세를 채움", "S,P,A · MDC-005 (반영됨)"),
+    ("STD-007", "SCR-04", "표준코드 검색", "/api/std/search", "GET", "q, page", "StdSearchController.search() → StdSearchService", "JSON 목록(100건씩)·전체 건수·기준일", "현재 판 대상. 숫자만이면 코드 앞자리, 아니면 제품명·업체명 일부", "S,P,A · MDC-005 (반영됨)"),
+    ("STD-008", "SCR-04", "표준코드 상세", "/api/std/codes/{id}", "GET", "id", "StdSearchController.detail() → StdSearchService", "JSON 심평원 정보 / 404", "대표코드·품목기준코드·규격·취소일자·양도양수 일자", "S,P,A · MDC-005 (반영됨)"),
     ("BID-001", "SCR-05", "입찰 공고 관리 화면", "/bids", "GET", "-", "BidPageController.list()", "item/bids.html", "", "S,A · MDC-006"),
     ("BID-002", "SCR-05", "내역서 올리기", "/api/bids", "POST", "multipart: file(xlsx), noticeNo, postedDate, kind", "BidController.upload() → BidUploadService(POI)", "JSON {rowCount, errorCount, errors:[{rowNo, reason}]}", "양식 판별·행 검증, 정상 행만 저장", "S,A · MDC-006"),
     ("BID-003", "SCR-05", "공고 목록", "/api/bids", "GET", "year", "BidController.list()", "JSON 공고 목록", "", "S,A · MDC-006"),
@@ -472,7 +473,7 @@ EXTERNAL_API = [
 # ───────────────────────── 요구사항 추적 (화면·테이블·API·시험) ─────────────────────────
 TRACE = {  # 요구사항 → (테이블, 시험)
     "MDC-001": ("app_user, audit_log", "T-01 · LoginTests"), "MDC-002": ("app_user, audit_log", "T-02, T-03 · LoginTests(403)"),
-    "MDC-003": ("std_code_version, std_code", "T-04~07"), "MDC-004": ("std_compare", "T-08"), "MDC-005": ("std_code", "T-09"),
+    "MDC-003": ("std_code_version, std_code", "T-04~07"), "MDC-004": ("std_compare", "T-08"), "MDC-005": ("std_code", "T-09 · StdSearchTests"),
     "MDC-006": ("bid_notice, bid_item", "T-10"), "MDC-007": ("hospital_item", "T-11"), "MDC-008": ("hospital_item, item_link", "T-12"),
     "MDC-009": ("year_list", "(Should)"), "MDC-010": ("item_link", "T-13, T-14"), "MDC-011": ("std_code", "(Should)"),
     "MDC-012": ("link_proposal, item_link", "T-03, T-15~17"), "MDC-013": ("check_result", "T-18"), "MDC-014": ("check_result", "T-19"),
@@ -485,7 +486,8 @@ TRACE = {  # 요구사항 → (테이블, 시험)
 }
 # 12-06 기준 구현 상태 (저장소 develop ea2a3a3)
 STATUS = {"MDC-001": "구현(뼈대)", "MDC-002": "일부 구현(역할·403, 제안자 확인은 MDC-012와 함께)", "MDC-022": "구현(기록 부품·DB 보호)",
-          "MDC-030": "일부 구현(공통 틀)", "MDC-031": "구현(실행·CI)", "MDC-028": "일부 구현(표기·.env·.gitignore)", "MDC-029": "규칙 확정"}
+          "MDC-005": "구현(검색 화면·API, StdSearchTests)",
+          "MDC-030": "일부 구현(공통 틀·역할별 메뉴·목록/상세 칸)", "MDC-031": "구현(실행·CI)", "MDC-028": "일부 구현(표기·.env·.gitignore)", "MDC-029": "규칙 확정"}
 
 
 def funcs_of(req_no):
@@ -529,8 +531,8 @@ WBS = [
     ("3.2", 2, "프로젝트 뼈대·DB 계정 분리·.env", "김태경", "12-02", "12-02", "12-02", "12-02", "완료", "MedicodeApplicationTests", 3),
     ("3.3", 2, "로그인·잠금·역할(MDC-001·002)", "D", "12-02", "12-02", "12-02", "12-02", "완료", "LoginTests", 3),
     ("3.4", 2, "감사 이력 부품 + DB 보호(MDC-022)", "D", "12-02", "12-02", "12-02", "12-02", "완료", "AuditLogProtectionTests", 2),
-    ("3.5", 2, "화면 공통 틀(MDC-030)", "D", "12-02", "12-07", "12-02", "", "진행", "layout.html, app.css", 2),
-    ("3.6", 2, "표준코드 검색(MDC-005)", "D", "12-08", "12-08", "", "", "예정", "T-09", 2),
+    ("3.5", 2, "화면 공통 틀(MDC-030)", "D", "12-02", "12-07", "12-02", "12-06", "완료", "layout.html, app.css", 2),
+    ("3.6", 2, "표준코드 검색(MDC-005)", "D", "12-08", "12-08", "12-06", "12-06", "완료", "T-09", 2),
     ("3.7", 2, "대시보드(MDC-024)", "D", "12-08", "12-09", "", "", "예정", "T-28", 3),
     ("4", 1, "구현 — 데이터(A)", "", "", "", "", "", "", "", 0),
     ("4.1", 2, "발판 데이터(품목 20개·표준코드 일부·0건 규칙 가상)", "A", "12-07", "12-07", "", "", "예정", "db/seed R__", 2),
