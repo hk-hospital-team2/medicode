@@ -1,11 +1,11 @@
-"""산출물 공통 머리말: 문서 ID·개정 이력·xlsx 꾸미기 도우미
-문서를 고치면 REVISIONS의 그 문서에 한 줄 더함 → 판 번호는 마지막 줄 값으로 자동 표시"""
+"""산출물 공통: 문서 ID·개정 이력(판 번호 = 파일 이름에 붙는 판)·xlsx 도우미
+문서를 고치면 REVISIONS의 그 문서에 한 줄 더함. 산출물 파일에는 학원 양식에 있는 칸만 쓰고 표지·개요 시트는 넣지 않음
+(개정 이력은 요구사항 명세서의 Revision History에만 들어감)"""
 import os
 
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from data import AUTHOR, HOSPITAL, PROJECT_FULL, TEAM
+from data import AUTHOR
 
 OUT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # docs/산출물
 # 학원 양식 폴더: 저장소에 올리지 않음(_template/ 은 .gitignore). 다른 곳에 두었으면 MDC_TEMPLATE_DIR 로 지정
@@ -21,22 +21,10 @@ DOCS = {
 
 # 문서 ID → [(판, 날짜, 내용, 작성)] 오래된 것부터
 REVISIONS = {
-    "MDC-02": [("1.0.0", "2026-12-01", "문서 최초 작성(요구사항 31개, 12-01 팀 결정 반영)", "김형준"),
-               ("1.1.0", "2026-12-01", "보완안: 우선순위(Must 23·Should 8)·담당(A~D)·완료 확인 방법, 6개 항목 내용 보완", AUTHOR),
-               ("1.1.1", "2026-12-06", "학원 양식으로 옮김. 요구사항마다 우선·담당·완료 확인 방법·보완 줄을 표에 넣음. MDC-022 보완을 실제 구현(계정 분리 + 트리거)으로 바로잡음, 유즈케이스 다이어그램 추가", AUTHOR),
-               ("1.1.2", "2026-12-06", "구현 상태 갱신: MDC-003 표준코드 적재·MDC-005 검색 구현", AUTHOR),
-               ("1.1.3", "2026-12-06", "구현 상태 갱신: MDC-004 두 판 비교 구현(실제 15,014개)", AUTHOR),
-               ("1.1.4", "2026-12-06", "구현 상태 갱신: MDC-024 대시보드 구현", AUTHOR),
-               ("1.1.5", "2026-12-06", "구현 상태 갱신: MDC-006·007 입찰 내역서 올리기·병합 구현(실제 1,803)", AUTHOR),
-               ("1.1.6", "2026-12-06", "구현 상태 갱신: MDC-010 자동 연결 구현(정답표 단계별 건수와 같음)", AUTHOR),
-               ("1.1.7", "2026-12-06", "구현 상태 갱신: MDC-013~016 점검 규칙 구현(실제 17 / 0 / 7 / 31 / 9그룹)", AUTHOR),
-               ("1.1.8", "2026-12-06", "MDC-010 업체명 비교 규칙 보완(쉼표·붙임표·소문자·포함, 입찰 후보 1번): ②-2 일치 137 · 다름 12 · 비교 불가 14", AUTHOR),
-               ("1.1.9", "2026-12-06", "구현 상태 갱신: MDC-008 품목 마스터 목록·상세 구현", AUTHOR),
-               ("1.1.10", "2026-12-06", "구현 상태 갱신: MDC-020 점검 결과 처리·일괄 처리 구현", AUTHOR),
-               ("1.1.11", "2026-12-06", "구현 상태 갱신: MDC-012 연결 변경 제안·승인, MDC-002 본인 제안 결재 거부 구현", AUTHOR),
-               ("1.1.12", "2026-12-06", "구현 상태 갱신: MDC-020 공고 병합 뒤 자동 연결·재점검", AUTHOR),
-               ("1.1.13", "2026-12-06", "구현 상태 갱신: MDC-021 제조사 변경 확인(실제 67건)", AUTHOR),
-               ("1.1.14", "2026-12-06", "본문을 팀 공식본 v0.2.0(MDC_PM_001, 12-06 임종서)으로 바꿈: 출처(과업지시서 번호)·MDC-003 ⑤·MDC-027 ⑤ 등. '보완(v1.1.0)' 줄은 '구현 메모'로(실제 구현이 다르거나 더 자세한 점만)", AUTHOR)],
+    # 요구사항 명세서는 팀 공식본(MDC_PM_001)의 판 번호를 따른다. 옛 판(1.0.0~1.1.14) 기록은 git 이력에 있음
+    "MDC-02": [("0.1.0", "2026-12-01", "문서 최초 작성", "임종서"),
+               ("0.2.0", "2026-12-06", "요구사항 수정", "김태경"),
+               ("0.3.0", "2026-12-06", "구현 반영(MDC-001·003·010·022·031 구현방안)", "김태경")],
     "MDC-02.1": [("v1.0", "2026-12-02", "초안(md): 요구사항 → 기능 → 화면 → 테이블 → API → 시험", AUTHOR),
                  ("v1.1", "2026-12-06", "학원 양식(xlsx). API ID 열·구현 상태(12-06) 열 추가, ID 자동 검사", AUTHOR),
                  ("v1.2", "2026-12-06", "MDC-005 표준코드 검색 반영(StdSearchTests, STD-006~008)", AUTHOR),
@@ -124,89 +112,10 @@ def updated(doc_id):
     return REVISIONS[doc_id][-1][1]
 
 
-# ── xlsx 꾸미기 ──
-NAVY = "1F3864"
-HEAD_FILL = PatternFill("solid", fgColor="D9E1F2")
-SUB_FILL = PatternFill("solid", fgColor="F2F2F2")
-MUST_FILL = PatternFill("solid", fgColor="FFFFFF")
-SHOULD_FILL = PatternFill("solid", fgColor="FFF2CC")
-DONE_FILL = PatternFill("solid", fgColor="E2EFDA")
-LATE_FILL = PatternFill("solid", fgColor="FCE4D6")
-THIN = Side(style="thin", color="999999")
-BOX = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
-FONT = "맑은 고딕"
-
-
-def f(size=9, bold=False, color="000000"):
-    return Font(name=FONT, size=size, bold=bold, color=color)
-
-
-def wrap(h="left", v="center"):
-    return Alignment(horizontal=h, vertical=v, wrap_text=True)
-
-
-def style_row(ws, row, c1, c2, fill=None, bold=False, size=9, h="left"):
-    for c in range(c1, c2 + 1):
-        cell = ws.cell(row=row, column=c)
-        cell.border = BOX
-        cell.font = f(size, bold)
-        cell.alignment = wrap(h)
-        if fill:
-            cell.fill = fill
-
-
+# ── xlsx 도우미 ──
 def widths(ws, ws_widths):
     for i, w in enumerate(ws_widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
-
-
-def overview_sheet(wb, doc_id, summary_lines, index=0):
-    """맨 앞 '개요' 시트: 프로젝트·문서 ID·판·개정 이력·요약"""
-    ws = wb.create_sheet("개요", index)
-    widths(ws, [16, 12, 14, 70, 12])
-    ws["A1"] = f"{DOCS[doc_id]}"
-    ws["A1"].font = f(16, True, NAVY)
-    ws["A2"] = PROJECT_FULL
-    ws["A2"].font = f(10, True)
-    ws["A3"] = f"{TEAM} · {HOSPITAL}"
-    ws["A3"].font = f(9, color="555555")
-    rows = [("문서 ID", doc_id), ("판", version(doc_id)), ("최종 수정일", updated(doc_id)), ("작성", AUTHOR)]
-    r = 5
-    for k, v in rows:
-        ws.cell(row=r, column=1, value=k)
-        ws.cell(row=r, column=2, value=v)
-        ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=4)
-        style_row(ws, r, 1, 4)
-        ws.cell(row=r, column=1).fill = HEAD_FILL
-        ws.cell(row=r, column=1).font = f(9, True)
-        r += 1
-    r += 1
-    ws.cell(row=r, column=1, value="요약").font = f(11, True, NAVY)
-    r += 1
-    for line in summary_lines:
-        ws.cell(row=r, column=1, value="· " + line)
-        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=5)
-        ws.cell(row=r, column=1).alignment = wrap()
-        ws.cell(row=r, column=1).font = f(9)
-        ws.row_dimensions[r].height = 15 * max(1, len(line) // 60 + 1)
-        r += 1
-    r += 1
-    ws.cell(row=r, column=1, value="개정 이력").font = f(11, True, NAVY)
-    r += 1
-    for i, h in enumerate(["판", "날짜", "작성", "변경 내용"]):
-        ws.cell(row=r, column=[1, 2, 3, 4][i], value=h)
-    style_row(ws, r, 1, 4, HEAD_FILL, True, h="center")
-    r += 1
-    for ver, day, what, who in REVISIONS[doc_id]:
-        ws.cell(row=r, column=1, value=ver)
-        ws.cell(row=r, column=2, value=day)
-        ws.cell(row=r, column=3, value=who)
-        ws.cell(row=r, column=4, value=what)
-        style_row(ws, r, 1, 4)
-        ws.row_dimensions[r].height = 15 * max(1, len(what) // 45 + 1)
-        r += 1
-    ws.sheet_view.showGridLines = False
-    return ws
 
 
 def fit_heights(ws, start, size=9, skip_merged=True):

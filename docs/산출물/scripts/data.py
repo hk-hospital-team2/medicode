@@ -74,18 +74,25 @@ REQ_V110 = {
     "MDC-031": ("Must", "D", "4명 PC에서 같은 명령으로 실행되고 GitHub Actions 빌드가 통과함"),
 }
 
-# 구현 메모: 팀 공식본 본문과 실제 구현이 다르거나 더 자세한 점만 (요구사항 표에 '구현 메모' 줄로 붙임).
-# v1.1.0 보완 가운데 공식본 본문에 들어간 것(MDC-006·007·027·028)은 뺐다
-REQ_PATCH = {
-    "MDC-003": "Batch 기록 테이블은 앱 계정이 만들 수 없어 Flyway 마이그레이션으로 만든다(12-02 뼈대 반영). "
-               "적재는 202로 바로 답하고 뒤에서 돈다. 2024-10-14판 적재(⑤, Should)는 아직.",
-    "MDC-010": "②-2(포장 표준코드 가운데 9자리로만 맞음)는 업체명이 같을 때만 자동 연결하고, 다르거나 비교할 수 없으면 '확인 필요'로 두어 "
-               "MDC-012 제안으로 처리한다(1,803개 대조: 163개 중 일치 137·불일치 12·비교 불가 14). 업체명은 (주)·㈜·주식회사·(유)·띄어쓰기·마침표·쉼표·붙임표(-)를 지우고 "
-               "영문은 소문자로 정리해, 한쪽이 다른 쪽을 포함하면 같다고 본다. 병원 쪽 업체명은 입찰 후보 1번의 제품코드가 보험코드와 같을 때의 입찰선정회사1(수시형은 제약회사).",
-    "MDC-022": "공식본 구현방안은 '테이블마다 권한을 따로 준다'지만 실제로는 이렇게 했다. DB 계정을 둘로 나눴다: 관리 계정(medicode_admin, Flyway 전용)과 앱 계정(medicode_app, 데이터 읽기·쓰기만, DDL·TRUNCATE 불가). "
-               "audit_log는 BEFORE UPDATE·DELETE 트리거가 어느 계정이든 오류(SQLSTATE 45000)로 거절한다. "
-               "MariaDB 11.8에는 한 테이블만 빼는 DENY 권한이 없어 트리거로 막았고, 자동 시험(AuditLogProtectionTests)이 매번 확인한다.",
-    "MDC-031": "JDK를 따로 설치하지 않아도 Gradle Toolchain이 Java 17을 받는다. 비밀값은 .env 한 곳, 자동 시험은 Testcontainers(MariaDB 11.8).",
+# 요구사항 명세서 v0.3.0(구현 반영): 팀 공식본 v0.2.0 본문에서 실제 구현과 다르거나 더 자세해진 '구현방안'만 바꿈.
+# 2.요구사항명세서.docx는 팀 공식본 파일(src/요구사항명세서_v0.2.0.docx)을 그대로 두고 아래 칸만 고쳐 만든다
+REQ_EDIT = {
+    "MDC-001": {"impl": "Spring Security의 서버 세션으로 인증 상태를 관리하고, 비밀번호는 BCrypt로 저장한다.\n"
+                        "로그인 시 세션 ID를 변경하고, 실패 횟수는 계정 기준으로 세어 5번 연속 실패하면 10분 동안 로그인을 막는다. 로그인에 성공하면 실패 횟수를 0으로 되돌린다."},
+    "MDC-003": {"impl": "Spring Batch 작업이 Apache Commons CSV(cp949)로 파일을 읽어 MyBatis로 std_code_version, std_code에 나눠 저장하고, 실행 기록과 재실행을 남긴다.\n"
+                        "코드 열은 문자열(VARCHAR)로 저장하고, 8자리 제품코드는 앞에 0을 붙여 9자리로 맞춘 뒤, 적재가 끝나면 재점검 작업을 이어서 실행한다.\n"
+                        "Spring Boot 4.1에서는 프로젝트를 만들 때 \"Spring Batch JDBC\"(spring-boot-starter batch-jdbc)를 고른다. 그래야 실행 기록과 재실행 정보가 DB에 남는다.\n"
+                        "실행 기록 테이블(BATCH_*)은 앱 DB 계정이 만들 수 없으므로 Flyway 마이그레이션으로 만든다. 적재 요청은 바로 접수(202)하고 작업은 뒤에서 실행한다."},
+    "MDC-010": {"impl": "현재 기준일 버전으로 단계별 연결 SQL을 차례로 실행하고 결과를 item_link에 저장한다.\n"
+                        "기준일이 바뀌면 연결을 다시 계산한다. 승인으로 바뀐 연결은 다시 계산할 때 덮어쓰지 않는다.\n"
+                        "②-2 업체명 비교는 (주)·㈜·주식회사·(유)·띄어쓰기·마침표·쉼표·붙임표(-)를 지우고 영문은 소문자로 바꾼 뒤, 한쪽이 다른 쪽을 포함하면 같다고 본다. "
+                        "병원 쪽 업체명은 입찰 후보 1번의 제품코드가 보험코드와 같을 때의 입찰선정회사1(수시형은 제약회사)을 쓴다."},
+    "MDC-022": {"impl": "audit_log 테이블에 INSERT만 허용하고 수정·삭제 API를 두지 않는다.\n"
+                        "DB 계정을 둘로 나눈다. 테이블을 만들고 고치는 관리 계정(Flyway 전용)과, 앱이 쓰는 앱 계정(데이터 읽기·쓰기만, DDL·TRUNCATE 불가)이다.\n"
+                        "MariaDB 11.8에는 한 테이블만 빼는 권한 문장(DENY)이 없으므로, audit_log에 BEFORE UPDATE·BEFORE DELETE 트리거를 두어 어느 계정이든 수정·삭제를 오류로 거절한다."},
+    "MDC-031": {"impl": "Gradle Wrapper(Java Toolchain 17)로 빌드와 의존성 버전을 맞춘다. JDK를 따로 설치하지 않아도 Gradle이 Java 17을 받아 쓴다.\n"
+                        "MariaDB는 Docker Compose(utf8mb4, Asia/Seoul)로 띄우고, 시연 때는 Spring Boot JAR 하나만 실행한다.\n"
+                        "비밀값은 .env 한 곳에 두고, 자동 시험은 Testcontainers(MariaDB 11.8)로 실행한다."},
 }
 
 
@@ -93,7 +100,7 @@ def requirements():
     out = []
     for r in REQ_BASE:
         pri, own, chk = REQ_V110[r["no"]]
-        out.append(dict(r, priority=pri, owner=own, check=chk, patch=REQ_PATCH.get(r["no"], "")))
+        out.append(dict(r, **REQ_EDIT.get(r["no"], {}), priority=pri, owner=own, check=chk))
     return out
 
 
