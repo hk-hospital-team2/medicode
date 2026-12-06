@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('품목 마스터')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content" th:with="f=${result.filter}">
+        <style>
+            /* 이 화면만: 상세에 병원 ↔ 심평원 두 칸을 나란히 두려고 오른쪽을 넓힌다 */
+            .split.item-split { grid-template-columns: minmax(0, 1fr) 480px; }
+            .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 12px 0; }
+            .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+            .filters label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
+            .filters input[type=search] { width: 320px; }
+            .filters input[type=search], .filters select { padding: 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+            .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
+            .tabs a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+            .tabs a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
+            .detail table.grid { font-size: 13px; margin-bottom: 12px; }
+            .detail h3 { font-size: 14px; margin: 14px 0 6px; }
+            .detail .pair td:first-child, .detail .pair th:first-child { color: var(--muted); white-space: nowrap; }
+            table.grid td a.tag { color: #fff; text-decoration: none; }
+            @media (max-width: 1100px) { .split.item-split { grid-template-columns: 1fr; } }
+        </style>
+
+        <div class="page-head">
+            <h1>품목 마스터</h1>
+            <span class="muted">
+                병원 약품 목록(원내코드)과 연결된 심평원 표준코드를 함께 봅니다.
+                <th:block th:if="${result.baseDate != null}">현재 판 기준일 <strong class="code" th:text="${result.baseDate}">2026-08-31</strong>.</th:block>
+                <th:block th:if="${result.baseDate == null}">아직 현재 표준코드 판이 없어 심평원 정보는 비어 있습니다.</th:block>
+            </span>
+        </div>
+
+        <!-- 검색·거르기 -->
+        <form class="filters" th:action="@{/items}" method="get" role="search">
+            <label>검색어
+                <input name="q" type="search" th:value="${f.q}" maxlength="100"
+                       placeholder="원내코드·보험코드 앞자리, 성분명·제품명 일부">
+            </label>
+            <label>점검 결과
+                <select name="check">
+                    <option value="">전체</option>
+                    <option value="ANY" th:selected="${f.check == 'ANY'}">검토 대상 있음</option>
+                    <option value="NONE" th:selected="${f.check == 'NONE'}">검토 대상 없음</option>
+                    <option th:each="r : ${ {'CHK-001','CHK-002','CHK-003','CHK-004','CHK-005'} }" th:value="${r}"
+                            th:selected="${f.check == r}" th:text="${r}">CHK-001</option>
+                </select>
+            </label>
+            <label>연결 방식
+                <select name="linkMethod">
+                    <option value="">전체</option>
+                    <option th:each="m : ${methods}" th:value="${m.name()}" th:selected="${f.linkMethod == m.name()}"
+                            th:text="${m.label()}">① 제품코드</option>
+                    <option value="UNLINKED" th:selected="${f.linkMethod == 'UNLINKED'}">연결 전(자동 연결 안 돌림)</option>
+                </select>
+            </label>
+            <label>입찰그룹
+                <select name="bidGroup">
+                    <option value="">전체</option>
+                    <option th:each="g : ${result.bidGroups}" th:value="${g}" th:selected="${f.bidGroup == g}" th:text="${g}">그룹</option>
+                </select>
+            </label>
+            <label class="check"><input type="checkbox" name="exitPrevent" value="true" th:checked="${f.exitPrevent}"> 퇴장방지만</label>
+            <button type="submit" class="btn">찾기</button>
+            <a th:if="${f.any()}" th:href="@{/items}">조건 지우기</a>
+        </form>
+
+        <div class="split item-split">
+            <section class="list" aria-label="품목 목록">
+                <p class="empty" th:if="${result.total == 0}">
+                    <th:block th:if="${f.any()}">조건에 맞는 품목이 없습니다. 검색어를 줄이거나 거르기를 풀어 보세요.</th:block>
+                    <th:block th:unless="${f.any()}">아직 원내 품목이 없습니다. <strong>입찰 공고 관리</strong>에서 내역서를 올리고 병합하면 나옵니다.</th:block>
+                </p>
+
+                <th:block th:if="${result.total > 0}">
+                    <p class="count">
+                        <strong th:text="${#numbers.formatInteger(result.total, 1, 'COMMA')}">0</strong>개 ·
+                        <span th:text="${result.page}">1</span> / <span th:text="${result.totalPages}">1</span>쪽
+                    </p>
+                    <table class="grid selectable">
+                        <thead>
+                        <tr><th>원내코드</th><th>보험코드</th><th>성분명 · 제품명</th><th>규격</th><th>연결 방식</th><th>검토</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="r : ${result.rows}" th:classappend="${detail != null and detail.item.itemId == r.itemId} ? 'selected'">
+                            <td class="code">
+                                <a th:href="@{${f.url(result.page, r.itemId, tab)}}"
+                                   th:text="${r.hospCode}">X0001</a>
+                                <span class="tag ref" th:if="${r.demo}">시연용 데이터</span>
+                            </td>
+                            <td class="code">
+                                <span th:text="${r.insCode} ?: '-'">000000000</span>
+                                <span class="note" th:if="${r.insCode != r.hospInsCode}"
+                                      th:text="'(내역서 ' + (${r.hospInsCode} ?: '없음') + ')'">(내역서)</span>
+                            </td>
+                            <td>
+                                <span th:text="${r.ingredient}">성분</span>
+                                <span class="tag ref" th:if="${r.exitPrevent}">퇴장방지</span>
+                                <br th:if="${r.productName != null}"><span class="note" th:text="${r.productName}">제품명</span>
+                            </td>
+                            <td th:text="${r.spec}">규격</td>
+                            <td class="nowrap" th:text="${r.linkLabel()}">① 제품코드</td>
+                            <td class="nowrap">
+                                <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c})}"
+                                   th:classappend="${r.urgent} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <nav class="pager" aria-label="쪽 이동" th:if="${result.totalPages > 1}">
+                        <a th:if="${result.hasPrev}"
+                           th:href="@{${f.url(result.page - 1, null, null)}}">← 이전 100개</a>
+                        <a th:if="${result.hasNext}"
+                           th:href="@{${f.url(result.page + 1, null, null)}}">다음 100개 →</a>
+                    </nav>
+                </th:block>
+            </section>
+
+            <!-- 상세: 기본 | 연결 | 점검 | 이력 -->
+            <aside class="detail" aria-label="선택한 품목">
+                <p class="note" th:if="${detail == null}">목록에서 원내코드를 누르면 병원 정보와 심평원 정보가 여기에 나란히 나옵니다.</p>
+                <th:block th:if="${detail != null}" th:with="h=${detail.item}, s=${detail.firstStd()}">
+                    <h2>
+                        <span class="code" th:text="${h.hospCode}">X0001</span> <span th:text="${h.ingredient}">성분</span>
+                        <span class="tag ref" th:if="${h.demo}">시연용 데이터</span>
+                    </h2>
+                    <nav class="tabs" aria-label="상세 탭">
+                        <a th:each="t : ${ {'basic','link','check','history'} }"
+                           th:href="@{${f.url(result.page, h.itemId, t)}}"
+                           th:attr="aria-current=${t == tab} ? 'page' : null"
+                           th:text="${t == 'basic'} ? '기본' : (${t == 'link'} ? '연결' : (${t == 'check'} ? '점검 ' + ${detail.activeChecks()} : '이력'))">기본</a>
+                    </nav>
+
+                    <!-- 기본: 병원 입찰 정보 ↔ 심평원 정보 -->
+                    <th:block th:if="${tab == 'basic'}">
+                        <table class="grid pair">
+                            <thead>
+                            <tr><th></th><th>병원 입찰 정보</th>
+                                <th>심평원 정보 <span class="note" th:if="${detail.baseDate != null}" th:text="${detail.baseDate} + ' 판'">판</span></th></tr>
+                            </thead>
+                            <tbody>
+                            <tr><td>보험코드</td>
+                                <td class="code"><span th:text="${h.insCodeRaw} ?: (${h.hospInsCode} ?: '-')">000000000</span>
+                                    <span class="note" th:if="${h.insCode != h.hospInsCode}" th:text="'→ 연결 ' + ${h.insCode}">연결</span></td>
+                                <td class="code"><span th:text="${s == null} ? '-' : (${s.productCode} ?: '제품코드 없음')">000000000</span>
+                                    <span class="note" th:if="${s != null}" th:text="${s.viaLabel()}">제품코드로 맞음</span></td></tr>
+                            <tr><td>이름</td><td th:text="${h.ingredient} ?: '-'">성분명</td>
+                                <td th:text="${s?.productName ?: '-'}">제품명</td></tr>
+                            <tr><td>규격</td><td th:text="${h.spec} ?: '-'">규격</td>
+                                <td th:text="${s?.spec ?: '-'}">규격</td></tr>
+                            <tr><td>업체</td><td th:text="${h.company} ?: '-'">업체</td>
+                                <td th:text="${s?.company ?: '-'}">업체</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="note" th:if="${s == null and h.insCode != null and detail.baseDate != null}">
+                            보험코드 <span class="code" th:text="${h.insCode}">0</span>에 맞는 표준코드가 현재 판에 없습니다(점검 CHK-002 대상).</p>
+                        <p class="note" th:if="${h.insCode == null}">내역서 보험코드가 9자리 숫자가 아니라 심평원 정보와 맞출 수 없습니다(점검 CHK-001 대상).</p>
+
+                        <h3>병원 입찰 정보</h3>
+                        <dl>
+                            <dt>제형</dt><dd th:text="${h.form} ?: '-'">-</dd>
+                            <dt>입찰그룹</dt><dd th:text="${h.bidGroup} ?: '-'">-</dd>
+                            <dt>퇴장방지</dt><dd th:text="${h.exitPrevent} ? '예' : '아니오'">아니오</dd>
+                            <dt>입찰 후보 코드</dt><dd class="code" th:text="${h.candCodes} ?: '-'">-</dd>
+                            <dt>처음 나온 공고</dt>
+                            <dd><span class="code" th:text="${h.firstNoticeNo}">11449</span> (<span th:text="${h.firstNoticeDate}">2026-04-21</span>)</dd>
+                            <dt>공고 등장 횟수</dt><dd th:text="${h.appearCount}">1</dd>
+                        </dl>
+
+                        <h3 th:if="${!detail.std.isEmpty()}">
+                            심평원 표준코드 <span class="note" th:text="${detail.std.size()} + '개 포장'">1개</span>
+                        </h3>
+                        <dl th:each="x : ${detail.std}">
+                            <dt>표준코드</dt>
+                            <dd class="code"><a th:href="@{/std/search(q=${x.stdCode}, id=${x.stdId})}" th:text="${x.stdCode}">880</a></dd>
+                            <dt>대표코드</dt><dd class="code" th:text="${x.repCode} ?: '-'">-</dd>
+                            <dt>품목기준코드</dt><dd class="code" th:text="${x.itemSeq} ?: '-'">-</dd>
+                            <dt>제품명 · 업체</dt><dd th:text="${x.productName} + ' · ' + (${x.company} ?: '-')">-</dd>
+                            <dt>취소일자</dt>
+                            <dd><span th:if="${x.cancelDate == null}">-</span>
+                                <span class="tag danger" th:if="${x.cancelDate != null}" th:text="${x.cancelDate}">취소일</span></dd>
+                            <dt>양도양수 일자</dt>
+                            <dd><span th:if="${x.transferEndDate == null}">-</span>
+                                <span class="tag ref" th:if="${x.transferEndDate != null}" th:text="${x.transferEndDate}">종료일</span></dd>
+                        </dl>
+                    </th:block>
+
+                    <!-- 연결: 현재 연결과 이전(폐기) 연결 -->
+                    <th:block th:if="${tab == 'link'}" th:with="c=${detail.currentLink}">
+                        <p class="note" th:if="${c == null}">아직 자동 연결을 돌리지 않았습니다. <a th:href="@{/links}">자동 연결 현황</a>에서 돌릴 수 있습니다.</p>
+                        <th:block th:if="${c != null}">
+                            <h3>현재 연결</h3>
+                            <dl>
+                                <dt>연결 방식</dt><dd><strong th:text="${c.label()}">① 제품코드</strong><br><span class="note" th:text="${c.meaning()}">뜻</span></dd>
+                                <dt>연결한 보험코드</dt><dd class="code" th:text="${c.insCode} ?: '-'">-</dd>
+                                <dt>대표코드</dt><dd class="code" th:text="${c.repCode} ?: '-'">-</dd>
+                                <dt>품목기준코드</dt><dd class="code" th:text="${c.itemSeq} ?: '-'">-</dd>
+                                <dt>판정한 판</dt><dd class="code" th:text="${c.baseDate}">2026-08-31</dd>
+                                <dt>만든 시각</dt><dd th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}">-</dd>
+                                <th:block th:if="${c.proposalId != null}"><dt>승인한 제안</dt><dd class="code" th:text="'#' + ${c.proposalId}">#1</dd></th:block>
+                            </dl>
+                        </th:block>
+                        <h3>이전 연결</h3>
+                        <p class="note" th:if="${detail.pastLinks.isEmpty()}">이전 연결이 없습니다. 승인이나 다시 돌린 자동 연결로 바뀌면 지난 연결이 지워지지 않고 여기에 남습니다.</p>
+                        <table class="grid" th:unless="${detail.pastLinks.isEmpty()}">
+                            <thead><tr><th>방식</th><th>보험코드</th><th>판</th><th>폐기 시각</th></tr></thead>
+                            <tbody>
+                            <tr th:each="p : ${detail.pastLinks}">
+                                <td class="nowrap" th:text="${p.label()}">① 제품코드</td>
+                                <td class="code" th:text="${p.insCode} ?: '-'">-</td>
+                                <td class="code" th:text="${p.baseDate}">-</td>
+                                <td class="nowrap" th:text="${p.retiredAt != null} ? ${#temporals.format(p.retiredAt, 'yyyy-MM-dd HH:mm')} : '-'">-</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </th:block>
+
+                    <!-- 점검: 이 품목의 검토 대상 -->
+                    <th:block th:if="${tab == 'check'}">
+                        <p class="note" th:if="${detail.checks.isEmpty()}">이 품목에는 검토 대상이 없습니다.</p>
+                        <table class="grid" th:unless="${detail.checks.isEmpty()}">
+                            <thead><tr><th>규칙</th><th>원인 값</th><th>구분</th><th>재점검</th><th>처리</th></tr></thead>
+                            <tbody>
+                            <tr th:each="c : ${detail.checks}">
+                                <td><a class="code" th:href="@{/checks(rule=${c.ruleId}, all=${c.resolved()} ? true : null)}" th:text="${c.ruleId}">CHK-001</a><br>
+                                    <span class="note" th:text="${c.ruleName}">규칙 이름</span></td>
+                                <td class="code" th:text="${c.causeValue}">원인</td>
+                                <td class="nowrap"><span class="tag" th:if="${c.priorityFlag != null}"
+                                          th:classappend="${c.priorityFlag == 'URGENT'} ? 'danger' : (${c.priorityFlag == 'SWITCHING'} ? 'ok' : 'ref')"
+                                          th:text="${c.flagLabel()}">우선 검토</span></td>
+                                <td class="nowrap"><span class="tag" th:classappend="${c.resolved()} ? 'ok' : (${c.runState == 'REOPEN'} ? 'danger' : 'ref')"
+                                                         th:text="${c.stateLabel()}">신규</span></td>
+                                <td class="nowrap" th:text="${c.statusLabel()}">미처리</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <p class="note" th:unless="${detail.checks.isEmpty()}">기준 판 <span th:text="${detail.checks[0].baseDate}">2026-08-31</span>.
+                            처리(조치 완료·정상 예외)는 점검 결과 화면에서 합니다.</p>
+                    </th:block>
+
+                    <!-- 이력: 공고 등장, 연결 변경 제안 -->
+                    <th:block th:if="${tab == 'history'}">
+                        <h3>나온 공고</h3>
+                        <table class="grid">
+                            <thead><tr><th>공고</th><th>게시일</th><th>내역서 보험코드</th><th>입찰 후보</th></tr></thead>
+                            <tbody>
+                            <tr th:each="n : ${detail.notices}">
+                                <td class="nowrap"><span class="code" th:text="${n.noticeNo}">11449</span><br><span class="note" th:text="${n.kindLabel()}">정기 본공고</span></td>
+                                <td class="nowrap" th:text="${n.postedDate}">2026-04-21</td>
+                                <td class="code"><span th:text="${n.insCodeRaw} ?: '-'">0</span>
+                                    <span class="tag danger" th:if="${n.errorReason != null}" th:title="${n.errorReason}">오류 행</span></td>
+                                <td class="code" th:text="${n.candCodes} ?: '-'">-</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <h3>연결 변경 제안</h3>
+                        <p class="note" th:if="${detail.proposals.isEmpty()}">이 품목의 연결 변경 제안이 없습니다.</p>
+                        <table class="grid" th:unless="${detail.proposals.isEmpty()}">
+                            <thead><tr><th>제안</th><th>이전 → 새 코드</th><th>상태</th></tr></thead>
+                            <tbody>
+                            <tr th:each="p : ${detail.proposals}">
+                                <td><span th:text="${p.proposedBy}">담당자1</span><br>
+                                    <span class="note" th:text="${#temporals.format(p.proposedAt, 'yyyy-MM-dd HH:mm')}">시각</span></td>
+                                <td class="code"><span th:text="${p.oldInsCode} ?: '-'">0</span> → <span th:text="${p.newInsCode}">0</span><br>
+                                    <span class="note" th:text="${p.reason}">근거</span></td>
+                                <td class="nowrap"><span th:text="${p.statusLabel()}">승인</span>
+                                    <th:block th:if="${p.decidedBy != null}"><br><span class="note" th:text="${p.decidedBy}">승인자1</span></th:block>
+                                    <th:block th:if="${p.rejectReason != null}"><br><span class="note" th:text="${p.rejectReason}">사유</span></th:block></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </th:block>
+                </th:block>
+            </aside>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

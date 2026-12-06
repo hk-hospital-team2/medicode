@@ -1,0 +1,42 @@
+package kr.medicode.item;
+
+import java.util.Set;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import kr.medicode.link.LinkMethod;
+
+/**
+ * 품목 마스터 화면(ITEM-001, SCR-06, MDC-008). 가운데 목록(100건씩) · 오른쪽 상세(id 를 고르면 채움).
+ * 상세 탭: 기본(병원 ↔ 심평원) | 연결 | 점검 | 이력. 로그인한 사람 모두 본다.
+ */
+@Controller
+public class ItemPageController {
+
+    static final Set<String> TABS = Set.of("basic", "link", "check", "history");
+
+    private final ItemService service;
+
+    public ItemPageController(ItemService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/items")
+    public String list(@RequestParam(required = false) String q, @RequestParam(required = false) String check,
+                       @RequestParam(required = false) String linkMethod, @RequestParam(required = false) String bidGroup,
+                       @RequestParam(required = false) Boolean exitPrevent, @RequestParam(defaultValue = "1") int page,
+                       @RequestParam(required = false) Long id, @RequestParam(defaultValue = "basic") String tab,
+                       Model model) {
+        ItemViews.ItemFilter f = ItemService.filter(q, check, linkMethod, bidGroup, exitPrevent);
+        model.addAttribute("result", service.list(f, page));
+        model.addAttribute("methods", LinkMethod.ORDER);
+        model.addAttribute("tab", TABS.contains(tab) ? tab : "basic");
+        if (id != null) {
+            service.detail(id).ifPresent(d -> model.addAttribute("detail", d));
+        }
+        return "item/items";
+    }
+}
