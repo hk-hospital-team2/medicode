@@ -417,8 +417,8 @@ API = [
     ("AUTH-002", "SCR-01", "로그인 처리", "/login", "POST", "username, password, _csrf", "Spring Security formLogin → AppUserDetailsService · LoginEventListener", "성공: redirect:/ / 실패: redirect:/login?error=bad|locked", "세션 ID 바꿈, 실패 횟수·잠금, 감사 기록", "모두 · MDC-001 (반영됨)"),
     ("AUTH-003", "공통", "로그아웃", "/logout", "POST", "_csrf", "Spring Security logout", "redirect:/login?logout", "세션 삭제", "로그인 · MDC-001 (반영됨)"),
     ("AUTH-004", "공통", "내 정보", "/api/me", "GET", "-", "UserController.me()", "JSON {loginId, name, role}", "화면 위 띠 표시용", "로그인 · MDC-001"),
-    ("DASH-001", "SCR-02", "대시보드 화면", "/", "GET", "-", "PageController.dashboard()", "dashboard.html", "카드·규칙별 카드·최근 재점검", "S,P,A · MDC-024 (틀 반영됨)"),
-    ("DASH-002", "SCR-02", "대시보드 집계", "/api/dashboard", "GET", "-", "DashboardController.summary() → DashboardService", "JSON 카드 5개 + 규칙별 + 최근 재점검", "한 번에 집계, 숫자는 SQL로 센 값", "S,P,A · MDC-024"),
+    ("DASH-001", "SCR-02", "대시보드 화면", "/", "GET", "-", "DashboardController.page() → DashboardService", "dashboard.html", "카드 5개·규칙별 카드(누르면 /checks?rule=)·최근 재점검·현재 판과 최근 비교", "S,P,A · MDC-024 (반영됨)"),
+    ("DASH-002", "SCR-02", "대시보드 집계", "/api/dashboard", "GET", "-", "DashboardController.summary() → DashboardService", "JSON cards·problemCount·rules(10)·latestRun·std", "한 번에 집계, 숫자는 SQL로 센 값. 해소(RESOLVED)는 빼고, CHK-005는 그룹 수, CHK-012는 문제 건수 제외", "S,P,A · MDC-024 (반영됨)"),
     ("STD-001", "SCR-03", "표준코드 판 관리 화면", "/std/versions", "GET", "-", "StdVersionController.page() → StdLoadService", "stdcode/versions.html", "판 목록·올리기·작업 상태. 올리기 폼은 POST /std/versions, 현재 판은 POST /std/versions/{id}/current", "A · MDC-003 (반영됨)"),
     ("STD-002", "SCR-03", "표준코드 적재", "/api/std/versions", "POST", "multipart: file(CSV), baseDate(비우면 파일 이름의 날짜)", "StdVersionController.uploadApi() → StdLoadService → StdLoadJob(Spring Batch)", "202 {versionId} / 400 열 불일치·cp949 아님 / 409 같은 기준일·적재 중", "cp949 22열 확인 후 1,000행씩 배경 적재(2026-08-31판 309,889행 약 30초)", "A · MDC-003 (반영됨)"),
     ("STD-003", "SCR-03", "판 목록", "/api/std/versions", "GET", "-", "StdVersionController.versions() → StdLoadService", "JSON 기준일·행 수·건너뛴 행·현재 판·작업 상태", "", "A · MDC-003 (반영됨)"),
@@ -483,12 +483,13 @@ TRACE = {  # 요구사항 → (테이블, 시험)
     "MDC-015": ("check_result", "T-20"), "MDC-016": ("check_result", "T-21"), "MDC-017": ("bid_item, check_result", "(Should)"),
     "MDC-018": ("std_code, check_result", "(Should)"), "MDC-019": ("check_result", "(Should)"), "MDC-020": ("check_run, check_result", "T-07, T-22~24"),
     "MDC-021": ("maker_change", "T-25"), "MDC-022": ("audit_log", "T-26, T-27 · AuditLogProtectionTests"), "MDC-023": ("—", "(Should)"),
-    "MDC-024": ("check_result, check_run", "T-28"), "MDC-025": ("check_result(is_demo)", "(Should)"), "MDC-026": ("—", "(Should)"),
+    "MDC-024": ("hospital_item, item_link, check_result, check_run, link_proposal", "T-28 · DashboardTests"), "MDC-025": ("check_result(is_demo)", "(Should)"), "MDC-026": ("—", "(Should)"),
     "MDC-027": ("mfds_notice, check_result", "T-29, T-30"), "MDC-028": ("—", "T-31, T-32"), "MDC-029": ("전체", "T-33"),
     "MDC-030": ("—", "T-32"), "MDC-031": ("flyway_schema_history", "T-34 · MedicodeApplicationTests · CI"),
 }
 # 12-06 기준 구현 상태 (저장소 develop ea2a3a3)
 STATUS = {"MDC-001": "구현(뼈대)", "MDC-002": "일부 구현(역할·403, 제안자 확인은 MDC-012와 함께)", "MDC-022": "구현(기록 부품·DB 보호)",
+          "MDC-024": "구현(카드·규칙별·최근 재점검, DashboardTests. 숫자는 점검 기능이 들어오면 채워짐)",
           "MDC-003": "구현(적재 작업·판 관리, 재점검 연결은 MDC-020 때)", "MDC-004": "구현(집계·자동 비교, StdCompareTests. 실제 15,014)",
 "MDC-005": "구현(검색 화면·API, StdSearchTests)",
           "MDC-030": "일부 구현(공통 틀·역할별 메뉴·목록/상세 칸)", "MDC-031": "구현(실행·CI)", "MDC-028": "일부 구현(표기·.env·.gitignore)", "MDC-029": "규칙 확정"}
@@ -537,7 +538,7 @@ WBS = [
     ("3.4", 2, "감사 이력 부품 + DB 보호(MDC-022)", "D", "12-02", "12-02", "12-02", "12-02", "완료", "AuditLogProtectionTests", 2),
     ("3.5", 2, "화면 공통 틀(MDC-030)", "D", "12-02", "12-07", "12-02", "12-06", "완료", "layout.html, app.css", 2),
     ("3.6", 2, "표준코드 검색(MDC-005)", "D", "12-08", "12-08", "12-06", "12-06", "완료", "T-09", 2),
-    ("3.7", 2, "대시보드(MDC-024)", "D", "12-08", "12-09", "", "", "예정", "T-28", 3),
+    ("3.7", 2, "대시보드(MDC-024)", "D", "12-08", "12-09", "12-06", "12-06", "완료", "T-28 · DashboardTests", 3),
     ("4", 1, "구현 — 데이터(A)", "", "", "", "", "", "", "", 0),
     ("4.1", 2, "발판 데이터(품목 20개·표준코드 일부·0건 규칙 가상)", "A", "12-07", "12-07", "", "", "예정", "db/seed R__", 2),
     ("4.2", 2, "표준코드 적재 Spring Batch(MDC-003)", "A", "12-07", "12-08", "12-06", "12-06", "완료", "T-04~06 · D가 먼저 구현", 5),
@@ -599,6 +600,7 @@ ISSUES = [
     ("I-13", "12-06", "심평원 2026-08-31판에 없는 날짜 5행(양도양수종료일자 '20111131' 등)", "그대로면 5행이 빠져 309,884행", "D", "12-06", "해결", "그 달 마지막 날로 맞춰 적재(원본은 raw_line 보존) → 309,889행 전부 적재", "StdCsvFormatTests"),
     ("I-14", "12-06", "표준코드 이름 검색이 31만 행에서 3.7초", "화면 응답 느림", "D", "12-06", "해결", "계산 열 search_text·is_ended + 인덱스, 먼저 100건 id만 고르기 → 0.1~0.5초. 880처럼 너무 짧은 코드는 안내만", "V20261206_1130"),
     ("I-15", "12-06", "판 비교 15,014개의 정의가 문서에 없고, 비율 4.92%가 15,014 / 305,522 = 4.914%와 맞지 않음", "시연·통합테스트(T-08) 기대값이 흔들림", "D", "12-06", "해결", "실제 두 판으로 정의를 찾음: 두 판에 모두 있는 코드 중 새로 취소·새로 양도양수 종료·업체명 표기 변경(중복 없이) = 15,014. 비율은 이전 판 대비 4.91%로 표시. 업체명 11,488건 중 표기만 바뀐 것을 빼면 1,222건이라 따로 보여 줌. 요구사항 원문(4.92%)은 팀 확인 후 고침", "StdCompareTests, V20261206_1500"),
+    ("I-16", "12-06", "대시보드 '공고 전 상태 변경' 카드의 세는 기준이 문서에 없음", "카드 숫자가 점검 기능과 어긋날 수 있음", "B", "12-08", "열림", "CHK-003·004 중 우선 검토(priority_flag URGENT)이고 미처리인 품목 수로 구현. B가 점검에서 '공고 전' 건에 URGENT를 넣는지 확인 필요", "DashboardMapper.xml, DashboardTests"),
 ]
 # 리스크: (ID, 내용, 가능성, 영향, 등급, 대응, 징후, 담당, 상태)
 RISKS = [
