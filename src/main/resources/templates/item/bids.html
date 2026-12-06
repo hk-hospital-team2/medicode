@@ -114,6 +114,7 @@
                 원내코드 <strong th:text="${#numbers.formatInteger(m.total, 1, 'COMMA')}">0</strong>개가 되었습니다
                 (새로 <span th:text="${#numbers.formatInteger(m.inserted, 1, 'COMMA')}">0</span>,
                 값 고침 <span th:text="${#numbers.formatInteger(m.updated, 1, 'COMMA')}">0</span>).
+                이어서 <a th:href="@{/links}">보험코드 자동 연결</a>을 돌려 주세요.
             </div>
             <table class="grid">
                 <thead><tr class="nowrap"><th>게시일</th><th>글 번호</th><th>종류</th><th>행</th><th>처음 나온 원내코드</th><th>앞 공고에 이미 있음</th></tr></thead>

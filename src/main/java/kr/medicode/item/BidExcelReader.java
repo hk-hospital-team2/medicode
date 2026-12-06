@@ -117,18 +117,23 @@ public final class BidExcelReader {
             return null;
         }
         String raw = text(row, col.get(INS));
+        String ins = insCode(raw);
         StringJoiner cand = new StringJoiner(",");
+        String company = null;
         for (int k = 1; k <= 5; k++) {
             String c = insCode(text(row, col.get("제품코드" + k)));
             if (c != null) {
                 cand.add(c);
+                if (company == null && c.equals(ins)) {
+                    company = text(row, col.get("입찰선정회사" + k));
+                }
             }
         }
         String exit = text(row, col.get("퇴장방지"));
-        return new BidRow(row.getRowNum() + 1, hosp, raw, insCode(raw), ingredient, text(row, col.get("규격")),
+        return new BidRow(row.getRowNum() + 1, hosp, raw, ins, ingredient, text(row, col.get("규격")),
                 text(row, col.get("제형분류")), text(row, col.get("입찰그룹명")),
                 exit != null && (exit.equalsIgnoreCase("O") || exit.equals("○")),
-                cand.length() == 0 ? null : cand.toString(), null);
+                cand.length() == 0 ? null : cand.toString(), company, null);
     }
 
     private static BidRow adhoc(Row row, Map<String, Integer> col) {
@@ -142,7 +147,7 @@ public final class BidExcelReader {
         String unit = text(row, col.get("단위"));
         String spec = amount == null ? unit : unit == null ? amount : amount + " " + unit;
         return new BidRow(row.getRowNum() + 1, hosp, raw, insCode(raw), name, spec, null, text(row, col.get("구분")),
-                false, null, null);
+                false, null, text(row, col.get("제약회사")), null);
     }
 
     /** 오류 원인. 없으면 null. */
@@ -154,8 +159,8 @@ public final class BidExcelReader {
             return "원내코드가 12자를 넘습니다.";
         }
         if (tooLong(r.ingredient(), 300) || tooLong(r.spec(), 200) || tooLong(r.form(), 50)
-                || tooLong(r.bidGroup(), 100) || tooLong(r.insCodeRaw(), 20)) {
-            return "값이 너무 깁니다(성분명 300·규격 200·제형 50·입찰그룹 100·표준코드 20자까지).";
+                || tooLong(r.bidGroup(), 100) || tooLong(r.insCodeRaw(), 20) || tooLong(r.company(), 100)) {
+            return "값이 너무 깁니다(성분명 300·규격 200·제형 50·입찰그룹 100·표준코드 20·업체명 100자까지).";
         }
         return null;
     }
@@ -163,7 +168,8 @@ public final class BidExcelReader {
     /** 오류 행도 원인을 보여 주려고 저장하므로 열 크기에 맞춰 자른다. */
     private static BidRow fit(BidRow r) {
         return new BidRow(r.rowNo(), cut(r.hospCode(), 12), cut(r.insCodeRaw(), 20), r.insCode(), cut(r.ingredient(), 300),
-                cut(r.spec(), 200), cut(r.form(), 50), cut(r.bidGroup(), 100), r.exitPrevent(), cut(r.candCodes(), 100), null);
+                cut(r.spec(), 200), cut(r.form(), 50), cut(r.bidGroup(), 100), r.exitPrevent(), cut(r.candCodes(), 100),
+                cut(r.company(), 100), null);
     }
 
     /** 9자리 숫자면 그대로, 8자리 숫자면 앞에 0, 그 밖('없음', 'A03900711' 등)은 null. */

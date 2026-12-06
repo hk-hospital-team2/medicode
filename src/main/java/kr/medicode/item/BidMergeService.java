@@ -42,12 +42,13 @@ public class BidMergeService {
         String hospCode;
         long firstNoticeId;
         final Set<Long> notices = new LinkedHashSet<>();
-        String insCode, ingredient, spec, form, bidGroup;
+        String insCode, company, ingredient, spec, form, bidGroup;
         boolean exitPrevent;
 
         void take(BidMergeSource s) {
             notices.add(s.noticeId());
             insCode = s.insCode();
+            company = s.company();                    // 보험코드와 짝(그 코드의 업체)이라 함께 바꾼다
             ingredient = s.ingredient() != null ? s.ingredient() : ingredient;
             spec = s.spec() != null ? s.spec() : spec;
             form = s.form() != null ? s.form() : form;
@@ -57,7 +58,7 @@ public class BidMergeService {
 
         HospitalItemRow row() {
             return new HospitalItemRow(hospCode, firstNoticeId, notices.size(), insCode, ingredient, spec, form, bidGroup,
-                    exitPrevent);
+                    exitPrevent, company);
         }
     }
 

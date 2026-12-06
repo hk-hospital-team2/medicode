@@ -56,7 +56,7 @@
         SELECT COUNT(DISTINCT l.item_id)
           FROM item_link l
          WHERE l.is_current = TRUE
-           AND l.link_method &lt;&gt; 'NONE'
+           AND l.link_method NOT IN ('NONE', 'PACK_CHECK')
            AND (EXISTS (SELECT 1 FROM std_code f <include refid="changedSince"/> AND f.std9 = l.ins_code)
                 OR EXISTS (SELECT 1 FROM std_code f <include refid="changedSince"/> AND f.product_code = l.ins_code)
                 OR EXISTS (SELECT 1 FROM std_code f <include refid="changedSince"/>

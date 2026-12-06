@@ -98,6 +98,7 @@ class BidTests {
         Object[] v = new Object[24];
         v[0] = group; v[1] = 1; v[2] = bidGroup; v[3] = exit; v[4] = hosp; v[5] = "경구약품"; v[9] = ins; v[10] = ingredient;
         v[11] = spec; v[19] = cand1; v[22] = cand2;
+        v[18] = cand1 == null ? null : "(주)후보제약1"; v[21] = cand2 == null ? null : "후보제약2";
         return v;
     }
 
@@ -148,11 +149,12 @@ class BidTests {
         assertThat(r.errors().get(1).reason()).contains("6행");
 
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT hosp_code, ins_code_raw, ins_code, is_exit_prevent, cand_codes FROM bid_item WHERE notice_id = ? AND error_reason IS NULL ORDER BY row_no",
+                "SELECT hosp_code, ins_code_raw, ins_code, is_exit_prevent, cand_codes, company FROM bid_item WHERE notice_id = ? AND error_reason IS NULL ORDER BY row_no",
                 r.noticeId());
-        assertThat(rows.get(0)).containsEntry("ins_code", "653102471").containsEntry("cand_codes", "653102471,049805131");
+        assertThat(rows.get(0)).containsEntry("ins_code", "653102471").containsEntry("cand_codes", "653102471,049805131")
+                .containsEntry("company", "(주)후보제약1");                 // 보험코드와 같은 후보의 회사
         assertThat(rows.get(1)).containsEntry("ins_code_raw", "53102472").containsEntry("ins_code", "053102472")
-                .containsEntry("is_exit_prevent", true);
+                .containsEntry("is_exit_prevent", true).containsEntry("company", null);
         assertThat(rows.get(2)).containsEntry("ins_code_raw", "없음").containsEntry("ins_code", null);
         assertThat(jdbc.queryForObject("SELECT row_count FROM bid_notice WHERE notice_no = '99449'", Integer.class)).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'BID_UPLOAD' AND target_id = '99449'",
@@ -211,7 +213,7 @@ class BidTests {
                         org.assertj.core.groups.Tuple.tuple("99868", 2, 1, 1));
 
         Map<String, Object> x2 = jdbc.queryForMap("""
-                SELECT h.item_id, h.appear_count, h.ins_code, h.ingredient, h.spec, h.form, h.bid_group, h.is_exit_prevent,
+                SELECT h.item_id, h.appear_count, h.ins_code, h.ingredient, h.spec, h.form, h.bid_group, h.is_exit_prevent, h.company,
                        n.notice_no AS first_no
                   FROM hospital_item h JOIN bid_notice n ON n.notice_id = h.first_notice_id
                  WHERE h.hosp_code = 'XTEST02'""");
@@ -222,7 +224,8 @@ class BidTests {
                 .containsEntry("spec", "20 mg")
                 .containsEntry("form", "경구약품")                            // 수시형엔 제형 열이 없어 앞 공고 값
                 .containsEntry("bid_group", "일반약")
-                .containsEntry("is_exit_prevent", true);                    // 한 번이라도 퇴장방지
+                .containsEntry("is_exit_prevent", true)                     // 한 번이라도 퇴장방지
+                .containsEntry("company", "가짜제약");                       // 수시형은 제약회사 열
         assertThat(jdbc.queryForObject("SELECT ins_code FROM hospital_item WHERE hosp_code = 'XTEST03'", String.class)).isNull();
 
         // 다시 병합해도 같다

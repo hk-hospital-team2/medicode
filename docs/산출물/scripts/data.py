@@ -269,7 +269,7 @@ TABLES = [
         ("uploaded_by", "BIGINT", "FK", "", "", "올린 사람 → app_user"),
         ("uploaded_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "올린 시각")],
           notes="2026: 정기 본공고 11449(1,615행)·퇴장방지 11450(188행)은 둘 다 2026-04-21 게시. 재입찰 3건·추가 공고 14건 포함 19건"),
-    dict(name="bid_item", area="병원 목록", comment="공고의 품목 행(원본 불변)", req="MDC-006·017", owner="A", built="V20261206_0111", cols=[
+    dict(name="bid_item", area="병원 목록", comment="공고의 품목 행(원본 불변)", req="MDC-006·010·017", owner="A", built="V20261206_0111·1700", cols=[
         PK("bid_item_id"),
         ("notice_id", "BIGINT", "FK", "NOT NULL", "", "→ bid_notice"),
         ("row_no", "INT", "", "NOT NULL", "", "엑셀 행 번호(오류 안내용)"),
@@ -282,9 +282,10 @@ TABLES = [
         ("bid_group", "VARCHAR(100)", "", "", "", "입찰그룹명(마약 표시 확인)"),
         ("is_exit_prevent", "BOOLEAN", "", "NOT NULL", "FALSE", "퇴장방지 의약품"),
         ("cand_codes", "VARCHAR(100)", "", "", "", "입찰 후보 제품코드(쉼표로, 최대 5개)"),
+        ("company", "VARCHAR(100)", "", "", "", "병원 쪽 업체명(정기형: 후보 중 이 코드의 입찰선정회사, 수시형: 제약회사)"),
         ("error_reason", "VARCHAR(200)", "", "", "", "오류 행이면 원인(정상 행만 병합)")],
          notes="UK (notice_id, row_no). 열은 머리글 이름으로 찾음(11868처럼 열이 한 칸 밀린 파일 대비). 11449의 보험코드 17행('없음' 16 등)은 ins_code NULL로 두고 CHK-001이 찾음"),
-    dict(name="hospital_item", area="병원 목록", comment="원내코드 기준 병합 품목", req="MDC-007·008", owner="A", built="V20261206_0111", cols=[
+    dict(name="hospital_item", area="병원 목록", comment="원내코드 기준 병합 품목", req="MDC-007·008·010", owner="A", built="V20261206_0111·1700", cols=[
         PK("item_id"),
         ("hosp_code", "VARCHAR(12)", "UK", "NOT NULL", "", "원내코드"),
         ("first_notice_id", "BIGINT", "FK", "NOT NULL", "", "처음 나온 공고 → bid_notice"),
@@ -294,6 +295,7 @@ TABLES = [
         ("spec", "VARCHAR(200)", "", "", "", "규격"),
         ("form", "VARCHAR(50)", "", "", "", "제형"),
         ("bid_group", "VARCHAR(100)", "", "", "", "입찰그룹명"),
+        ("company", "VARCHAR(100)", "", "", "", "병원 쪽 업체명(보험코드와 같은 공고 행 값, ②-2 비교용)"),
         ("is_exit_prevent", "BOOLEAN", "", "NOT NULL", "FALSE", "퇴장방지"),
         ("is_demo", "BOOLEAN", "", "NOT NULL", "FALSE", "가상(시연용) 품목이면 TRUE"),
         ("merged_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "병합 시각")],
@@ -310,7 +312,7 @@ TABLES = [
         ("retired_at", "DATETIME", "", "", "", "폐기 시각(승인으로 바뀐 이전 연결)"),
         ("proposal_id", "BIGINT", "FK", "", "", "승인으로 생겼으면 → link_proposal"),
         ("created_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "만든 시각")],
-         notes="IDX (item_id, is_current). 자동 연결을 다시 돌려도 MANUAL은 덮어쓰지 않음"),
+         notes="IDX (item_id, is_current). 자동 연결을 다시 돌려도 MANUAL은 덮어쓰지 않음. 판정이 같으면 version_id만 새로(행이 늘지 않음), 바뀌면 이전 행을 is_current = FALSE·retired_at으로 남김. 연결률·병원 영향 수는 NONE·PACK_CHECK를 뺌. 2026-08-31판: 1,803개 ① 1,557 · ②-1 66 · ②-2 163(업체명 같음 135 / 다름 19 / 비교 불가 9) · 없음 17, 1,859개 ① 1,602 · ②-1 68 · ②-2 172 · 없음 17"),
     dict(name="link_proposal", area="연결", comment="연결 변경 제안·결재", req="MDC-012", owner="C", built="V20261206_0114", cols=[
         PK("proposal_id"),
         ("item_id", "BIGINT", "FK", "NOT NULL", "", "→ hospital_item"),
@@ -439,8 +441,10 @@ API = [
     ("ITEM-003", "SCR-06", "품목 상세", "/api/items/{id}", "GET", "id", "ItemController.detail() → ItemService", "JSON 병원 정보·심평원 정보·현재·이전 연결·검토 대상", "", "S,P,A · MDC-008"),
     ("ITEM-004", "SCR-06", "CSV 내보내기 (Should)", "/api/items/export.csv", "GET", "목록과 같은 조건", "ItemController.exportCsv()", "text/csv UTF-8(BOM)", "앞자리 0 보존", "S,P,A · MDC-023"),
     ("ITEM-005", "SCR-06", "급여 조회 (Should)", "/api/items/{id}/reimbursement", "GET", "id", "ItemController.reimbursement() → HiraClient", "JSON 급여 여부 / UNKNOWN", "", "S,P,A · MDC-026"),
-    ("LINK-001", "SCR-06", "자동 연결 실행", "/api/link/auto", "POST", "-", "LinkController.runAuto() → LinkAutoJob", "202 {jobId}", "MANUAL은 그대로", "A · MDC-010"),
+    ("LINK-001", "SCR-06", "자동 연결 실행", "/api/link/auto", "POST", "-", "LinkController.run() → LinkAutoService", "200 {total, product, rep, packOk, packMismatch, packUncomparable, none, manualKept, changed, unchanged} / 409 현재 판 없음", "현재 판으로 ①→②-1→②-2(업체명 같을 때만)→③. MANUAL은 그대로, 판정이 같으면 행을 늘리지 않음. 현재 판이 바뀌면 LinkAutoListener가 저절로 돌림. 1,859개 약 0.2초", "S,A · MDC-010 (반영됨)"),
     ("LINK-002", "SCR-06", "후보 제시 (Should)", "/api/items/{id}/candidates", "GET", "id", "LinkController.candidates()", "JSON 후보 점수 상위", "", "S,A · MDC-011"),
+    ("LINK-003", "SCR-06", "자동 연결 현황 화면", "/links", "GET", "-", "LinkPageController.page() → LinkAutoService", "link/links.html", "방식별 품목 수, 확인 필요(업체명 다름·비교 불가) 목록, 연결 없음 목록. [자동 연결]은 POST /links/auto(담당자·관리자). 대시보드 연결률 카드에서 들어옴", "S,P,A · MDC-010 (반영됨)"),
+    ("LINK-004", "SCR-06", "자동 연결 현황", "/api/links", "GET", "-", "LinkController.summary() → LinkAutoService", "JSON 현재 판·연결에 쓴 판·방식별 품목 수·아직 연결 안 한 품목 수", "", "S,P,A · MDC-010 (반영됨)"),
     ("REVIEW-001", "SCR-06", "연결 변경 제안", "/api/proposals", "POST", "{itemId, newInsCode, reason, sourceResultId?}", "ProposalController.create() → ProposalService", "201 {id, status:PENDING} / 409 대기 제안 있음", "", "S,A · MDC-012"),
     ("REVIEW-002", "SCR-08", "승인함 화면", "/approvals", "GET", "-", "ReviewPageController.approvals()", "review/approvals.html", "", "P,A · MDC-012"),
     ("REVIEW-003", "SCR-08", "제안 목록", "/api/proposals", "GET", "status", "ProposalController.list()", "JSON 목록", "", "P,A · MDC-012"),
@@ -480,7 +484,7 @@ TRACE = {  # 요구사항 → (테이블, 시험)
     "MDC-001": ("app_user, audit_log", "T-01 · LoginTests"), "MDC-002": ("app_user, audit_log", "T-02, T-03 · LoginTests(403)"),
     "MDC-003": ("std_code_version, std_code", "T-04~07 · StdLoadTests, StdCsvFormatTests"), "MDC-004": ("std_compare", "T-08 · StdCompareTests"), "MDC-005": ("std_code", "T-09 · StdSearchTests"),
     "MDC-006": ("bid_notice, bid_item", "T-10 · BidTests"), "MDC-007": ("hospital_item", "T-11 · BidTests"), "MDC-008": ("hospital_item, item_link", "T-12"),
-    "MDC-009": ("year_list", "(Should)"), "MDC-010": ("item_link", "T-13, T-14"), "MDC-011": ("std_code", "(Should)"),
+    "MDC-009": ("year_list", "(Should)"), "MDC-010": ("item_link", "T-13, T-14 · LinkTests"), "MDC-011": ("std_code", "(Should)"),
     "MDC-012": ("link_proposal, item_link", "T-03, T-15~17"), "MDC-013": ("check_result", "T-18"), "MDC-014": ("check_result", "T-19"),
     "MDC-015": ("check_result", "T-20"), "MDC-016": ("check_result", "T-21"), "MDC-017": ("bid_item, check_result", "(Should)"),
     "MDC-018": ("std_code, check_result", "(Should)"), "MDC-019": ("check_result", "(Should)"), "MDC-020": ("check_run, check_result", "T-07, T-22~24"),
@@ -495,6 +499,7 @@ STATUS = {"MDC-001": "구현(뼈대)", "MDC-002": "일부 구현(역할·403, �
           "MDC-003": "구현(적재 작업·판 관리, 재점검 연결은 MDC-020 때)", "MDC-004": "구현(집계·자동 비교, StdCompareTests. 실제 15,014)",
 "MDC-005": "구현(검색 화면·API, StdSearchTests)",
           "MDC-006": "구현(정기형·수시형 올리기, BidTests. 실제 1,615 + 188행)", "MDC-007": "구현(원내코드 병합, BidTests. 실제 1,803, 공고 19건 1,859)",
+          "MDC-010": "구현(자동 연결·현황 화면, LinkTests. 실제 ① 1,557 · ②-1 66 · ②-2 163 · 없음 17은 정답표와 같음, 업체명 나눔은 I-19)",
           "MDC-030": "일부 구현(공통 틀·역할별 메뉴·목록/상세 칸)", "MDC-031": "구현(실행·CI)", "MDC-028": "일부 구현(표기·.env·.gitignore)", "MDC-029": "규칙 확정"}
 
 
@@ -550,7 +555,7 @@ WBS = [
     ("4.5", 2, "제조사 변경 확인(MDC-021)", "A", "12-08", "12-09", "", "", "예정", "T-25", 2),
     ("4.6", 2, "식약처 수집 — 버튼 먼저(MDC-027)", "A", "12-08", "12-09", "", "", "예정", "T-29·30", 3),
     ("5", 1, "구현 — 연결·점검(B)", "", "", "", "", "", "", "", 0),
-    ("5.1", 2, "자동 연결 ①·②-1·②-2(MDC-010)", "B", "12-07", "12-08", "", "", "예정", "T-13·14", 5),
+    ("5.1", 2, "자동 연결 ①·②-1·②-2(MDC-010)", "B", "12-07", "12-08", "12-06", "12-06", "완료", "T-13·14 · LinkTests · D가 먼저 구현", 5),
     ("5.2", 2, "CHK-001(MDC-013)", "B", "12-08", "12-08", "", "", "예정", "T-18", 1),
     ("5.3", 2, "CHK-003 허가 취소(MDC-014)", "B", "12-08", "12-08", "", "", "예정", "T-19", 2),
     ("5.4", 2, "CHK-004 양도양수·후속 코드(MDC-015)", "B", "12-08", "12-09", "", "", "예정", "T-20", 3),
@@ -606,6 +611,7 @@ ISSUES = [
     ("I-16", "12-06", "대시보드 '공고 전 상태 변경' 카드의 세는 기준이 문서에 없음", "카드 숫자가 점검 기능과 어긋날 수 있음", "B", "12-08", "열림", "CHK-003·004 중 우선 검토(priority_flag URGENT)이고 미처리인 품목 수로 구현. B가 점검에서 '공고 전' 건에 URGENT를 넣는지 확인 필요", "DashboardMapper.xml, DashboardTests"),
     ("I-17", "12-06", "공고 병합에서 값이 다를 때의 규칙이 문서에 '게시일이 늦은 공고 값'뿐", "수시형 공고엔 제형·퇴장방지 열이 없어 앞 값이 지워질 수 있음", "A", "12-08", "열림", "늦은 공고 값을 쓰되 그 공고 양식에 없는 값(NULL)은 앞 값을 두고, 보험코드는 늦은 행 값 그대로(없음이면 비움), 퇴장방지는 한 번이라도 있으면 표시로 구현. A 확인 필요", "BidMergeService, BidTests"),
     ("I-18", "12-06", "추가 공고 2026-07-24_11868은 '그룹' 열이 없어 열이 한 칸 밀림. 재입찰 공고는 파일 이름만으로 추가 공고와 구분 안 됨", "열 위치로 읽으면 값이 엉뚱한 칸에 들어감", "D", "12-06", "해결", "머리글 이름으로 열을 찾음. 이름에 날짜만 있으면 정기형 양식은 재입찰, 수시형은 추가 공고로 짐작(화면에서 바꿀 수 있음)", "BidExcelReader, BidTests"),
+    ("I-19", "12-06", "②-2 업체명 비교의 정답표(일치 137 / 불일치 12 / 비교 불가 14)를 다시 만들 수 없음. 병원 쪽 업체명을 어디서 가져오는지 문서에 없음", "T-13 기대값이 흔들림", "B", "12-08", "열림", "병원 쪽 업체명 = 같은 행 입찰 후보 중 제품코드가 보험코드와 같은 '입찰선정회사'(수시형은 '제약회사'), 없으면 비교 불가로 구현 → 일치 135 / 다름 19 / 비교 불가 9(②-2 163개는 같음). 다름 19개 중 7개는 '사노피-아벤티스'의 붙임표, 7개는 '한국희귀의약품센터' → '한국희귀필수의약품센터' 이름 바뀜, 5개는 실제로 다른 회사. 붙임표를 지울지·이름 바뀐 회사를 같다고 볼지 B·팀 확인 필요. 다르면 자동 연결하지 않으므로 안전한 쪽", "LinkAutoService, V20261206_1700"),
 ]
 # 리스크: (ID, 내용, 가능성, 영향, 등급, 대응, 징후, 담당, 상태)
 RISKS = [

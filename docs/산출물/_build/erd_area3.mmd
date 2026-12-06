@@ -25,6 +25,7 @@ erDiagram
         VARCHAR(100) bid_group "입찰그룹명"
         BOOLEAN is_exit_prevent "퇴장방지 의약품"
         VARCHAR(100) cand_codes "입찰 후보 제품코드"
+        VARCHAR(100) company "병원 쪽 업체명"
         VARCHAR(200) error_reason "오류 행이면 원인"
     }
     hospital_item {
@@ -37,6 +38,7 @@ erDiagram
         VARCHAR(200) spec "규격"
         VARCHAR(50) form "제형"
         VARCHAR(100) bid_group "입찰그룹명"
+        VARCHAR(100) company "병원 쪽 업체명"
         BOOLEAN is_exit_prevent "퇴장방지"
         BOOLEAN is_demo "가상"
         DATETIME merged_at "병합 시각"
