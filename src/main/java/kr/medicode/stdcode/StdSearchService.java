@@ -32,14 +32,32 @@ public class StdSearchService {
         int safePage = Math.max(page, 1);
         StdVersion version = mapper.findCurrentVersion().orElse(null);
         if (version == null || q.isEmpty()) {
-            return new StdSearchPage(version, q, 1, PAGE_SIZE, 0, List.of());
+            return new StdSearchPage(version, q, 1, PAGE_SIZE, 0, List.of(), null);
         }
         boolean digits = q.chars().allMatch(Character::isDigit);
+        String hint = digits ? tooShortCodeHint(q) : null;
+        if (hint != null) {
+            return new StdSearchPage(version, q, 1, PAGE_SIZE, 0, List.of(), hint);
+        }
         String like = escapeLike(q);
         long total = mapper.count(version.versionId(), like, digits);
         List<StdSearchRow> rows = total == 0 ? List.of()
                 : mapper.search(version.versionId(), like, digits, PAGE_SIZE, (safePage - 1) * PAGE_SIZE);
-        return new StdSearchPage(version, q, safePage, PAGE_SIZE, total, rows);
+        return new StdSearchPage(version, q, safePage, PAGE_SIZE, total, rows, null);
+    }
+
+    /**
+     * 너무 짧은 코드는 거의 모든 행이 걸려 느리고 쓸모도 없다(실측: "880" 31만 건 3.8초, "880643" 1.4만 건 0.08초).
+     * 숫자는 4자리 이상, 88로 시작하는 표준코드는 업체 자리까지 6자리 이상 받는다.
+     */
+    static String tooShortCodeHint(String digits) {
+        if (digits.length() < 4) {
+            return "코드는 4자리 이상 넣어 주세요.";
+        }
+        if (digits.startsWith("88") && digits.length() < 6) {
+            return "표준코드는 대부분 880으로 시작합니다. 6자리 이상 넣어 주세요.";
+        }
+        return null;
     }
 
     public Optional<StdCodeDetail> detail(long stdId) {

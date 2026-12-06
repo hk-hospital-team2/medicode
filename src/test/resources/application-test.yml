@@ -4,6 +4,8 @@
 spring:
   flyway:
     out-of-order: false     # 시험·CI는 번호 순서를 엄격하게 본다
+medicode:
+  data-dir: build/test-data   # 시험에서 올린 파일은 build 아래에 둔다(저장소 data/raw 를 건드리지 않음)
 logging:
   level:
     org.testcontainers: INFO

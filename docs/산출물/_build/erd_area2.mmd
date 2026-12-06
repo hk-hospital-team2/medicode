@@ -26,6 +26,8 @@ erDiagram
         DATE cancel_date "취소일자"
         DATE transfer_end_date "양도양수 종료일자"
         TEXT raw_line "원래 CSV 줄"
+        VARCHAR(502) search_text "이름 검색용"
+        BOOLEAN is_ended "취소·양도양수 종료"
     }
     std_compare {
         BIGINT compare_id PK "일련번호"

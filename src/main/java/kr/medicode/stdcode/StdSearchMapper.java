@@ -21,7 +21,7 @@ public interface StdSearchMapper {
                               @Param("limit") int limit, @Param("offset") int offset);
 
     @Select("""
-            SELECT s.std_id, s.version_id, v.base_date, s.std_code, s.rep_code, s.product_code, s.item_seq,
+            SELECT s.std_id, s.version_id, v.base_date, s.std_code, s.rep_code, s.std9, s.product_code, s.item_seq,
                    s.product_name, s.company, s.spec, s.special_class, s.cancel_date, s.transfer_end_date
               FROM std_code s JOIN std_code_version v ON v.version_id = s.version_id
              WHERE s.std_id = #{stdId}
