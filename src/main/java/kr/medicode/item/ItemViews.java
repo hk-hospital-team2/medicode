@@ -186,5 +186,10 @@ public final class ItemViews {
         public long activeChecks() {
             return checks.stream().filter(c -> !c.resolved()).count();
         }
+
+        /** 승인을 기다리는 제안(품목마다 하나). 없으면 null */
+        public ProposalInfo pendingProposal() {
+            return proposals.stream().filter(p -> "PENDING".equals(p.status())).findFirst().orElse(null);
+        }
     }
 }

@@ -29,6 +29,7 @@ public class ItemPageController {
                        @RequestParam(required = false) String linkMethod, @RequestParam(required = false) String bidGroup,
                        @RequestParam(required = false) Boolean exitPrevent, @RequestParam(defaultValue = "1") int page,
                        @RequestParam(required = false) Long id, @RequestParam(defaultValue = "basic") String tab,
+                       @RequestParam(required = false) String newCode, @RequestParam(required = false) Long from,
                        Model model) {
         ItemViews.ItemFilter f = ItemService.filter(q, check, linkMethod, bidGroup, exitPrevent);
         model.addAttribute("result", service.list(f, page));
@@ -37,6 +38,9 @@ public class ItemPageController {
         if (id != null) {
             service.detail(id).ifPresent(d -> model.addAttribute("detail", d));
         }
+        // 점검 결과(CHK-004 후속 코드 등)에서 [연결 변경 제안]으로 들어오면 제안 폼에 미리 채운다(MDC-012)
+        model.addAttribute("newCode", newCode != null && newCode.matches("[0-9 -]{1,20}") ? newCode : null);
+        model.addAttribute("from", from);
         return "item/items";
     }
 }

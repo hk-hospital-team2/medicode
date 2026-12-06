@@ -5,6 +5,7 @@
 <style>
     .filters { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin: .5rem 0; }
     table.grid .pick { width: 2rem; text-align: center; }
+    table.grid a.propose { display: block; margin-top: .25rem; font-size: 12px; font-family: inherit; white-space: nowrap; }
     table.grid td.handled { min-width: 10rem; }
     table.grid td.handled .note { display: block; max-width: 22rem; white-space: normal; }
     .handle-panel { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--line, #d0d7de); border-radius: 6px; }
@@ -147,9 +148,11 @@
                             <span class="tag ref" th:if="${r.demo}">시연용 데이터</span></td>
                         <td th:text="${r.ingredient}">성분</td>
                         <td th:text="${r.spec}">규격</td>
-                        <td class="code" th:switch="${rule}">
-                            <span th:case="'CHK-001'" th:text="${d['raw']}">없음</span>
-                            <a th:case="*" th:href="@{/std/search(q=${d['code']})}" th:text="${d['code']}">000000000</a>
+                        <td class="code">
+                            <span th:if="${rule == 'CHK-001'}" th:text="${d['raw']}">없음</span>
+                            <a th:unless="${rule == 'CHK-001'}" th:href="@{/std/search(q=${d['code']})}" th:text="${d['code']}">000000000</a>
+                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED' and rule != 'CHK-004' and rule != 'CHK-005'}"
+                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', from=${r.resultId})}">연결 변경 제안</a>
                         </td>
                         <td class="nowrap" th:if="${rule == 'CHK-003'}" th:text="${d['cancelDate']}">2026-01-01</td>
                         <td class="nowrap" th:if="${rule == 'CHK-004'}" th:text="${d['transferEndDate']}">2026-01-01</td>
@@ -176,6 +179,9 @@
                             <th:block th:case="*"><span class="tag ref">확인 필요</span>
                                 <span class="note" th:if="${d['prefix8'] != null and !#strings.isEmpty(d['prefix8'])}"
                                       th:text="'앞 8자리 ' + ${d['prefix8']}">앞 8자리</span></th:block>
+                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED'}"
+                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', newCode=${d['newCode']}, from=${r.resultId})}"
+                               th:text="${d['newCode'] != null} ? '후속 코드로 제안' : '연결 변경 제안'">후속 코드로 제안</a>
                         </td>
                         <td class="nowrap" th:if="${rule == 'CHK-003' or rule == 'CHK-004'}">
                             <span class="tag" th:classappend="${r.priorityFlag == 'URGENT'} ? 'danger' : (${r.priorityFlag == 'SWITCHING'} ? 'ok' : 'ref')"
