@@ -1,0 +1,169 @@
+package kr.medicode.check;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import kr.medicode.audit.AuditService;
+import kr.medicode.check.CheckRecords.Existing;
+import kr.medicode.check.CheckRecords.Finding;
+import kr.medicode.check.CheckRecords.StdRow;
+import kr.medicode.check.CheckRecords.Subject;
+import kr.medicode.check.CheckRecords.Version;
+import kr.medicode.check.CheckViews.ResultItem;
+import kr.medicode.check.CheckViews.ResultRow;
+import kr.medicode.check.CheckViews.RuleTab;
+import kr.medicode.check.CheckViews.RunView;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 점검 실행(MDC-013~016, CHECK-007)과 재점검 구분(MDC-020). 판정은 {@link CheckRules}, 여기서는 결과를 이전 결과와 맞춰 적는다.
+ * <ul>
+ *   <li>처음 나온 (규칙, 품목, 그룹) → 신규(NEW), 미처리</li>
+ *   <li>또 나왔고 원인 값이 같음 → 유지(KEEP), 처리 상태 그대로</li>
+ *   <li>원인 값이 바뀜, 또는 해소됐다 다시 나옴 → 재발(REOPEN), 미처리로 되돌림</li>
+ *   <li>이번에 안 나옴 → 해소(RESOLVED). 행은 지우지 않는다</li>
+ * </ul>
+ * 이 엔진이 돌리는 규칙(CHK-001~005)의 결과만 건드린다. 식약처 규칙(EXT) 등은 그대로 둔다.
+ */
+@Service
+public class CheckService {
+
+    private static final int CHUNK = 500;
+    private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
+    };
+
+    private final CheckMapper mapper;
+    private final AuditService audit;
+    private final JsonMapper json;
+
+    public CheckService(CheckMapper mapper, AuditService audit, JsonMapper json) {
+        this.mapper = mapper;
+        this.audit = audit;
+        this.json = json;
+    }
+
+    /** trigger: LOAD(판 적재) / APPROVE(연결 승인) / MFDS / MANUAL(화면). versionId 가 null 이면 현재 판 */
+    @Transactional
+    public CheckRunResult run(String trigger, Long versionId) {
+        Version v = mapper.findVersion(versionId).orElseThrow(() -> versionId == null
+                ? new CheckException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요.")
+                : new CheckException(HttpStatus.NOT_FOUND, "그런 표준코드 판이 없습니다."));
+        long vid = v.versionId();
+        List<Subject> subjects = mapper.subjects();
+        Map<Long, List<StdRow>> linked = CheckRules.cascade(mapper.linkedRows(vid));
+
+        List<Finding> findings = new ArrayList<>();
+        findings.addAll(CheckRules.chk001(subjects));
+        findings.addAll(CheckRules.chk002(subjects, linked));
+        findings.addAll(CheckRules.chk003(subjects, linked));
+        findings.addAll(chk004(subjects, linked, v));
+        findings.addAll(CheckRules.chk005(subjects));
+
+        mapper.insertRun(trigger, vid);
+        long runId = mapper.lastInsertId();
+        Map<String, Existing> before = new HashMap<>();
+        for (Existing e : mapper.existing(CheckRules.RULES)) {
+            before.put(e.ruleId() + "|" + e.itemId() + "|" + e.groupKey(), e);
+        }
+        int newCnt = 0, keepCnt = 0, reopenCnt = 0;
+        for (Finding f : findings) {
+            Existing e = before.remove(f.key());
+            String detail = json.writeValueAsString(f.detail());
+            if (e == null) {
+                mapper.insertResult(runId, f.ruleId(), f.itemId(), f.groupKey(), f.causeValue(), detail, f.priorityFlag());
+                newCnt++;
+            } else if (!"RESOLVED".equals(e.runState()) && Objects.equals(e.causeValue(), f.causeValue())) {
+                mapper.updateResult(e.resultId(), runId, f.causeValue(), detail, f.priorityFlag(), "KEEP", false);
+                keepCnt++;
+            } else {
+                mapper.updateResult(e.resultId(), runId, f.causeValue(), detail, f.priorityFlag(), "REOPEN", true);
+                reopenCnt++;
+            }
+        }
+        List<Long> gone = before.values().stream().filter(e -> !"RESOLVED".equals(e.runState()))
+                .map(Existing::resultId).toList();
+        for (int i = 0; i < gone.size(); i += CHUNK) {
+            mapper.resolve(gone.subList(i, Math.min(i + CHUNK, gone.size())), runId);
+        }
+        mapper.finishRun(runId, newCnt, keepCnt, reopenCnt, gone.size());
+
+        Map<String, Integer> byRule = new TreeMap<>(), byFlag = new TreeMap<>(), basis = new TreeMap<>();
+        Set<String> groups = new LinkedHashSet<>();
+        for (String rule : CheckRules.RULES) {
+            byRule.put(rule, 0);
+        }
+        for (Finding f : findings) {
+            byRule.merge(f.ruleId(), 1, Integer::sum);
+            if (f.priorityFlag() != null) {
+                byFlag.merge(f.ruleId() + " " + f.priorityFlag(), 1, Integer::sum);
+            }
+            if ("CHK-005".equals(f.ruleId())) {
+                groups.add(f.groupKey());
+            }
+            if ("CHK-004".equals(f.ruleId())) {
+                basis.merge(String.valueOf(f.detail().get("newCodeBasis")), 1, Integer::sum);
+            }
+        }
+        CheckRunResult r = new CheckRunResult(runId, trigger, vid, v.baseDate(), newCnt, keepCnt, reopenCnt, gone.size(),
+                byRule, byFlag, groups.size(), basis);
+        audit.record("CHECK_RUN", "CHECK_RUN", String.valueOf(runId), "기준일 " + v.baseDate() + " 판, " + trigger
+                + ": 규칙별 " + byRule + " (CHK-005 그룹 " + groups.size() + "), 우선 표시 " + byFlag
+                + " / 신규 " + newCnt + ", 유지 " + keepCnt + ", 재발 " + reopenCnt + ", 해소 " + gone.size());
+        return r;
+    }
+
+    /** 판이 바뀐 뒤(이벤트)처럼 다른 트랜잭션이 끝난 다음에 돌릴 때. 따로 커밋·롤백하므로 실패해도 부른 쪽은 그대로다. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public CheckRunResult runAlone(String trigger, Long versionId) {
+        return run(trigger, versionId);
+    }
+
+    private List<Finding> chk004(List<Subject> subjects, Map<Long, List<StdRow>> linked, Version v) {
+        List<Subject> hits = subjects.stream()
+                .filter(s -> linked.containsKey(s.itemId()) && CheckRules.transferEnded(linked.get(s.itemId()), v.baseDate()))
+                .toList();
+        Set<String> seqs = new LinkedHashSet<>();
+        hits.forEach(s -> linked.get(s.itemId()).stream().map(StdRow::itemSeq).filter(Objects::nonNull).forEach(seqs::add));
+        List<StdRow> bySeq = new ArrayList<>();
+        List<String> all = List.copyOf(seqs);
+        for (int i = 0; i < all.size(); i += CHUNK) {
+            bySeq.addAll(mapper.rowsBySeq(v.versionId(), all.subList(i, Math.min(i + CHUNK, all.size()))));
+        }
+        return hits.stream().map(s -> CheckRules.chk004(s, linked.get(s.itemId()), bySeq, v.baseDate())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RuleTab> tabs() {
+        return mapper.ruleTabs();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResultItem> results(String ruleId, boolean includeResolved) {
+        return mapper.results(ruleId, includeResolved).stream().map(r -> new ResultItem(r, detail(r))).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<RunView> latestRun() {
+        return mapper.latestRun();
+    }
+
+    private Map<String, Object> detail(ResultRow r) {
+        if (r.detailJson() == null || r.detailJson().isBlank()) {
+            return Map.of();
+        }
+        return json.readValue(r.detailJson(), MAP);
+    }
+}

@@ -2,6 +2,7 @@ package kr.medicode.link;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -10,7 +11,7 @@ import kr.medicode.stdcode.StdVersionActivatedEvent;
 /**
  * 현재 표준코드 판이 바뀌면 자동 연결을 다시 돌린다(MDC-003 ④ → MDC-010).
  * 판을 바꾼 트랜잭션이 끝난 뒤 따로 돈다(적재 작업처럼 트랜잭션 밖에서 바뀌면 바로). 실패해도 판 바꾸기는 그대로 두고,
- * 화면의 [자동 연결]로 다시 돌릴 수 있다.
+ * 화면의 [자동 연결]로 다시 돌릴 수 있다. 점검(CheckListener, 순서 2)보다 먼저 돈다.
  */
 @Component
 public class LinkAutoListener {
@@ -23,6 +24,7 @@ public class LinkAutoListener {
         this.service = service;
     }
 
+    @Order(1)
     @TransactionalEventListener(fallbackExecution = true)
     public void on(StdVersionActivatedEvent e) {
         try {
