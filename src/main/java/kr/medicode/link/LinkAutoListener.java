@@ -6,6 +6,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import kr.medicode.item.ItemsMergedEvent;
 import kr.medicode.stdcode.StdVersionActivatedEvent;
 
 /**
@@ -33,6 +34,21 @@ public class LinkAutoListener {
                     r.autoLinked(), r.packCheck(), r.none());
         } catch (RuntimeException ex) {
             log.warn("현재 판이 바뀐 뒤 자동 연결 실패 versionId={}", e.versionId(), ex);
+        }
+    }
+
+    /** 입찰 공고 병합 뒤: 새로 생기거나 바뀐 원내 품목을 현재 판으로 다시 연결한다. 현재 판이 없으면 건너뛴다 */
+    @Order(1)
+    @TransactionalEventListener(fallbackExecution = true)
+    public void on(ItemsMergedEvent e) {
+        try {
+            LinkRunResult r = service.runAlone(null);
+            log.info("{}년 공고 병합 뒤 자동 연결: {}개 중 자동 연결 {}, 확인 필요 {}, 연결 없음 {}", e.year(), r.total(),
+                    r.autoLinked(), r.packCheck(), r.none());
+        } catch (LinkException ex) {
+            log.info("{}년 공고 병합 뒤 자동 연결 건너뜀: {}", e.year(), ex.getMessage());
+        } catch (RuntimeException ex) {
+            log.warn("{}년 공고 병합 뒤 자동 연결 실패", e.year(), ex);
         }
     }
 }

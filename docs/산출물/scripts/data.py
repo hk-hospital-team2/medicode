@@ -458,7 +458,7 @@ API = [
     ("CHECK-004", "SCR-07", "검토 대상 상세", "/api/checks/{id}", "GET", "id", "CheckController.detail()", "JSON 원인 값·기준일·후속 코드 근거", "", "S,P,A · MDC-015"),
     ("CHECK-005", "SCR-07", "처리", "/api/checks/{id}", "PUT", "{status: DONE|EXCEPT, note}", "ReviewController.handle() → HandleService", "200 {status, handled, skipped, handledIds} / 400 처리 값·근거 없음(500자 넘음) / 404 없음 / 409 이미 처리·해소", "미처리이고 해소되지 않은 대상만. CHK-005는 그룹의 미처리 대상을 함께 처리. 처리자·처리 시각을 남기고 건마다 감사 기록(CHECK_HANDLE). 재점검에서 유지면 처리 상태 그대로, 재발이면 미처리로", "S,A · MDC-020 (반영됨)"),
     ("CHECK-006", "SCR-07", "일괄 처리", "/api/checks/bulk", "PUT", "{ids, status, note}", "ReviewController.handleBulk() → HandleService", "200 {status, handled, skipped, handledIds} / 400 고른 대상·처리 값·근거 없음", "한 번에 1,000건까지. 이미 처리·해소·없는 번호는 건너뛰고 skipped로 셈. 건마다 감사 기록", "S,A · MDC-020 (반영됨)"),
-    ("CHECK-007", "SCR-07", "전체 재점검", "/api/checks/run", "POST", "-", "CheckController.run() → CheckService", "200 {runId, byRule, byFlag, chk005Groups, successorBasis, 신규·유지·재발·해소} / 409 현재 판 없음", "동기 실행(1,803개 1초 안). 현재 판이 바뀌면 CheckListener가 자동 연결 다음에 LOAD로 저절로 돌림. CHK-001~005 결과만 건드림", "S,A · MDC-020 (반영됨)"),
+    ("CHECK-007", "SCR-07", "전체 재점검", "/api/checks/run", "POST", "-", "CheckController.run() → CheckService", "200 {runId, byRule, byFlag, chk005Groups, successorBasis, 신규·유지·재발·해소} / 409 현재 판 없음", "동기 실행(1,803개 1초 안). 저절로 도는 때: 현재 판이 바뀜·공고 병합 뒤(CheckListener, 자동 연결 다음에 LOAD), 연결 변경 승인(APPROVE, 같은 트랜잭션). CHK-001~005 결과만 건드림", "S,A · MDC-020 (반영됨)"),
     ("CHECK-008", "SCR-02", "최근 재점검", "/api/checks/runs/latest", "GET", "-", "CheckController.latestRun() → CheckService", "200 JSON 계기·시각·기준일·신규/유지/재발/해소 / 204 아직 없음", "", "S,P,A · MDC-020 (반영됨)"),
     ("EXT-001", "SCR-09", "바깥 변경 화면", "/external", "GET", "tab", "ExternalPageController.view()", "external/index.html", "", "S,P,A · MDC-021·027"),
     ("EXT-002", "SCR-09", "제조사 변경 올리기", "/api/maker-changes", "POST", "multipart: file(xlsx)", "MakerChangeController.upload() → MakerChangeService", "JSON {total, inHospitalList, inCandidates}", "", "S,A · MDC-021"),
@@ -488,7 +488,7 @@ TRACE = {  # 요구사항 → (테이블, 시험)
     "MDC-009": ("year_list", "(Should)"), "MDC-010": ("item_link", "T-13, T-14 · LinkTests"), "MDC-011": ("std_code", "(Should)"),
     "MDC-012": ("link_proposal, item_link", "T-03, T-15~17 · ProposalTests"), "MDC-013": ("check_result", "T-18 · CheckTests"), "MDC-014": ("check_result", "T-19 · CheckTests"),
     "MDC-015": ("check_result", "T-20 · CheckTests"), "MDC-016": ("check_result", "T-21 · CheckTests"), "MDC-017": ("bid_item, check_result", "(Should)"),
-    "MDC-018": ("std_code, check_result", "(Should)"), "MDC-019": ("check_result", "(Should)"), "MDC-020": ("check_run, check_result", "T-07, T-22·23 · HandleTests, T-24"),
+    "MDC-018": ("std_code, check_result", "(Should)"), "MDC-019": ("check_result", "(Should)"), "MDC-020": ("check_run, check_result", "T-07 · MergeEventTests, T-22·23 · HandleTests, T-24 · CheckTests"),
     "MDC-021": ("maker_change", "T-25"), "MDC-022": ("audit_log", "T-26, T-27 · AuditLogProtectionTests"), "MDC-023": ("—", "(Should)"),
     "MDC-024": ("hospital_item, item_link, check_result, check_run, link_proposal", "T-28 · DashboardTests"), "MDC-025": ("check_result(is_demo)", "(Should)"), "MDC-026": ("—", "(Should)"),
     "MDC-027": ("mfds_notice, check_result", "T-29, T-30"), "MDC-028": ("—", "T-31, T-32"), "MDC-029": ("전체", "T-33"),
@@ -505,7 +505,7 @@ STATUS = {"MDC-001": "구현(뼈대)", "MDC-002": "구현(역할·403, 본인 �
           "MDC-012": "구현(제안·승인함·승인 전 확인 3가지·반려, ProposalTests. 승인은 연결 교체·이전 연결 보존·감사·재점검을 한 트랜잭션, 실제 0.7초)",
           "MDC-013": "구현(CHK-001·002, CheckTests. 실제 CHK-001 17 · CHK-002 0)", "MDC-014": "구현(CheckTests. 실제 7, 우선 검토 6 · 공고 후 1)",
           "MDC-015": "구현(후속 코드 근거 포함, CheckTests. 실제 31 = 우선 검토 15 · 전환 중 14 · 공고 후 2, 새 코드 제품코드 14 · 입찰 후보 2 · 확인 필요 15)",
-          "MDC-016": "구현(그룹, CheckTests. 실제 9그룹 21개)", "MDC-020": "일부 구현(처리·일괄 처리·그룹 단위 처리, HandleTests. 처리 뒤 재점검에서 유지면 처리 그대로·재발이면 미처리. 판이 바뀌면 자동 재점검. 승인 뒤 자동 재점검(APPROVE, ProposalTests). 수집 뒤 재점검은 6.4·4.6)",
+          "MDC-016": "구현(그룹, CheckTests. 실제 9그룹 21개)", "MDC-020": "일부 구현(처리·일괄 처리·그룹 단위 처리, HandleTests. 처리 뒤 재점검에서 유지면 처리 그대로·재발이면 미처리. 판이 바뀌면 자동 재점검. 승인 뒤 자동 재점검(APPROVE, ProposalTests), 공고 병합 뒤 자동 연결 → 재점검(MergeEventTests, 실제 1,803개 신규 76). 식약처 수집 뒤 재점검은 4.6)",
           "MDC-030": "일부 구현(공통 틀·역할별 메뉴·목록/상세 칸)", "MDC-031": "구현(실행·CI)", "MDC-028": "일부 구현(표기·.env·.gitignore)", "MDC-029": "규칙 확정"}
 
 
@@ -570,7 +570,7 @@ WBS = [
     ("6.1", 2, "품목 마스터 목록·상세(MDC-008)", "C", "12-07", "12-07", "12-06", "12-06", "완료", "T-12 · ItemTests · C 몫을 D가 먼저 구현", 3),
     ("6.2", 2, "점검 결과 처리·일괄 처리(MDC-020)", "C", "12-07", "12-08", "12-06", "12-06", "완료", "T-22·23 · HandleTests · C 몫을 D가 먼저 구현", 3),
     ("6.3", 2, "연결 변경 제안·승인함·승인 후 반영(MDC-012)", "C", "12-08", "12-09", "12-06", "12-06", "완료", "T-03·15~17 · ProposalTests · C 몫을 D가 먼저 구현", 5),
-    ("6.4", 2, "자동 재점검(신규·유지·재발·해소)(MDC-020)", "C", "12-08", "12-09", "", "", "예정", "T-07·24", 3),
+    ("6.4", 2, "자동 재점검(신규·유지·재발·해소)(MDC-020)", "C", "12-08", "12-09", "12-06", "12-06", "완료", "T-07·24 · 판 바뀜·공고 병합·승인 뒤 자동(식약처 수집 뒤는 4.6) · C 몫을 D가 먼저 구현", 3),
     ("7", 1, "시험·통합", "", "", "", "", "", "", "", 0),
     ("7.1", 2, "중간 점검 — 발판 데이터로 흐름 한 번(M2)", "전원", "12-04", "12-07", "", "", "지연", "12-04 → 12-07 저녁", 1),
     ("7.2", 2, "실제 데이터 적재·통합, 기능 동결(M4)", "전원", "12-09", "12-09", "", "", "예정", "BL-3 v1.0.0-rc", 3),
