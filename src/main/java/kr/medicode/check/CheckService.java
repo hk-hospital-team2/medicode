@@ -42,6 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class CheckService {
 
     private static final int CHUNK = 500;
+    private static final Set<String> STATUSES = Set.of("OPEN", "DONE", "EXCEPT");
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
     };
 
@@ -152,7 +153,14 @@ public class CheckService {
 
     @Transactional(readOnly = true)
     public List<ResultItem> results(String ruleId, boolean includeResolved) {
-        return mapper.results(ruleId, includeResolved).stream().map(r -> new ResultItem(r, detail(r))).toList();
+        return results(ruleId, includeResolved, null, false);
+    }
+
+    /** 처리 상태(OPEN·DONE·EXCEPT, 그 밖은 거르지 않음)와 우선 검토로 거른다(SCR-07 거르기) */
+    @Transactional(readOnly = true)
+    public List<ResultItem> results(String ruleId, boolean includeResolved, String status, boolean urgent) {
+        String st = status != null && STATUSES.contains(status) ? status : null;
+        return mapper.results(ruleId, includeResolved, st, urgent).stream().map(r -> new ResultItem(r, detail(r))).toList();
     }
 
     @Transactional(readOnly = true)

@@ -15,10 +15,16 @@ public final class CheckViews {
                           long urgent) {
     }
 
-    /** 검토 대상 한 줄(DB). 상세 값은 detailJson, 화면에는 {@link ResultItem} 으로 읽어서 준다 */
+    /** 검토 대상 한 줄(DB). 상세 값은 detailJson, 화면에는 {@link ResultItem} 으로 읽어서 준다. note·처리자·처리 시각은 마지막 처리(재발하면 이전 처리) */
     public record ResultRow(Long resultId, String ruleId, Long itemId, String groupKey, String causeValue,
                             String detailJson, String priorityFlag, String runState, String status, String hospCode,
-                            String ingredient, String spec, String bidGroup, LocalDate baseDate, boolean demo) {
+                            String ingredient, String spec, String bidGroup, LocalDate baseDate, boolean demo,
+                            String note, String handledByName, LocalDateTime handledAt) {
+
+        /** 아직 처리할 수 있는 대상(미처리이고 해소되지 않음). 처리는 review 패키지(MDC-020) */
+        public boolean handleable() {
+            return "OPEN".equals(status) && !"RESOLVED".equals(runState);
+        }
 
         public String flagLabel() {
             return flagLabel(priorityFlag);

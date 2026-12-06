@@ -52,7 +52,9 @@ public interface CheckMapper {
 
     List<RuleTab> ruleTabs();
 
-    List<ResultRow> results(@Param("ruleId") String ruleId, @Param("all") boolean includeResolved);
+    /** status: OPEN·DONE·EXCEPT 중 하나면 그 상태만, urgent 면 우선 검토만 */
+    List<ResultRow> results(@Param("ruleId") String ruleId, @Param("all") boolean includeResolved,
+                            @Param("status") String status, @Param("urgent") boolean urgent);
 
     Optional<RunView> latestRun();
 }

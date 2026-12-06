@@ -232,12 +232,14 @@
                                           th:text="${c.flagLabel()}">우선 검토</span></td>
                                 <td class="nowrap"><span class="tag" th:classappend="${c.resolved()} ? 'ok' : (${c.runState == 'REOPEN'} ? 'danger' : 'ref')"
                                                          th:text="${c.stateLabel()}">신규</span></td>
-                                <td class="nowrap" th:text="${c.statusLabel()}">미처리</td>
+                                <td><span class="nowrap" th:text="${c.statusLabel()}">미처리</span>
+                                    <span class="note" th:if="${c.note != null}" style="display: block"
+                                          th:text="(${c.status == 'OPEN'} ? '이전 근거: ' : '') + ${c.note}">근거</span></td>
                             </tr>
                             </tbody>
                         </table>
                         <p class="note" th:unless="${detail.checks.isEmpty()}">기준 판 <span th:text="${detail.checks[0].baseDate}">2026-08-31</span>.
-                            처리(조치 완료·정상 예외)는 점검 결과 화면에서 합니다.</p>
+                            처리(조치 완료·정상 예외)는 점검 결과 화면에서 규칙 탭을 열고 대상을 골라 합니다.</p>
                     </th:block>
 
                     <!-- 이력: 공고 등장, 연결 변경 제안 -->
