@@ -150,11 +150,12 @@ public class StdLoadService {
                 return new Result(versionId, execution.getStatus().name(), written, skipped, false, null);
             }
             mapper.finishVersion(versionId, skipped);
+            // 비교(병원 영향 수)는 현재 판을 바꾸기 전에 한다. 현재 판이 바뀌면 자동 연결(MDC-010)이 연결을 새 판으로 다시 만든다.
+            StdCompare compared = compareWithPrevious(versionId, actor);
             boolean madeCurrent = activateIfNewest(versionId, ticket.baseDate());
             audit.recordFor(actor, "STD_LOAD_DONE", "STD_VERSION", String.valueOf(versionId),
                     "기준일 " + ticket.baseDate() + ", 넣은 행 " + written + ", 건너뛴 행 " + skipped
                             + (madeCurrent ? ", 현재 판으로 바꿈" : ""));
-            StdCompare compared = compareWithPrevious(versionId, actor);
             return new Result(versionId, BatchStatus.COMPLETED.name(), written, skipped, madeCurrent, compared);
         } catch (Exception e) {
             log.error("표준코드 적재 실패 versionId={}", versionId, e);

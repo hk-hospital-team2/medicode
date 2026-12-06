@@ -10,7 +10,7 @@
         SELECT (SELECT COUNT(*) FROM hospital_item) AS item_count,
                (SELECT COUNT(DISTINCT l.item_id)
                   FROM item_link l
-                 WHERE l.is_current = TRUE AND l.link_method &lt;&gt; 'NONE') AS linked_count,
+                 WHERE l.is_current = TRUE AND l.link_method NOT IN ('NONE', 'PACK_CHECK')) AS linked_count,
                (SELECT COUNT(DISTINCT c.item_id)
                   FROM check_result c
                  WHERE c.rule_id IN ('CHK-003', 'CHK-004')

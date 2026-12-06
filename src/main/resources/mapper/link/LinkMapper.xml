@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  보험코드 자동 연결(MDC-010). 원내 품목의 9자리 보험코드를 표준코드 판에 맞춘다.
+  ① 제품코드(개정후) → ②-1 대표코드 4~12번째 자리(rep9) → ②-2 포장 표준코드 4~12번째 자리(std9) → ③ 없음.
+  판정은 Java(LinkAutoService)가 하고, 여기서는 단계별로 맞는 품목만 고른다.
+-->
+<mapper namespace="kr.medicode.link.LinkMapper">
+
+    <select id="findVersion" resultType="kr.medicode.link.LinkRecords$Version">
+        SELECT version_id, base_date
+          FROM std_code_version
+        <where>
+            <choose>
+                <when test="versionId != null">version_id = #{versionId}</when>
+                <otherwise>is_current = TRUE</otherwise>
+            </choose>
+        </where>
+         LIMIT 1
+    </select>
+
+    <select id="targets" resultType="kr.medicode.link.LinkRecords$Target">
+        SELECT h.item_id, h.hosp_code, h.ins_code, h.company,
+               l.link_id AS current_link_id, l.link_method AS current_method, l.ins_code AS current_ins_code,
+               l.rep_code AS current_rep_code, l.item_seq AS current_item_seq
+          FROM hospital_item h
+          LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE
+         ORDER BY h.item_id, l.link_id DESC
+    </select>
+
+    <select id="productMatches" resultType="kr.medicode.link.LinkRecords$Match">
+        SELECT h.item_id, MIN(s.rep_code) AS rep_code, MIN(s.item_seq) AS item_seq,
+               NULL AS companies, NULL AS company_names
+          FROM hospital_item h
+          JOIN std_code s ON s.version_id = #{versionId} AND s.product_code = h.ins_code
+         GROUP BY h.item_id
+    </select>
+
+    <select id="repMatches" resultType="kr.medicode.link.LinkRecords$Match">
+        SELECT h.item_id, MIN(s.rep_code) AS rep_code, MIN(s.item_seq) AS item_seq,
+               NULL AS companies, NULL AS company_names
+          FROM hospital_item h
+          JOIN std_code s ON s.version_id = #{versionId} AND s.rep9 = h.ins_code
+         GROUP BY h.item_id
+    </select>
+
+    <select id="packMatches" resultType="kr.medicode.link.LinkRecords$Match">
+        SELECT h.item_id, MIN(s.rep_code) AS rep_code, MIN(s.item_seq) AS item_seq,
+               GROUP_CONCAT(DISTINCT s.company_norm ORDER BY s.company_norm SEPARATOR '|') AS companies,
+               GROUP_CONCAT(DISTINCT s.company ORDER BY s.company SEPARATOR ', ') AS company_names
+          FROM hospital_item h
+          JOIN std_code s ON s.version_id = #{versionId} AND s.std9 = h.ins_code
+         GROUP BY h.item_id
+    </select>
+
+    <!-- 판정이 그대로인 연결은 판만 새로 적는다(다시 돌려도 행이 늘지 않는다) -->
+    <update id="touch">
+        UPDATE item_link SET version_id = #{versionId}
+         WHERE link_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <!-- 판정이 바뀐 연결은 지우지 않고 지난 연결로 남긴다 -->
+    <update id="retire">
+        UPDATE item_link SET is_current = FALSE, retired_at = NOW()
+         WHERE link_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <insert id="insertLinks">
+        INSERT INTO item_link (item_id, version_id, ins_code, link_method, rep_code, item_seq, is_current)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.itemId}, #{r.versionId}, #{r.insCode}, #{r.method}, #{r.repCode}, #{r.itemSeq}, TRUE)
+        </foreach>
+    </insert>
+
+    <select id="currentCounts" resultType="kr.medicode.link.LinkViews$MethodCount">
+        SELECT l.link_method AS method, COUNT(DISTINCT l.item_id) AS item_count
+          FROM item_link l
+         WHERE l.is_current = TRUE
+         GROUP BY l.link_method
+    </select>
+
+    <!-- 지금 자동 연결에 쓴 판(승인으로 바뀐 연결은 빼고) -->
+    <select id="linkBaseDates" resultType="java.time.LocalDate">
+        SELECT DISTINCT v.base_date
+          FROM item_link l
+          JOIN std_code_version v ON v.version_id = l.version_id
+         WHERE l.is_current = TRUE AND l.link_method &lt;&gt; 'MANUAL'
+         ORDER BY v.base_date DESC
+    </select>
+
+    <select id="itemCount" resultType="long">
+        SELECT COUNT(*) FROM hospital_item
+    </select>
+
+    <select id="notRunCount" resultType="long">
+        SELECT COUNT(*)
+          FROM hospital_item h
+         WHERE NOT EXISTS (SELECT 1 FROM item_link l WHERE l.item_id = h.item_id AND l.is_current = TRUE)
+    </select>
+
+    <select id="packChecks" resultType="kr.medicode.link.LinkViews$PackCheckRow">
+        SELECT h.item_id, h.hosp_code, h.ingredient, h.spec, l.ins_code, h.company AS hosp_company,
+               (SELECT GROUP_CONCAT(DISTINCT s.company ORDER BY s.company SEPARATOR ', ')
+                  FROM std_code s WHERE s.version_id = l.version_id AND s.std9 = l.ins_code) AS std_companies,
+               (SELECT GROUP_CONCAT(DISTINCT s.company_norm ORDER BY s.company_norm SEPARATOR '|')
+                  FROM std_code s WHERE s.version_id = l.version_id AND s.std9 = l.ins_code) AS std_norms
+          FROM item_link l
+          JOIN hospital_item h ON h.item_id = l.item_id
+         WHERE l.is_current = TRUE AND l.link_method = 'PACK_CHECK'
+         ORDER BY h.hosp_code
+    </select>
+
+    <select id="noneItems" resultType="kr.medicode.link.LinkViews$NoneRow">
+        SELECT h.item_id, h.hosp_code, h.ingredient, h.spec, h.ins_code,
+               (SELECT b.ins_code_raw
+                  FROM bid_item b
+                  JOIN bid_notice n ON n.notice_id = b.notice_id
+                 WHERE b.hosp_code = h.hosp_code AND b.error_reason IS NULL
+                 ORDER BY n.posted_date DESC, b.bid_item_id DESC
+                 LIMIT 1) AS ins_code_raw
+          FROM item_link l
+          JOIN hospital_item h ON h.item_id = l.item_id
+         WHERE l.is_current = TRUE AND l.link_method = 'NONE'
+         ORDER BY h.hosp_code
+    </select>
+</mapper>

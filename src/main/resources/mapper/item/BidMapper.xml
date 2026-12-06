@@ -12,11 +12,11 @@
 
     <insert id="insertItems">
         INSERT INTO bid_item (notice_id, row_no, hosp_code, ins_code_raw, ins_code, ingredient, spec, form, bid_group,
-                              is_exit_prevent, cand_codes, error_reason)
+                              is_exit_prevent, cand_codes, company, error_reason)
         VALUES
         <foreach collection="rows" item="r" separator=",">
             (#{noticeId}, #{r.rowNo}, #{r.hospCode}, #{r.insCodeRaw}, #{r.insCode}, #{r.ingredient}, #{r.spec},
-             #{r.form}, #{r.bidGroup}, #{r.exitPrevent}, #{r.candCodes}, #{r.errorReason})
+             #{r.form}, #{r.bidGroup}, #{r.exitPrevent}, #{r.candCodes}, #{r.company}, #{r.errorReason})
         </foreach>
     </insert>
 
@@ -34,7 +34,7 @@
     <!-- 그 해 공고들의 정상 행을 게시일 순으로(같은 날이면 올린 순) -->
     <select id="mergeSources" resultType="kr.medicode.item.BidMergeSource">
         SELECT n.notice_id, n.notice_no, n.posted_date, n.kind, b.hosp_code, b.ins_code, b.ingredient, b.spec, b.form,
-               b.bid_group, b.is_exit_prevent AS exit_prevent
+               b.bid_group, b.is_exit_prevent AS exit_prevent, b.company
           FROM bid_item b
           JOIN bid_notice n ON n.notice_id = b.notice_id
          WHERE n.bid_year = #{year}
@@ -46,15 +46,15 @@
     <!-- 원내코드가 이미 있으면 값을 고친다(item_id 는 그대로라 연결·점검 결과가 끊기지 않는다) -->
     <insert id="upsertItems">
         INSERT INTO hospital_item (hosp_code, first_notice_id, appear_count, ins_code, ingredient, spec, form,
-                                   bid_group, is_exit_prevent, merged_at)
+                                   bid_group, is_exit_prevent, company, merged_at)
         VALUES
         <foreach collection="rows" item="r" separator=",">
             (#{r.hospCode}, #{r.firstNoticeId}, #{r.appearCount}, #{r.insCode}, #{r.ingredient}, #{r.spec}, #{r.form},
-             #{r.bidGroup}, #{r.exitPrevent}, NOW())
+             #{r.bidGroup}, #{r.exitPrevent}, #{r.company}, NOW())
         </foreach>
         ON DUPLICATE KEY UPDATE
             first_notice_id = VALUES(first_notice_id), appear_count = VALUES(appear_count), ins_code = VALUES(ins_code),
             ingredient = VALUES(ingredient), spec = VALUES(spec), form = VALUES(form), bid_group = VALUES(bid_group),
-            is_exit_prevent = VALUES(is_exit_prevent), merged_at = VALUES(merged_at)
+            is_exit_prevent = VALUES(is_exit_prevent), company = VALUES(company), merged_at = VALUES(merged_at)
     </insert>
 </mapper>
