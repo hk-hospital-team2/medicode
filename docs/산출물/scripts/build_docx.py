@@ -1,22 +1,20 @@
 """docx 2종: 2.요구사항명세서 · 0.개발예정보고서 (학원 양식 그대로, 글자만 채움)
 사용: python build_diagrams.py 다음에 python build_docx.py
-- 요구사항: 팀 공식본 v0.2.0(31개) 본문 + v1.1.0 우선·담당·완료 확인 + 구현 메모 → 요구사항 1개 = 양식 표 1개
+- 요구사항: 팀 공식본 파일(src/요구사항명세서_v0.2.0.docx, 임종서 양식)을 그대로 두고 판·Revision History·바뀐 칸(data.REQ_EDIT)만 고침
 - 개발예정 보고서: _template/0.개발예정보고서.docx (학원 .doc를 Word로 docx 변환본)"""
 import copy
 import os
 import shutil
 
 import docx
-from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
 from docx.oxml.ns import qn
-from docx.shared import Cm, Pt, RGBColor, Twips
+from docx.shared import Cm, Pt, RGBColor
 
 import data as D
 from meta import BUILD, OUT_DIR, REVISIONS, TEMPLATE_DIR, version
 
 A = qn
-GREY = RGBColor(0x40, 0x40, 0x40)
 
 
 def set_par(p, text, bold=None):
@@ -64,158 +62,51 @@ def unique_cells(row):
     return out
 
 
-def no_split(table):
-    for row in table.rows:
-        trpr = row._tr.get_or_add_trPr()
-        trpr.append(trpr.makeelement(A("w:cantSplit"), {}))
-        for c in unique_cells(row):
-            for p in c.paragraphs:
-                p.paragraph_format.keep_with_next = True
-
-
 # ───────────────────────── 2. 요구사항 명세서 ─────────────────────────
+REQ_SRC = os.path.join(D.ROOT, "src", "요구사항명세서_v0.2.0.docx")   # 팀 공식본(임종서 양식) 원본
+LABELS = {"요구사항": "title", "요약": "summary", "요구사항설명": "desc", "구현방안": "impl", "전제조건": "pre", "출처": "source"}
+
+
+def norm(s):
+    return " ".join(str(s).split())
+
+
 def build_req():
+    """팀 공식본 파일을 그대로 복사해 표지 판 · Revision History 한 줄 · 바뀐 칸만 고친다(양식·서식은 손대지 않음)"""
     out = os.path.join(OUT_DIR, "2.요구사항명세서.docx")
-    shutil.copy(os.path.join(TEMPLATE_DIR, "2.요구사항명세서.docx"), out)
+    shutil.copy(REQ_SRC, out)
     d = docx.Document(out)
-    body = d.element.body
-    reqs = D.requirements()
+    reqs = {r["no"]: r for r in D.requirements()}
+    ver = version("MDC-02")
 
-    # 표지
     for p in d.paragraphs:
-        t = p.text.strip()
-        if t.startswith("20XX년"):
-            set_par(p, f"2026년 ㈜한경닷컴 IT교육센터 병원 팀프로젝트 2조")
-        elif t == "[KTV_PM_001]":
-            set_par(p, "[MDC-02]")
-        elif t == "Ver. 1.0":
-            set_par(p, "Ver. " + version("MDC-02"))
-    set_cell(d.tables[0].cell(0, 0), f"[{D.PROJECT_FULL}]")
+        if p.text.replace(" ", "").startswith("Ver") and len(p.runs) >= 2:
+            p.runs[1].text = " " + ver
+            break
 
-    # Revision History (날짜, 버전, 내역, 변경 요청자, 승인자)
     rev = d.tables[1]
-    hist = REVISIONS["MDC-02"]
-    while len(rev.rows) <= len(hist):
+    have = {unique_cells(row)[1].text.strip() for row in rev.rows}
+    for v, day, what, who in REVISIONS["MDC-02"]:
+        if v in have:
+            continue
         rev._tbl.append(copy.deepcopy(rev.rows[-1]._tr))
-    for i, (ver, day, what, who) in enumerate(hist, 1):
-        for cell, v in zip(unique_cells(rev.rows[i]), (day.replace("-", "/"), ver, what, who, "팀 확인 필요" if i == len(hist) else "팀(12-01 회의)")):
-            set_cell(cell, v)
+        for cell, val in zip(unique_cells(rev.rows[-1]), (day.replace("-", "/"), v, what, who, "")):
+            set_cell(cell, val)
 
-    # 양식 요구사항 표를 틀로 떼어 두고, Revision History 뒤 예시를 지움
-    proto = copy.deepcopy(d.tables[2]._tbl)
-    el = rev._tbl.getnext()
-    while el is not None:
-        nxt = el.getnext()
-        if el.tag != A("w:sectPr"):
-            body.remove(el)
-        el = nxt
-    heading_proto = next(p for p in d.paragraphs if p.text.strip() == "Revision History")._p
-
-    def page_break():
-        d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
-
-    def heading(text):
-        h = copy.deepcopy(heading_proto)
-        body.find(A("w:sectPr")).addprevious(h)
-        set_par(docx.text.paragraph.Paragraph(h, d), text)
-
-    def note(text, size=9):
-        r = d.add_paragraph().add_run(text)
-        r.font.size = Pt(size)
-        r.font.color.rgb = GREY
-
-    def grid(head, rows, widths, size=8):
-        t = d.add_table(rows=1 + len(rows), cols=len(head))
-        t.autofit = False
-        pr = t._tbl.tblPr
-        borders = pr.makeelement(A("w:tblBorders"), {})
-        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
-            borders.append(pr.makeelement(A("w:" + side), {A("w:val"): "single", A("w:sz"): "6", A("w:color"): "000000"}))
-        pr.append(borders)
-        for r, values in enumerate([head] + rows):
-            for c, v in enumerate(values):
-                cell = t.cell(r, c)
-                cell.width = Twips(widths[c])
-                cell.text = ""
-                run = cell.paragraphs[0].add_run(str(v))
-                run.font.size = Pt(size)
-                run.bold = r == 0
-                if r == 0:
-                    tcpr = cell._tc.get_or_add_tcPr()
-                    tcpr.append(tcpr.makeelement(A("w:shd"), {A("w:val"): "clear", A("w:color"): "auto", A("w:fill"): "DDD9C3"}))
-        return t
-
-    # 요구사항 목록(총괄표)
-    page_break()
-    heading("요구사항 목록")
-    must = sum(D.is_must(r["priority"]) for r in reqs)
-    note(f"기준: 「MediCode 요구사항 명세서」 {D.REQ_BASE_NAME}(v1.0.0 김형준 + v1.1.0 보완안을 합친 판). 요구사항 {len(reqs)}개 = Must {must} · Should {len(reqs) - must}. "
-         "담당 A~D: A 데이터 들여오기, B 연결·점검, C 처리·승인, D 공통·화면 (이름은 역할 확정 후 채움)")
-    grid(["고유번호", "요구사항 ID", "요구사항", "구분", "우선", "담당", "구현(12-06)"],
-         [[r["no"], r["req_id"], r["title"], r["category"].split("–")[0].strip(), r["priority"].split()[0], r["owner"],
-           D.STATUS.get(r["no"], "미착수").split("(")[0]] for r in reqs],
-         [1100, 1650, 2750, 950, 900, 600, 1050])
-
-    # 유즈케이스(가로 쪽)
-    portrait = d.sections[-1]
-    PW, PH, MARGIN = portrait.page_width, portrait.page_height, portrait.left_margin
-
-    def new_section(landscape):
-        sec = d.add_section(WD_SECTION.NEW_PAGE)
-        sec.orientation = WD_ORIENT.LANDSCAPE if landscape else WD_ORIENT.PORTRAIT
-        sec.page_width, sec.page_height = (PH, PW) if landscape else (PW, PH)
-        sec.top_margin = sec.bottom_margin = Cm(1.8) if landscape else MARGIN
-        sec.left_margin = sec.right_margin = Cm(2.0) if landscape else MARGIN
-
-    new_section(True)
-    heading("유즈케이스 다이어그램")
-    note("액터: 담당자(STAFF)·승인자(APPROVER)·관리자(ADMIN), 외부 시스템: 공공데이터포털. "
-         "자동 연결·재점검은 적재·승인 뒤에 시스템이 스스로 함(«include»). 회원가입 없음(관리자가 계정 발급)")
-    pic = d.add_paragraph()
-    pic.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    pic.add_run().add_picture(os.path.join(BUILD, "usecase.png"), height=Cm(13.5))
-    new_section(False)
-
-    # 구현 메모 요약
-    heading("구현 메모 (팀 확인용)")
-    note("공식본 본문은 그대로 두고, 실제 구현이 본문과 다르거나 더 자세한 점만 모음. 각 요구사항 표의 '구현 메모' 줄과 같은 내용")
-    grid(["고유번호", "요구사항", "구현 메모"],
-         [[r["no"], r["title"], r["patch"]] for r in reqs if r["patch"]], [900, 2400, 5800], size=8)
-
-    # 요구사항 표: 양식 표 그대로 + 아래 4줄(우선·담당·완료 확인·보완)
-    page_break()
-    for i, r in enumerate(reqs):
-        t_el = copy.deepcopy(proto)
-        body.find(A("w:sectPr")).addprevious(t_el)
-        t = docx.table.Table(t_el, d)
-        src_tr = t.rows[7]._tr
-        extra = [("우선순위", f"{r['priority']}"),
-                 ("담당", f"{r['owner']} ({D.OWNER_ROLE.get(r['owner'][0], '')})" if r["owner"][:1] in "ABCD" else r["owner"]),
-                 ("완료 확인 방법", r["check"])]
-        if r["patch"]:
-            extra.append(("구현 메모", r["patch"]))
-        prev = src_tr
-        for _ in extra:
-            new = copy.deepcopy(src_tr)
-            prev.addnext(new)
-            prev = new
-        r0, r1 = unique_cells(t.rows[0]), unique_cells(t.rows[1])
-        set_cell(r0[1], r["req_id"])
-        set_cell(r0[3], r["type"])
-        set_cell(r0[5], r["accept"])
-        set_cell(r1[1], r["category"])
-        set_cell(r1[3], r["no"])
-        for row_i, key in ((2, "title"), (3, "summary"), (4, "desc"), (5, "impl"), (6, "pre"), (7, "source")):
-            set_cell(unique_cells(t.rows[row_i])[1], r[key], bold=False, size=9, left=True)
-        for k, (lab, val) in enumerate(extra, 8):
-            cells = unique_cells(t.rows[k])
-            set_cell(cells[0], lab)
-            set_cell(cells[1], val, bold=False, size=9, left=True)
-        no_split(t)
-        if i < len(reqs) - 1:
-            d.add_paragraph()
+    changed = []
+    for t in d.tables[2:]:
+        no = unique_cells(t.rows[1])[-1].text.strip()
+        r = reqs.pop(no)
+        for row in t.rows[2:]:
+            cells = unique_cells(row)
+            key = LABELS.get("".join(cells[0].text.split()))
+            if key and norm(cells[1].text) != norm(r[key]):
+                set_cell(cells[1], r[key])
+                changed.append(f"{no} {key}")
+    if reqs:
+        raise SystemExit(f"명세서 파일에 없는 요구사항: {sorted(reqs)}")
     d.save(out)
-    return out, len(reqs)
+    return out, changed
 
 
 # ───────────────────────── 0. 개발예정 보고서 ─────────────────────────
@@ -353,6 +244,6 @@ def build_dev_plan():
 
 
 if __name__ == "__main__":
-    out, n = build_req()
-    print(f"{os.path.basename(out)}: 요구사항 {n}개")
+    out, changed = build_req()
+    print(f"{os.path.basename(out)}: 바뀐 칸 {len(changed)}개 {changed}")
     print(os.path.basename(build_dev_plan()))

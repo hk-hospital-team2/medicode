@@ -12,7 +12,7 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Emu, Pt
 
 import data as D
-from meta import BUILD, DOCS, OUT_DIR, REVISIONS, TEMPLATE_DIR, updated, version
+from meta import BUILD, OUT_DIR, TEMPLATE_DIR
 
 FONT = "맑은 고딕"
 NAVY = RGBColor(0x1F, 0x38, 0x64)
@@ -112,53 +112,6 @@ def picture(slide, path, x, y, w, h):
 def marker(slide, n, x, y, d=170000):
     s = box(slide, x, y, d, d, str(n), 7, RED, None, WHITE, True, shape=MSO_SHAPE.OVAL)
     s.text_frame.margin_left = s.text_frame.margin_right = 0
-    return s
-
-
-def cover(prs, doc_id, layout, lines=()):
-    """표지 + 개정 이력(양식에 없어서 추가, 모든 산출물 공통 머리말)"""
-    W, H = prs.slide_width, prs.slide_height
-    s = prs.slides.add_slide(layout)
-    for ph in list(s.placeholders):
-        ph._element.getparent().remove(ph._element)
-    k = W / 9144000
-    box(s, 0, 0, W, int(H * 0.32), "", fill=NAVY, line=None)
-    text(s, 420000 * k, H * 0.07, W - 840000 * k, 500000 * k, DOCS[doc_id], 28, True, WHITE)
-    text(s, 420000 * k, H * 0.07 + 560000 * k, W - 840000 * k, 400000 * k, D.PROJECT_FULL, 12, False, WHITE)
-    info = [("문서 ID", doc_id), ("판", version(doc_id)), ("최종 수정일", updated(doc_id)),
-            ("팀", f"{D.TEAM} ({' · '.join(D.MEMBERS)})"), ("병원", D.HOSPITAL), ("작성", D.AUTHOR)]
-    y = H * 0.40
-    tb = s.shapes.add_table(len(info), 2, Emu(int(420000 * k)), Emu(int(y)), Emu(int(3900000 * k)), Emu(int(len(info) * 230000 * k))).table
-    tb.columns[0].width = Emu(int(900000 * k))
-    tb.columns[1].width = Emu(int(3000000 * k))
-    for i, (a, b) in enumerate(info):
-        for j, v in enumerate((a, b)):
-            c = tb.cell(i, j)
-            c.fill.solid()
-            c.fill.fore_color.rgb = BLUE if j == 0 else WHITE
-            set_text(c, v, 8 * k ** 0.5, j == 0, RGBColor(0, 0, 0))
-            c.margin_top = c.margin_bottom = Emu(20000)
-    # 개정 이력
-    x2 = 4500000 * k
-    text(s, x2, y - 260000 * k, 3000000 * k, 250000 * k, "개정 이력", 10 * k ** 0.5, True, NAVY)
-    rev = REVISIONS[doc_id]
-    tb = s.shapes.add_table(len(rev) + 1, 3, Emu(int(x2)), Emu(int(y)), Emu(int(4220000 * k)), Emu(int((len(rev) + 1) * 230000 * k))).table
-    for j, (h_, w_) in enumerate((("판", 520000), ("날짜", 800000), ("변경 내용", 2900000))):
-        tb.columns[j].width = Emu(int(w_ * k))
-        c = tb.cell(0, j)
-        c.fill.solid()
-        c.fill.fore_color.rgb = BLUE
-        set_text(c, h_, 8 * k ** 0.5, True, RGBColor(0, 0, 0))
-    for i, (ver, day, what, who) in enumerate(rev, 1):
-        for j, v in enumerate((ver, day, f"{what} ({who})")):
-            c = tb.cell(i, j)
-            c.fill.solid()
-            c.fill.fore_color.rgb = WHITE
-            set_text(c, v, 7 * k ** 0.5, False, RGBColor(0, 0, 0))
-    yy = y + len(info) * 230000 * k + 250000 * k
-    for ln in lines:
-        text(s, 420000 * k, yy, 3900000 * k, 260000 * k, "· " + ln, 8 * k ** 0.5, False, RGBColor(0x40, 0x40, 0x40))
-        yy += 230000 * k
     return s
 
 
@@ -266,9 +219,6 @@ def build_screen():
     layout = prs.slides[0].slide_layout
     blank = [l for l in prs.slide_layouts if l.name == "BLANK"][0]
     drop_slides(prs)
-    cover(prs, "MDC-05", blank, ["화면 11개(SCR-01~11) · 공통 틀: 왼쪽 메뉴 · 가운데 목록 · 오른쪽 상세(MDC-030)",
-                                  "와이어프레임 판. 화면을 만들면 같은 자리에 캡처로 바꿈(3단계)",
-                                  "빨간 번호 = 오른쪽 Description 번호"])
 
     def new_slide():
         s = prs.slides.add_slide(blank)
@@ -307,9 +257,6 @@ def build_erd():
     t_hd = [sh for sh in prs.slides[0].shapes if sh.has_table][0]._element
     blank = [l for l in prs.slide_layouts if l.name == "BLANK"][0]
     drop_slides(prs)
-    cover(prs, "MDC-06.2", blank, [f"업무 테이블 {len(D.TABLES)}개 · 주제영역 {len(D.AREAS)}개 (색 = 주제영역, 회색 = 다른 영역 테이블)",
-                                     "자세한 열·형식·키는 6.1 테이블정의서, 그림 원본은 _build/erd_*.mmd",
-                                     "Spring Batch BATCH_* · Flyway 이력 테이블은 프레임워크가 만들어 그림에서 뺌"])
     pages = [("MDC_ERD_001", f"전체 개요 (테이블 {len(D.TABLES)}개 · 관계)", "erd_overview.png")]
     for i, area in enumerate(D.AREAS, 1):
         names = ", ".join(t["name"] for t in D.TABLES if t["area"] == area)
@@ -352,9 +299,6 @@ def build_arch():
     title_el = by_name["Text 0"]
     layout = s0.slide_layout
     drop_slides(prs)
-    cover(prs, "MDC-08", layout, ["구성: 브라우저 → Spring Boot 앱 1개 → MariaDB · 공공데이터포털",
-                                   "화면은 Thymeleaf, 동작은 /api JSON (fetch). JWT · React · JPA 쓰지 않음",
-                                   "비밀값은 .env (저장소 제외), 원본 데이터는 data/raw (저장소 제외)"])
 
     def titled(title):
         s = prs.slides.add_slide(layout)
