@@ -59,7 +59,8 @@
         <include refid="where"/>
     </select>
 
-    <!-- 먼저 100건을 고른 뒤 그 행만 제품명·검토 대상을 붙인다 -->
+    <!-- 먼저 100건을 고른 뒤 그 행만 제품명·검토 대상을 붙인다.
+         시연용 가짜 품목(DEMO..)은 뒤로 보낸다: 첫 쪽이 가짜 품목 9개로 시작해 실데이터가 안 보였다(12-07 리허설) -->
     <select id="list" resultType="kr.medicode.item.ItemViews$ItemRow">
         SELECT k.item_id, k.hosp_code, k.ins_code, k.hosp_ins_code, k.ingredient, k.spec, k.bid_group, k.exit_prevent,
                k.demo, k.link_method,
@@ -86,9 +87,9 @@
                        l.link_method
                   <include refid="from"/>
                   <include refid="where"/>
-                 ORDER BY h.hosp_code
+                 ORDER BY h.is_demo, h.hosp_code
                  LIMIT #{limit} OFFSET #{offset}) k
-         ORDER BY k.hosp_code
+         ORDER BY k.demo, k.hosp_code
     </select>
 
     <select id="hospital" resultType="kr.medicode.item.ItemViews$HospitalInfo">

@@ -114,5 +114,9 @@ class HistoryTests {
         assertThat(AuditViews.readable("우선 표시 {}")).isEqualTo("우선 표시 없음");
         assertThat(AuditViews.readable("XIFGT3: 666300101 → 055500161 (MANUAL)")).isEqualTo("XIFGT3: 666300101 → 055500161 (MANUAL)");
         assertThat(AuditViews.readable(null)).isNull();
+        assertThat(new AuditViews.LogRow(1, null, null, null, "MAKER_CHANGE_UPLOAD", "MAKER_CHANGE", null, null, null).targetLabel())
+                .isEqualTo("제조사 변경 안내");
+        assertThat(new AuditViews.LogRow(1, null, null, null, "CHECK_HANDLE", "CHECK_RESULT", "12", null, null).targetLabel())
+                .isEqualTo("점검 대상 12");
     }
 }

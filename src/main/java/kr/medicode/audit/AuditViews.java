@@ -87,6 +87,9 @@ public final class AuditViews {
                 case "MFDS_FETCH" -> "식약처 수집 #" + id;
                 case "ITEM" -> id.isEmpty() ? "품목 마스터" : "품목 " + id;
                 case "URL" -> "주소 " + id;
+                case "MAKER_CHANGE" -> id.isEmpty() ? "제조사 변경 안내" : "제조사 변경 안내 " + id;
+                case "CHECK_RESULT" -> id.isEmpty() ? "점검 대상" : "점검 대상 " + id;
+                case "SETTING" -> id.isEmpty() ? "설정" : "설정 " + id;
                 default -> (targetType + " " + id).strip();
             };
         }
