@@ -47,7 +47,7 @@
                     <option value="">전체</option>
                     <option value="ANY" th:selected="${f.check == 'ANY'}">검토 대상 있음</option>
                     <option value="NONE" th:selected="${f.check == 'NONE'}">검토 대상 없음</option>
-                    <option th:each="r : ${ {'CHK-001','CHK-002','CHK-003','CHK-004','CHK-005','EXT-001','EXT-002'} }" th:value="${r}"
+                    <option th:each="r : ${ {'CHK-001','CHK-002','CHK-003','CHK-004','CHK-005','CHK-006','CHK-010','CHK-012','EXT-001','EXT-002'} }" th:value="${r}"
                             th:selected="${f.check == r}" th:text="${r}">CHK-001</option>
                 </select>
             </label>

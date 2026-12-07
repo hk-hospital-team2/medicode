@@ -72,6 +72,9 @@ public class CheckService {
         findings.addAll(CheckRules.chk003(subjects, linked));
         findings.addAll(chk004(subjects, linked, v));
         findings.addAll(CheckRules.chk005(subjects));
+        findings.addAll(CheckRules.chk006(mapper.bidCodes()));
+        findings.addAll(CheckRules.chk010(subjects, linked));
+        findings.addAll(CheckRules.chk012(subjects, linked));
 
         mapper.insertRun(trigger, vid);
         long runId = mapper.lastInsertId();
