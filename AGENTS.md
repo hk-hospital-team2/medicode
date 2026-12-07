@@ -40,7 +40,7 @@
 |---|---|
 | 화면 | `src/main/resources/templates/*.html` (공통 틀 `fragments/layout.html`, 품목 상세 `fragments/item.html`) |
 | SQL | 짧으면 Mapper 인터페이스의 `@Select` 등, 길거나 동적이면 `src/main/resources/mappers/*.xml` |
-| 테이블 변경 | `src/main/resources/db/migration/` (V1~V6, [docs/데이터베이스_구조.md](docs/데이터베이스_구조.md)) |
+| 테이블 변경 | `src/main/resources/db/migration/` (V1~V7, [docs/데이터베이스_구조.md](docs/데이터베이스_구조.md)) |
 | 시험 | `src/test/java/com/medicode/` (DB 없이 도는 규칙 단위 시험) |
 
 ## 3. 꼭 지킬 것

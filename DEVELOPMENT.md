@@ -97,13 +97,13 @@ powershell -ExecutionPolicy Bypass -File run\backend.ps1
 ## 7. 시험
 
 ```powershell
-.\gradlew.bat test     # 규칙 단위 시험 19개, DB 없이 돈다
+.\gradlew.bat test     # 규칙 단위 시험 22개, DB 없이 돈다
 .\gradlew.bat build    # 컴파일 + 시험 + JAR
 ```
 
 | 시험 | 확인하는 것 |
 | --- | --- |
-| `RulesTest` (7) | 9자리 코드, 양도양수 종료일, 업체명 비교(법인 표기·I-19), 함량 숫자, 공고·표준코드 파일 이름 읽기 |
+| `RulesTest` (10) | 9자리 코드, 양도양수 종료일, 업체명 비교(법인 표기·I-19), 함량 숫자, 공고·표준코드 파일 이름 읽기(없는 날짜 포함), 검색어 `%`·`_` 글자 그대로, 근거 1,000자 제한, 심평원 날짜 yyyy-MM-dd 통일 |
 | `CandidateServiceTest` (5) | 미연결 후보: 영문→한글 성분 사전, 긴 성분명 일부 일치 제외, 점수 순서 |
 | `PayParseTest` (4) | 급여 조회 응답(JSON·XML) 읽기, 인증 오류 안내 |
 | `JobMessageTest` (3) | 자동 작업 실패 사유 문구 정리 (MyBatis 오류에서 원인 꺼내기) |
@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File run\backend.ps1
 
 ## 8. DB 구조 바꾸기
 
-- 테이블 변경은 `src/main/resources/db/migration/` 에 **새 번호 파일**(`V7__설명.sql`)로만 합니다. 이미 적용된 V1~V6은 고치지 않습니다.
+- 테이블 변경은 `src/main/resources/db/migration/` 에 **새 번호 파일**(`V8__설명.sql`)로만 합니다. 이미 적용된 V1~V7은 고치지 않습니다.
 - 새 테이블을 만들면 같은 파일에 앱 계정(`medicode_app`) 권한(GRANT)도 넣습니다.
 - 테이블 목록과 계정 구조는 [docs/데이터베이스_구조.md](docs/데이터베이스_구조.md)를 봅니다.
 - 처음 상태로 되돌리기: 서버 중지 → `DROP DATABASE medicode;` · `DROP USER 'medicode_app'@'localhost';` · `DROP USER 'medicode_app'@'%';` → 서버 시작 → 샘플 일괄 적재

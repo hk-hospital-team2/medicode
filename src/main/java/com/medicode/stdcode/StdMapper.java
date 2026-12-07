@@ -57,7 +57,7 @@ public interface StdMapper {
 
     List<StdRow> findByItemCodes(@Param("versionId") long versionId, @Param("codes") Collection<String> codes);
 
-    List<StdRow> search(@Param("versionId") long versionId, @Param("q") String q, @Param("limit") int limit);
+    List<StdRow> search(@Param("versionId") long versionId, @Param("q") String q, @Param("like") String like, @Param("limit") int limit);
 
     /** 두 버전 비교 (같은 표준코드 기준). */
     StdCompare compareCounts(@Param("oldId") long oldId, @Param("newId") long newId);

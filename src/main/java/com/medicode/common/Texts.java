@@ -10,6 +10,10 @@ public final class Texts {
 
     private static final Pattern CODE9 = Pattern.compile("\\d{9}");
     private static final Pattern NUM = Pattern.compile("\\d+(?:\\.\\d+)?");
+    private static final Pattern DATE = Pattern.compile("(\\d{4})[-.]?(\\d{2})[-.]?(\\d{2})");
+
+    /** 근거·의견 칸의 최대 글자 수 (DB VARCHAR(1000)). 넘으면 자르지 않고 거절한다. */
+    public static final int MAX_TEXT = 1000;
 
     private Texts() {
     }
@@ -45,6 +49,42 @@ public final class Texts {
         String x = companyKey(a);
         String y = companyKey(b);
         return !x.isEmpty() && !y.isEmpty() && (x.contains(y) || y.contains(x));
+    }
+
+    /** 근거·의견 길이 확인: MAX_TEXT자를 넘으면 BusinessException. */
+    public static void requireMaxLength(String s, String label) {
+        int n = s == null ? 0 : s.trim().length();
+        if (n > MAX_TEXT) {
+            throw new BusinessException(String.format("%s %,d자까지 입력할 수 있습니다 (지금 %,d자).", label, MAX_TEXT, n));
+        }
+    }
+
+    /** LIKE 검색어의 %, _, \ 를 글자 그대로 찾도록 바꾼다 (MariaDB 기본 이스케이프 문자 \). */
+    public static String likeEscape(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /**
+     * 심평원 CSV 날짜 칸을 yyyy-MM-dd로 맞춘다. yyyyMMdd · yyyy-MM-dd · yyyy.MM.dd를 읽고,
+     * 원본에 있는 없는 날짜(예: 11월 31일)는 그 달 마지막 날로 바꾼다.
+     * 9999로 시작하는 '종료 없음' 값과 읽을 수 없는 값은 그대로 둔다.
+     */
+    public static String normDate(String s) {
+        String v = clean(s);
+        if (v.isEmpty()) {
+            return null;
+        }
+        Matcher m = DATE.matcher(v);
+        if (!m.matches() || v.startsWith("9999")) {
+            return cut(v, 10);
+        }
+        int month = Integer.parseInt(m.group(2));
+        int day = Integer.parseInt(m.group(3));
+        if (month < 1 || month > 12 || day < 1) {
+            return cut(v, 10);
+        }
+        java.time.YearMonth ym = java.time.YearMonth.of(Integer.parseInt(m.group(1)), month);
+        return ym.atDay(Math.min(day, ym.lengthOfMonth())).toString();
     }
 
     public static boolean isCode9(String s) {

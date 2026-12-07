@@ -64,6 +64,7 @@ public class ProposalService {
         if (reason == null || reason.isBlank()) {
             throw new BusinessException("근거를 입력해 주세요.");
         }
+        Texts.requireMaxLength(reason, "근거는");
         if (mapper.pendingOf(hospCode) > 0) {
             throw new BusinessException("이 품목에는 이미 승인 대기 중인 제안이 있습니다.");
         }
@@ -72,7 +73,7 @@ public class ProposalService {
         p.hospCode = hospCode;
         p.fromCode = o != null ? o.toCode : item.stdCol;
         p.toCode = to;
-        p.reason = Texts.cut(reason.trim(), 1000);
+        p.reason = reason.trim();
         p.proposerId = user.userId;
         p.proposerName = user.name;
         mapper.insert(p);
@@ -158,7 +159,8 @@ public class ProposalService {
         p.status = approve ? "승인" : "반려";
         p.decidedById = user.userId;
         p.decidedBy = user.name;
-        p.opinion = Texts.cut(op, 1000);
+        Texts.requireMaxLength(op, "승인 의견은");
+        p.opinion = op;
         if (mapper.decide(p) == 0) {
             throw new BusinessException("이미 처리된 제안입니다.");
         }

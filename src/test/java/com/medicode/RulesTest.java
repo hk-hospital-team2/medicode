@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.medicode.bid.BidService;
+import com.medicode.common.BusinessException;
 import com.medicode.common.Texts;
 import com.medicode.stdcode.StdService;
 import java.time.LocalDate;
@@ -50,6 +53,32 @@ class RulesTest {
     }
 
     @Test
+    void 검색어의_퍼센트와_밑줄은_글자_그대로_찾는다() {
+        assertEquals("\\%", Texts.likeEscape("%"));
+        assertEquals("\\_", Texts.likeEscape("_"));
+        assertEquals("a\\\\b", Texts.likeEscape("a\\b"));
+        assertEquals("휴메트린", Texts.likeEscape("휴메트린"));
+    }
+
+    @Test
+    void 근거는_1000자까지_넘으면_자르지_않고_거절한다() {
+        Texts.requireMaxLength("가".repeat(1000), "근거는");
+        Texts.requireMaxLength(null, "근거는");
+        BusinessException e = assertThrows(BusinessException.class, () -> Texts.requireMaxLength("가".repeat(1001), "근거는"));
+        assertTrue(e.getMessage().contains("1,000자") && e.getMessage().contains("1,001자"));
+    }
+
+    @Test
+    void 심평원_날짜는_yyyy_MM_dd로_맞추고_없는_날짜는_그_달_마지막_날() {
+        assertEquals("2026-06-30", Texts.normDate("20260630"));
+        assertEquals("2025-03-02", Texts.normDate("2025-03-02"));
+        assertEquals("2011-11-30", Texts.normDate("20111131"));     // 원본에 있는 11월 31일
+        assertEquals("2024-02-29", Texts.normDate("2024-02-31"));
+        assertEquals("9999-12-31", Texts.normDate("9999-12-31"));   // 종료 없음은 그대로
+        assertNull(Texts.normDate(" "));
+    }
+
+    @Test
     void 함량_숫자를_뽑는다() {
         assertEquals(Set.of("2", "0.5"), Texts.nums("2MG/0.5ML/AMP"));
         assertEquals(Set.of("1000"), Texts.nums("1,000ml"));
@@ -70,5 +99,7 @@ class RulesTest {
     void 표준코드_파일_이름에서_기준일을_읽는다() {
         assertEquals(LocalDate.of(2026, 8, 31), StdService.dateFromName("건강보험심사평가원_약가마스터_의약품표준코드_20260831.csv"));
         assertNull(StdService.dateFromName("표준코드.csv"));
+        assertNull(StdService.dateFromName("x_20261399.csv"));   // 없는 날짜면 오류 대신 null → 기준일 입력 안내
+        assertNull(StdService.dateFromName("x_20260231.csv"));
     }
 }

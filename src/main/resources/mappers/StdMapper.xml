@@ -41,7 +41,7 @@
         SELECT * FROM std_code
         WHERE version_id = #{versionId}
           AND (product_code = #{q} OR std_code = #{q} OR std9 = #{q} OR item_code = #{q}
-               OR product_name LIKE CONCAT('%', #{q}, '%') OR company LIKE CONCAT('%', #{q}, '%'))
+               OR product_name LIKE CONCAT('%', #{like}, '%') OR company LIKE CONCAT('%', #{like}, '%'))
         ORDER BY product_name, std_code
         LIMIT #{limit}
     </select>

@@ -205,6 +205,7 @@ public class CheckService {
         if (memo == null || memo.isBlank()) {
             throw new BusinessException("근거를 입력해야 저장됩니다.");
         }
+        Texts.requireMaxLength(memo, "근거는");
         List<String> targets = new ArrayList<>();
         for (String code : codes) {
             CheckResult r = mapper.result(ruleId, code);
@@ -225,7 +226,7 @@ public class CheckService {
             throw new BusinessException("처리할 검토 대상이 없습니다.");
         }
         for (String code : targets) {
-            mapper.process(ruleId, code, status, Texts.cut(memo.trim(), 1000), user.name);
+            mapper.process(ruleId, code, status, memo.trim(), user.name);
             audit.log(user, status, ruleId + " " + code, memo.trim() + (targets.size() > 1 ? " (" + targets.size() + "건 함께 처리)" : ""));
         }
         return targets;

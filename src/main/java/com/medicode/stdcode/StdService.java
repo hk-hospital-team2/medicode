@@ -4,6 +4,7 @@ import com.medicode.audit.AuditService;
 import com.medicode.auth.AppUser;
 import com.medicode.check.CheckMapper;
 import com.medicode.common.BusinessException;
+import com.medicode.common.Texts;
 import com.medicode.stdcode.StdModels.StdCompare;
 import com.medicode.stdcode.StdModels.StdRow;
 import com.medicode.stdcode.StdModels.StdVersion;
@@ -48,7 +49,14 @@ public class StdService {
     /** 파일 이름의 yyyyMMdd를 기준일로 쓴다 (예: ..._20260831.csv). */
     public static LocalDate dateFromName(String fileName) {
         Matcher m = DATE_IN_NAME.matcher(fileName == null ? "" : fileName);
-        return m.find() ? LocalDate.parse(m.group(1), DateTimeFormatter.BASIC_ISO_DATE) : null;
+        if (!m.find()) {
+            return null;
+        }
+        try {   // uuuu + STRICT: 없는 날짜(예: 20261399)는 null → 기준일을 직접 입력하라고 안내
+            return LocalDate.parse(m.group(1), DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(java.time.format.ResolverStyle.STRICT));
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 
     /** 같은 기준일 판이 있으면 지우고 다시 넣는다 (같은 판을 두 번 넣어도 중복 없음, 재실행 가능). */
@@ -137,6 +145,6 @@ public class StdService {
         if (cur == null || q == null || q.isBlank()) {
             return List.of();
         }
-        return mapper.search(cur.versionId, q.trim(), 200);
+        return mapper.search(cur.versionId, q.trim(), Texts.likeEscape(q.trim()), 200);
     }
 }

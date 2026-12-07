@@ -54,7 +54,7 @@ medicode/
 │     │  └─ web/       화면 컨트롤러 · CSV 내보내기
 │     └─ resources/
 │        ├─ application.yml · application-local.example.yml
-│        ├─ db/migration/V1~V6          (Flyway: 업무 테이블 · Spring Batch · 앱 계정 권한 · 식약처 · 감사 IP · 시연 품목)
+│        ├─ db/migration/V1~V7          (Flyway: 업무 테이블 · Spring Batch · 앱 계정 권한 · 식약처 · 감사 IP · 시연 품목 · 날짜 통일)
 │        ├─ mappers/*.xml               (MyBatis)
 │        └─ templates/ · static/        (Thymeleaf 화면 · CSS · JS)
 ├─ docs/               테스트 가이드 · DB 구조 · 아키텍처 그림 · 팀 산출물(산출물/)
@@ -114,7 +114,7 @@ medicode:
 | 서버 | Spring Boot 4.1.3 · Spring MVC · Spring Security (세션·역할·CSRF) |
 | 화면 | Thymeleaf (+ thymeleaf-extras-springsecurity6) + 약간의 JavaScript (프로토타입 v3B 업무형) |
 | 자동 작업 | Spring Batch JDBC 6.0 (실행 기록·재실행) + 스케줄러 |
-| DB | MariaDB (이 PC는 로컬 12.3·3300 포트, 팀원은 compose.yaml의 11.8) · MyBatis 4.1.0 · Flyway (V1~V6) |
+| DB | MariaDB (이 PC는 로컬 12.3·3300 포트, 팀원은 compose.yaml의 11.8) · MyBatis 4.1.0 · Flyway (V1~V7) |
 | 파일 | Apache POI 5.5.1 (xlsx) · Apache Commons CSV 1.14.1 (cp949) |
 | 외부 API | Spring RestClient (식약처 공급중단·회수 · 심평원 약가기준정보) |
 | 빌드·시험 | Gradle 9.9.3 Wrapper · JUnit 5 + Spring Boot Test · GitHub Actions |

@@ -98,8 +98,7 @@ public class StdCsvLoader {
     }
 
     private static String date(String s) {
-        String v = Texts.clean(s);
-        return v.isEmpty() ? null : Texts.cut(v, 10);
+        return Texts.normDate(s);   // yyyy-MM-dd로 통일, 없는 날짜(11월 31일)는 그 달 마지막 날
     }
 
     /** 헤더 이름으로 열 위치를 찾는다. 판마다 열 이름이 조금씩 달라 앞부분·포함 여부로 찾는다. */
