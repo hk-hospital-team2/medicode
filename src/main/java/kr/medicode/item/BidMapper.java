@@ -31,8 +31,9 @@ public interface BidMapper {
 
     List<BidMergeSource> mergeSources(@Param("year") int year);
 
-    /** 정기 본공고·퇴장방지 공고가 있는 연도(MDC-009) */
-    @Select("SELECT DISTINCT bid_year FROM bid_notice WHERE kind IN ('REGULAR', 'EXIT') ORDER BY bid_year DESC")
+    /** 정기 본공고·퇴장방지 공고가 있는 연도(MDC-009). 시연용 발판 공고(글 번호 DEMO…)는 빼고 */
+    @Select("SELECT DISTINCT bid_year FROM bid_notice WHERE kind IN ('REGULAR', 'EXIT') AND notice_no NOT LIKE 'DEMO%' "
+            + "ORDER BY bid_year DESC")
     List<Integer> regularYears();
 
     /** 그해 정기입찰 목록: 원내코드마다 한 줄(MDC-009). SQL은 BidMapper.xml */

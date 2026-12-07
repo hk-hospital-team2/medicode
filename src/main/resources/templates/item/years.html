@@ -6,12 +6,6 @@
 <div class="shell">
     <nav th:replace="~{fragments/layout :: menu}"></nav>
     <main class="content">
-        <style>
-            .filters { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 16px 0 12px; }
-            .filters a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
-            .filters a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
-            .arrow { color: var(--muted); padding: 0 4px; }
-        </style>
         <div class="page-head">
             <h1>연도별 목록 비교</h1>
             <span class="muted">정기 본공고·퇴장방지 내역서의 원내코드를 두 해 사이에서 맞춰 봅니다(MDC-009).</span>
@@ -66,7 +60,7 @@
                 </a>
             </div>
 
-            <nav class="filters" aria-label="비교 결과">
+            <nav class="tabs" aria-label="비교 결과">
                 <a th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='changed')}"
                    th:attr="aria-current=${tab == 'changed'} ? 'page' : null"
                    th:text="'이어짐 중 보험코드 바뀜 ' + ${changed.size()}">보험코드 바뀜</a>
@@ -90,7 +84,7 @@
                     <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>입찰그룹</th>
                         <th th:text="${d.from} + ' 보험코드'">이전 보험코드</th><th></th><th th:text="${d.to} + ' 보험코드'">다음 보험코드</th></tr></thead>
                     <tbody>
-                    <tr th:each="k : ${rows}" th:classappend="${k.codeChanged()} ? 'warn'">
+                    <tr th:each="k : ${rows}" th:classappend="${tab == 'kept' and k.codeChanged()} ? 'warn'">
                         <td class="code"><a th:href="@{/items(q=${k.hospCode()})}" th:text="${k.hospCode()}">A001</a></td>
                         <td th:text="${k.after.ingredient}">성분</td>
                         <td th:text="${k.after.spec}">규격</td>

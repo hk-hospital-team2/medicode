@@ -3,12 +3,12 @@
 <head th:replace="~{fragments/layout :: head('점검 결과')}"></head>
 <body>
 <style>
-    .filters { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin: .5rem 0; }
+    /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
     table.grid .pick { width: 2rem; text-align: center; }
     table.grid a.propose { display: block; margin-top: .25rem; font-size: 12px; font-family: inherit; white-space: nowrap; }
     table.grid td.handled { min-width: 10rem; }
     table.grid td.handled .note { display: block; max-width: 22rem; white-space: normal; }
-    .handle-panel { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--line, #d0d7de); border-radius: 6px; }
+    .handle-panel { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 6px; }
     .handle-panel .choices { display: flex; gap: 1.25rem; margin-bottom: .5rem; }
     .handle-panel label.block { display: block; margin-bottom: .5rem; }
     .handle-panel textarea { display: block; width: 100%; max-width: 40rem; margin-top: .25rem; }
@@ -87,8 +87,8 @@
                         <option value="EXCEPT" th:selected="${status == 'EXCEPT'}">정상(예외)</option>
                     </select>
                 </label>
-                <label><input type="checkbox" name="urgent" value="true" th:checked="${urgent}"> 우선 검토만</label>
-                <label><input type="checkbox" name="all" value="true" th:checked="${all}"> 해소된 대상도 보기</label>
+                <label class="check"><input type="checkbox" name="urgent" value="true" th:checked="${urgent}"> 우선 검토만</label>
+                <label class="check"><input type="checkbox" name="all" value="true" th:checked="${all}"> 해소된 대상도 보기</label>
                 <button type="submit" class="btn">거르기</button>
                 <a th:if="${status != null or urgent or all}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
                 <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null)}">이 조건 그대로 CSV 내려받기</a>

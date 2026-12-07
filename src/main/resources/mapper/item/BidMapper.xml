@@ -53,6 +53,7 @@
                   JOIN bid_notice n ON n.notice_id = b.notice_id
                  WHERE n.bid_year = #{year}
                    AND n.kind IN ('REGULAR', 'EXIT')
+                   AND n.notice_no NOT LIKE 'DEMO%'          -- 시연용 발판 공고는 해마다 맞춰 볼 대상이 아님
                    AND b.error_reason IS NULL
                    AND b.hosp_code IS NOT NULL) t
          WHERE rn = 1
