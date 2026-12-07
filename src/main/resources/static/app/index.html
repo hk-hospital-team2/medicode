@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>의약품 마스터 점검</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="win">
+  <div class="top"><i class="sp"></i><span id="t-user"></span><span id="t-date"></span></div>
+
+  <div class="toolbar">
+    <button class="b" id="tb-find" title="F3">조회</button>
+    <button class="b" id="tb-reset">초기화</button>
+    <button class="b" id="tb-xls" title="지금 조건 그대로 CSV 파일로 저장">CSV 저장</button>
+    <i class="sep"></i>
+    <span class="fi"><span class="lb">기준판</span><select id="g-ver"></select></span>
+    <i class="sp"></i>
+    <button class="b" id="tb-out">로그아웃</button>
+  </div>
+
+  <div class="mdi" id="mdi" role="tablist">
+    <button role="tab" data-s="home">점검현황</button>
+    <button role="tab" data-s="items">약품마스터 조회</button>
+    <button role="tab" data-s="review">점검대상 관리</button>
+    <button role="tab" data-s="impact">판갱신 비교</button>
+    <button role="tab" data-s="log">처리이력 조회</button>
+    <button role="tab" data-s="base">기준판 관리</button>
+    <button role="tab" data-s="set">설정·계정</button>
+    <button role="tab" data-s="acc">점검 정확도</button>
+  </div>
+
+  <div class="main">
+    <!-- 점검현황 -->
+    <section class="scr" id="s-home">
+      <div style="display:flex;gap:4px">
+        <div class="pn" style="flex:1"><div class="ph">기본 현황</div><div class="pb"><table class="fm" id="h-basic"></table></div></div>
+        <div class="pn" style="flex:1"><div class="ph">판 갱신 현황</div><div class="pb"><table class="fm" id="h-upd"></table></div></div>
+      </div>
+      <div class="gh"><b>점검항목별 현황</b><i class="sp"></i><span style="color:#6B7B8F">줄을 두 번 누르면 그 항목의 약품 목록으로 갑니다. 참고 항목은 합계에서 뺍니다.</span></div>
+      <div class="grid" id="g-home" tabindex="0"></div>
+    </section>
+
+    <!-- 약품마스터 조회 -->
+    <section class="scr" id="s-items">
+      <div class="cond">
+        <span class="fi"><span class="lb">입찰그룹</span><input id="i-g" style="width:110px"></span>
+        <span class="fi"><span class="lb">연결방식</span><select id="i-link"><option value="">전체</option></select></span>
+        <span class="fi"><span class="lb">점검결과</span><select id="i-chk"><option value="">전체</option><option value="ANY">검토 대상 있음</option><option value="NONE">이상 없음</option></select></span>
+        <span class="fi"><span class="lb">퇴장방지</span><select id="i-tj"><option value="">전체</option><option value="Y">Y</option></select></span>
+        <span class="fi"><span class="lb">검색어</span><input id="i-q" style="width:220px" title="원내코드·보험코드 앞자리, 성분명·제품명 일부"></span>
+      </div>
+      <div class="gh"><b>약품 목록</b><i class="sp"></i>
+        <span class="pager"><button class="b sm" id="i-prev">이전</button><button class="b sm" id="i-next">다음</button></span>
+        <span class="cnt"><em id="i-page">1</em> 쪽 · 총 <em id="i-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-items" tabindex="0"></div>
+    </section>
+
+    <!-- 아직 이 화면에 옮기지 않은 탭: 기존 화면으로 안내 -->
+    <section class="scr" id="s-todo">
+      <div class="todo" id="todo-body"></div>
+    </section>
+
+    <!-- 하단 상세 -->
+    <div class="detail off" id="detail">
+      <div class="pn" style="flex:1.15">
+        <div class="ph">약품 정보<i class="sp"></i><span id="d-ver"></span></div>
+        <div class="pb"><table class="fm" id="d-form"></table></div>
+      </div>
+      <div class="pn" style="flex:1">
+        <div class="stab" id="d-tabs" role="tablist"></div>
+        <div class="sbody" id="d-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status">
+    <div class="msg" id="sb-msg">준비</div>
+    <div id="sb-user"></div>
+    <div id="sb-ver"></div>
+    <div id="sb-open"></div>
+    <div id="sb-clock" style="width:130px;text-align:center"></div>
+  </div>
+</div>
+
+<div class="mask" id="mask"><div class="dlg" role="dialog" aria-modal="true"><div class="dt" id="dlg-t">알림</div><div class="db" id="dlg-b"></div><div class="dbt" id="dlg-btn"></div></div></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
