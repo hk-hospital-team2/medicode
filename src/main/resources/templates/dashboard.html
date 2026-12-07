@@ -107,7 +107,7 @@
                     <td class="nowrap" th:text="${m.sourceLabel()}">공급중단</td>
                     <td class="code"><a th:href="@{/items(q=${m.hospCode}, id=${m.itemId}, tab='check')}" th:text="${m.hospCode}">A001</a></td>
                     <td th:text="${m.ingredient}">성분</td>
-                    <td th:text="${m.productName}">제품</td>
+                    <td th:text="${@text.name(m.productName)}">제품</td>
                     <td th:text="${m.reason} ?: '-'">사유</td>
                     <td class="nowrap"><span class="tag" th:classappend="${m.urgent} ? 'danger' : 'ref'" th:text="${m.urgent} ? '우선 검토' : '참고'">우선 검토</span>
                         <span class="note" th:text="${m.open} ? '미처리' : '처리함'">미처리</span></td>

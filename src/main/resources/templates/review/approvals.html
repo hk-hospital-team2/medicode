@@ -103,7 +103,7 @@
                         <tbody>
                         <tr th:each="s : ${detail.newStd}">
                             <td class="code" th:text="${s.stdCode}">0</td>
-                            <td><span th:text="${s.productName}">제품</span><br><span class="note" th:text="${s.company}">업체</span></td>
+                            <td><span th:text="${@text.name(s.productName)}">제품</span><br><span class="note" th:text="${s.company}">업체</span></td>
                             <td th:text="${s.spec}">규격</td>
                             <td class="nowrap" th:text="(${s.cancelDate} ?: '없음') + ' · ' + (${s.transferEndDate} ?: '없음')">없음 · 없음</td>
                         </tr>
@@ -118,7 +118,7 @@
                         <tbody>
                         <tr th:each="s : ${detail.oldStd}">
                             <td class="code" th:text="${s.stdCode}">0</td>
-                            <td><span th:text="${s.productName}">제품</span><br><span class="note" th:text="${s.company}">업체</span></td>
+                            <td><span th:text="${@text.name(s.productName)}">제품</span><br><span class="note" th:text="${s.company}">업체</span></td>
                             <td class="nowrap" th:text="(${s.cancelDate} ?: '없음') + ' · ' + (${s.transferEndDate} ?: '없음')">없음 · 없음</td>
                         </tr>
                         </tbody>

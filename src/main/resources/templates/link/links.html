@@ -87,7 +87,7 @@
                 <td class="code" th:text="${n.insCode} ?: (${n.insCodeRaw} ?: '(빈칸)')">없음</td>
                 <td th:with="u=${candidates[n.itemId]}, b=${u != null ? u.best() : null}">
                     <th:block th:if="${b != null}">
-                        <span class="code" th:text="${b.code}">0</span> <span th:text="${b.productName}">제품</span>
+                        <span class="code" th:text="${b.code}">0</span> <span th:text="${@text.name(b.productName)}">제품</span>
                         <span class="muted" th:text="'(' + ${b.score} + '점)'">(90점)</span>
                         <a th:href="@{/items(q=${n.hospCode}, id=${n.itemId}, tab='link')}"
                            th:text="${u.candidates.size() > 1} ? '후보 ' + ${u.candidates.size()} + '개 보기' : '보기'">후보 보기</a>

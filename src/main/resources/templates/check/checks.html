@@ -6,7 +6,7 @@
     /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
     table.grid .pick { width: 2rem; text-align: center; }
     table.grid a.propose { display: block; margin-top: .25rem; font-size: 12px; font-family: inherit; white-space: nowrap; }
-    table.grid td.handled { min-width: 10rem; }
+    table.grid td.handled { min-width: 7rem; }
     table.grid td.handled .note { display: block; max-width: 22rem; white-space: normal; }
     .handle-panel { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 6px; }
     .handle-panel .choices { display: flex; gap: 1.25rem; margin-bottom: .5rem; }
@@ -120,15 +120,15 @@
             <input type="hidden" name="all" th:if="${all}" value="true">
             <table class="grid">
                 <thead>
-                <tr class="nowrap">
+                <tr>
                     <th th:if="${canHandle}" class="pick">
                         <input type="checkbox" id="pick-all" aria-label="처리할 수 있는 대상 모두 고르기" th:disabled="${handleableCount == 0}">
                     </th>
-                    <th>원내코드</th><th>성분명</th><th>규격</th><th>보험코드</th>
+                    <th>원내코드</th><th style="min-width: 7em">성분명</th><th style="min-width: 5em">규격</th><th>보험코드</th>
                     <th th:if="${rule == 'CHK-003'}">취소일</th>
                     <th th:if="${rule == 'CHK-004'}">양도양수 종료일</th>
                     <th th:if="${rule == 'CHK-003' or rule == 'CHK-004'}">처음 나온 공고</th>
-                    <th th:if="${rule == 'CHK-004'}">후속 제품</th>
+                    <th th:if="${rule == 'CHK-004'}" style="min-width: 9em">후속 제품</th>
                     <th th:if="${rule == 'CHK-004'}">새 보험코드(근거)</th>
                     <th th:if="${rule == 'EXT-001' or rule == 'EXT-002'}">식약처 공지(최근 순)</th>
                     <th th:if="${rule == 'CHK-006'}">공고별 '표준코드' 열 값</th>
@@ -169,13 +169,13 @@
                         </td>
                         <td class="nowrap" th:if="${rule == 'CHK-003'}" th:text="${d['cancelDate']}">2026-01-01</td>
                         <td class="nowrap" th:if="${rule == 'CHK-004'}" th:text="${d['transferEndDate']}">2026-01-01</td>
-                        <td class="nowrap" th:if="${rule == 'CHK-003' or rule == 'CHK-004'}">
-                            <span th:text="${d['noticeDate']}">2026-04-21</span>
+                        <td th:if="${rule == 'CHK-003' or rule == 'CHK-004'}">
+                            <span class="nowrap" th:text="${d['noticeDate']}">2026-04-21</span>
                             <span class="muted code" th:text="${d['noticeNo']}">공고</span>
                         </td>
                         <td th:if="${rule == 'CHK-004'}" th:with="sx=${d['successor']}">
                             <th:block th:if="${sx}">
-                                <span th:text="${sx['productName']}">제품</span>
+                                <span th:text="${@text.name(sx['productName'])}">제품</span>
                                 <span class="muted" th:text="'(' + ${sx['company']} + ')'">(업체)</span><br>
                                 <span class="note">표준코드 <span class="code" th:text="${sx['stdCode']}">0</span>
                                     · 규격 <span th:text="${sx['specMatch']} ? '맞음' : '다름'">맞음</span>
@@ -199,7 +199,7 @@
                         <td th:if="${rule == 'EXT-001' or rule == 'EXT-002'}">
                             <div th:each="n, ns : ${d['notices']}" th:if="${ns.index < 3}">
                                 <span class="nowrap" th:text="${n['date']}">2026-11-27</span>
-                                <span th:text="${n['productName']}">제품</span> <span class="muted" th:text="'(' + ${n['company']} + ')'">(업체)</span>
+                                <span th:text="${@text.name(n['productName'])}">제품</span> <span class="muted" th:text="'(' + ${n['company']} + ')'">(업체)</span>
                                 <span class="note" th:text="${n['reason']}">사유</span>
                                 <span class="note muted" th:text="${n['basis'] == 'SEQ'} ? '품목기준코드로 맞음' : (${n['basis'] == 'CODE'} ? '표준코드로 맞음' : '제품명·업체명으로 맞음')">맞은 근거</span>
                             </div>
@@ -218,7 +218,7 @@
                         </td>
                         <td th:if="${rule == 'CHK-012'}">
                             <span th:text="${d['officialSpec']}">공식 규격</span>
-                            <span class="note" th:text="${d['productName']}">제품명</span>
+                            <span class="note" th:text="${@text.name(d['productName'])}">제품명</span>
                         </td>
                         <td class="nowrap" th:if="${rule == 'CHK-003' or rule == 'CHK-004' or rule == 'EXT-001' or rule == 'EXT-002'}">
                             <span class="tag" th:classappend="${r.priorityFlag == 'URGENT'} ? 'danger' : (${r.priorityFlag == 'SWITCHING'} ? 'ok' : 'ref')"
