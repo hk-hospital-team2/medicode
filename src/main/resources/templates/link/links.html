@@ -59,7 +59,8 @@
             <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>보험코드</th><th>병원 내역서 업체명</th><th>표준코드 업체명</th><th>사유</th></tr></thead>
             <tbody>
             <tr th:each="c : ${checks}">
-                <td class="code" th:text="${c.hospCode}">X</td>
+                <td class="code"><span th:text="${c.hospCode}">X</span>
+                    <span class="tag ref" th:if="${c.demo}">시연용 데이터</span></td>
                 <td th:text="${c.ingredient}">성분</td>
                 <td th:text="${c.spec}">규격</td>
                 <td class="code"><a th:href="@{/std/search(q=${c.insCode})}" th:text="${c.insCode}">000000000</a></td>
@@ -79,7 +80,8 @@
             <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>내역서 '표준코드' 값</th><th>가장 높은 후보(점수)</th></tr></thead>
             <tbody>
             <tr th:each="n : ${nones}">
-                <td class="code" th:text="${n.hospCode}">X</td>
+                <td class="code"><span th:text="${n.hospCode}">X</span>
+                    <span class="tag ref" th:if="${n.demo}">시연용 데이터</span></td>
                 <td th:text="${n.ingredient}">성분</td>
                 <td th:text="${n.spec}">규격</td>
                 <td class="code" th:text="${n.insCode} ?: (${n.insCodeRaw} ?: '(빈칸)')">없음</td>

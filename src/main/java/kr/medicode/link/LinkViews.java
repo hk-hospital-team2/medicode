@@ -49,7 +49,7 @@ public final class LinkViews {
 
     /** '확인 필요'(②-2 업체명 다름·비교 불가) 품목 */
     public record PackCheckRow(Long itemId, String hospCode, String ingredient, String spec, String insCode,
-                               String hospCompany, String stdCompanies, String stdNorms) {
+                               String hospCompany, String stdCompanies, String stdNorms, boolean demo) {
         /** 업체명이 달라서인지, 비교할 수 없어서인지 */
         public String reason() {
             if (CompanyNames.normalize(hospCompany) == null) {
@@ -68,6 +68,6 @@ public final class LinkViews {
 
     /** '연결 없음' 품목. insCodeRaw 는 가장 늦게 올린 공고 행의 '표준코드' 열 원본 값 */
     public record NoneRow(Long itemId, String hospCode, String ingredient, String spec, String insCode,
-                          String insCodeRaw) {
+                          String insCodeRaw, boolean demo) {
     }
 }

@@ -38,7 +38,12 @@
                         WHEN e.STATUS IN ('FAILED', 'STOPPED', 'ABANDONED') THEN FALSE END AS ok,
                    CASE WHEN e.STATUS = 'COMPLETED' THEN CONCAT(FORMAT(v.row_count, 0), '행 (건너뜀 ', v.skipped_count, ')')
                         ELSE LEFT(e.EXIT_CODE, 200) END AS summary,
-                   u.login_id AS actor
+                   u.login_id AS actor,
+                   -- 그 판의 마지막 실행이고 끝나지 않았으면 [다시 실행] 대상(HIST-004)
+                   CASE WHEN e.STATUS &lt;&gt; 'COMPLETED' AND e.JOB_EXECUTION_ID = (
+                             SELECT MAX(e2.JOB_EXECUTION_ID) FROM BATCH_JOB_EXECUTION e2
+                              WHERE e2.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID)
+                        THEN v.version_id END AS rerun_ref
               FROM BATCH_JOB_EXECUTION e
               JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID AND i.JOB_NAME = 'stdCodeLoadJob'
               LEFT JOIN BATCH_JOB_EXECUTION_PARAMS p ON p.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID AND p.PARAMETER_NAME = 'versionId'
@@ -52,6 +57,7 @@
                    r.started_at, r.finished_at,
                    CASE WHEN r.finished_at IS NOT NULL THEN TRUE END,
                    CONCAT('신규 ', r.new_cnt, ' · 유지 ', r.keep_cnt, ' · 재발 ', r.reopen_cnt, ' · 해소 ', r.resolved_cnt),
+                   NULL,
                    NULL
               FROM check_run r
               JOIN std_code_version v ON v.version_id = r.version_id
@@ -63,7 +69,10 @@
                    CASE WHEN f.success THEN CONCAT('공급중단 ', f.supply_total, ' · 회수 ', f.recall_total, ' · 새 공지 ', f.inserted,
                                                   ' · 걸린 품목 ', f.matched_items)
                         ELSE f.message END,
-                   f.requested_by
+                   f.requested_by,
+                   -- 가장 최근 수집이 실패했으면 [다시 수집]
+                   CASE WHEN f.finished_at IS NOT NULL AND NOT f.success
+                         AND f.fetch_id = (SELECT MAX(fetch_id) FROM mfds_fetch) THEN f.fetch_id END
               FROM mfds_fetch f
         ) j
          ORDER BY started_at DESC

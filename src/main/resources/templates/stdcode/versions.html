@@ -47,10 +47,12 @@
                 <td class="num" th:text="${#numbers.formatInteger(v.rowCount, 1, 'COMMA')}">0</td>
                 <td class="num" th:text="${#numbers.formatInteger(v.skippedCount, 1, 'COMMA')}">0</td>
                 <td>
-                    <span class="tag ok" th:if="${v.jobStatus == 'COMPLETED'}">완료</span>
-                    <span class="tag ref" th:if="${v.loading}">적재 중</span>
-                    <span class="tag danger" th:if="${v.failed}" th:text="'실패(' + ${v.jobStatus} + ')'">실패</span>
-                    <span class="tag ref" th:if="${v.jobStatus == null}">작업 기록 없음</span>
+                    <span class="tag" th:classappend="${v.jobStatus == 'COMPLETED'} ? 'ok' : (${v.failed} ? 'danger' : 'ref')"
+                          th:text="${v.statusLabel()}">완료</span>
+                    <form th:if="${v.rerunnable and !loading}" th:action="@{/std/versions/{id}/rerun(id=${v.versionId})}"
+                          method="post" class="inline">
+                        <button type="submit" class="btn small" title="실패한 곳 다음 줄부터 이어서 적재합니다">다시 실행</button>
+                    </form>
                 </td>
                 <td th:text="${v.loadedAt == null ? '-' : #temporals.format(v.loadedAt, 'yyyy-MM-dd HH:mm')}">-</td>
                 <td th:text="${v.loadedBy} ?: '-'">admin1</td>

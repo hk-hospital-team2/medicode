@@ -98,6 +98,11 @@ public class ProposalService {
         return mapper.list(status != null && STATUSES.contains(status) ? status : null);
     }
 
+    /** 연결 변경 CSV(MDC-023): 개수 제한 없이. 모르는 상태 값은 '모두'로 본다 */
+    public List<ProposalRow> exportRows(String status) {
+        return mapper.exportRows(status != null && STATUSES.contains(status) ? status : null);
+    }
+
     /** REVIEW-004: 승인자·관리자 또는 제안자. 승인 전 확인은 지금 현재 판으로 다시 본다 */
     @Transactional(readOnly = true)
     public ProposalDetail detail(long id, boolean decider) {

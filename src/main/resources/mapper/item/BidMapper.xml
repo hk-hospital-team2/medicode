@@ -43,6 +43,23 @@
          ORDER BY n.posted_date, n.notice_id, b.row_no
     </select>
 
+    <!-- 연도별 정기입찰 목록(MDC-009): 정기 본공고·퇴장방지의 정상 행, 원내코드마다 게시일이 늦은 공고 한 줄 -->
+    <select id="yearList" resultType="kr.medicode.item.YearDiff$YearRow">
+        SELECT hosp_code, ins_code, ingredient, spec, bid_group, exit_prevent, notice_no
+          FROM (SELECT b.hosp_code, b.ins_code, b.ingredient, b.spec, b.bid_group, b.is_exit_prevent AS exit_prevent,
+                       n.notice_no,
+                       ROW_NUMBER() OVER (PARTITION BY b.hosp_code ORDER BY n.posted_date DESC, n.notice_id DESC, b.row_no) AS rn
+                  FROM bid_item b
+                  JOIN bid_notice n ON n.notice_id = b.notice_id
+                 WHERE n.bid_year = #{year}
+                   AND n.kind IN ('REGULAR', 'EXIT')
+                   AND n.notice_no NOT LIKE 'DEMO%'          -- 시연용 발판 공고는 해마다 맞춰 볼 대상이 아님
+                   AND b.error_reason IS NULL
+                   AND b.hosp_code IS NOT NULL) t
+         WHERE rn = 1
+         ORDER BY hosp_code
+    </select>
+
     <!-- 원내코드가 이미 있으면 값을 고친다(item_id 는 그대로라 연결·점검 결과가 끊기지 않는다) -->
     <insert id="upsertItems">
         INSERT INTO hospital_item (hosp_code, first_notice_id, appear_count, ins_code, ingredient, spec, form,

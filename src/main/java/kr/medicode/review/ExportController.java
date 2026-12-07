@@ -21,11 +21,13 @@ public class ExportController {
 
     private final ItemService items;
     private final CheckService checks;
+    private final ProposalService proposals;
     private final AuditService audit;
 
-    public ExportController(ItemService items, CheckService checks, AuditService audit) {
+    public ExportController(ItemService items, CheckService checks, ProposalService proposals, AuditService audit) {
         this.items = items;
         this.checks = checks;
+        this.proposals = proposals;
         this.audit = audit;
     }
 
@@ -44,6 +46,28 @@ public class ExportController {
                         CsvExport.text(r.ingredient()), CsvExport.text(r.spec()), CsvExport.text(r.bidGroup()),
                         r.exitPrevent() ? "Y" : "", r.linkLabel(), CsvExport.text(r.productName()),
                         r.checks() == null ? "" : r.checks(), r.urgent() ? "Y" : "", r.demo() ? "Y" : "");
+            }
+        }
+    }
+
+    /**
+     * 연결 변경 목록(MDC-023, 승인함 탭과 같은 조건). 기본은 승인된 변경: 병원 시스템에 옮겨 적을 "이전 코드 → 새 코드" 목록.
+     * 기준 판은 승인할 때 확인한 표준코드 판의 기준일(MDC-029).
+     */
+    @GetMapping("/export/changes.csv")
+    public void changes(@RequestParam(defaultValue = "APPROVED") String status, HttpServletResponse res) throws IOException {
+        var rows = proposals.exportRows("ALL".equals(status) ? null : status);
+        audit.record("CSV_EXPORT", "LINK_PROPOSAL", null, "연결 변경 " + rows.size() + "행 · 상태 " + status);
+        try (CSVPrinter p = CsvExport.open(res, "연결변경_" + status)) {
+            p.printRecord("제안 번호", "상태", "원내코드", "성분명", "규격", "이전 보험코드", "새 보험코드", "근거", "출발 규칙",
+                    "제안자", "제안 시각", "결재자", "결재 시각", "반려 사유", "승인 기준 판", "시연용 데이터");
+            for (ProposalViews.ProposalRow r : rows) {
+                p.printRecord(r.proposalId(), r.statusLabel(), CsvExport.code(r.hospCode()), CsvExport.text(r.ingredient()),
+                        CsvExport.text(r.spec()), CsvExport.code(r.oldInsCode()), CsvExport.code(r.newInsCode()),
+                        CsvExport.text(r.reason()), r.sourceRuleId() == null ? "" : r.sourceRuleId(),
+                        CsvExport.text(r.proposedByName()), r.proposedAt(), CsvExport.text(r.decidedByName()), r.decidedAt(),
+                        CsvExport.text(r.rejectReason()), r.precheckBaseDate() == null ? "" : r.precheckBaseDate(),
+                        r.demo() ? "Y" : "");
             }
         }
     }

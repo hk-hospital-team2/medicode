@@ -33,7 +33,8 @@
         SELECT p.proposal_id, p.item_id, h.hosp_code, h.ingredient, h.spec, h.is_demo AS demo, p.old_ins_code, p.new_ins_code,
                p.reason, p.source_result_id, c.rule_id AS source_rule_id, p.status, p.proposed_by,
                pu.login_id AS proposed_by_login, pu.display_name AS proposed_by_name, p.proposed_at,
-               du.display_name AS decided_by_name, p.decided_at, p.reject_reason, p.precheck_json
+               du.display_name AS decided_by_name, p.decided_at, p.reject_reason, p.precheck_json,
+               JSON_VALUE(p.precheck_json, '$.baseDate') AS precheck_base_date
           FROM link_proposal p
           JOIN hospital_item h ON h.item_id = p.item_id
           JOIN app_user pu ON pu.user_id = p.proposed_by
@@ -54,6 +55,13 @@
                   CASE WHEN p.status = 'PENDING' THEN p.proposal_id END ASC,
                   p.decided_at DESC, p.proposal_id DESC
          LIMIT 500
+    </select>
+
+    <!-- CSV 내보내기(MDC-023): 목록과 같은 상태 조건, 개수 제한 없이 결재 순서대로 -->
+    <select id="exportRows" resultType="kr.medicode.review.ProposalViews$ProposalRow">
+        <include refid="row"/>
+        <where><if test="status != null">p.status = #{status}</if></where>
+         ORDER BY p.decided_at IS NULL, p.decided_at, p.proposal_id
     </select>
 
     <update id="savePrecheck">

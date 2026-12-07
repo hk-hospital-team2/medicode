@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.springframework.web.util.UriComponentsBuilder;
 
+import kr.medicode.audit.AuditViews;
 import kr.medicode.check.CheckViews;
 import kr.medicode.link.LinkMethod;
 
@@ -175,10 +176,10 @@ public final class ItemViews {
         }
     }
 
-    /** 상세(ITEM-003): 병원 정보 ↔ 심평원 정보, 현재·이전 연결, 검토 대상, 이력 */
+    /** 상세(ITEM-003): 병원 정보 ↔ 심평원 정보, 현재·이전 연결, 검토 대상, 이력(공고·제안·처리 기록) */
     public record ItemDetail(HospitalInfo item, LocalDate baseDate, List<StdInfo> std, LinkInfo currentLink,
                              List<LinkInfo> pastLinks, List<CheckInfo> checks, List<ProposalInfo> proposals,
-                             List<NoticeInfo> notices) {
+                             List<NoticeInfo> notices, List<AuditViews.LogRow> audits) {
 
         /** 심평원 정보 첫 행(나란히 보기용). 없으면 null */
         public StdInfo firstStd() {

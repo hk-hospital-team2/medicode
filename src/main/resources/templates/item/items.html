@@ -7,24 +7,12 @@
     <nav th:replace="~{fragments/layout :: menu}"></nav>
     <main class="content" th:with="f=${result.filter}">
         <style>
-            /* 이 화면만: 상세에 병원 ↔ 심평원 두 칸을 나란히 두려고 오른쪽을 넓힌다 */
-            .split.item-split { grid-template-columns: minmax(0, 1fr) 480px; }
-            .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 12px 0; }
-            .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-            .filters label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
-            .filters input[type=search] { width: 320px; }
-            .filters input[type=search], .filters select { padding: 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
-            .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
-            .tabs a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
-            .tabs a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
-            .detail table.grid { font-size: 13px; margin-bottom: 12px; }
-            .detail h3 { font-size: 14px; margin: 14px 0 6px; }
+            /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
             .proposal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-bottom: 8px; }
             .proposal-form input, .proposal-form textarea { padding: 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
             .proposal-form input { width: 160px; font-family: inherit; }
+            .filters input[type=search] { width: 320px; }
             .detail .pair td:first-child, .detail .pair th:first-child { color: var(--muted); white-space: nowrap; }
-            table.grid td a.tag { color: #fff; text-decoration: none; }
-            @media (max-width: 1100px) { .split.item-split { grid-template-columns: 1fr; } }
         </style>
 
         <div class="page-head">
@@ -70,7 +58,7 @@
             <a th:if="${f.any()}" th:href="@{/items}">조건 지우기</a>
         </form>
 
-        <div class="split item-split">
+        <div class="split wide">
             <section class="list" aria-label="품목 목록">
                 <p class="empty" th:if="${result.total == 0}">
                     <th:block th:if="${f.any()}">조건에 맞는 품목이 없습니다. 검색어를 줄이거나 거르기를 풀어 보세요.</th:block>
@@ -335,7 +323,7 @@
                             처리(조치 완료·정상 예외)는 점검 결과 화면에서 규칙 탭을 열고 대상을 골라 합니다.</p>
                     </th:block>
 
-                    <!-- 이력: 공고 등장, 연결 변경 제안 -->
+                    <!-- 이력: 공고 등장, 연결 변경 제안, 처리 기록(감사 이력, MDC-022 ③) -->
                     <th:block th:if="${tab == 'history'}">
                         <h3>나온 공고</h3>
                         <table class="grid">
@@ -366,6 +354,22 @@
                             </tr>
                             </tbody>
                         </table>
+                        <h3>처리 기록</h3>
+                        <p class="note" th:if="${detail.audits.isEmpty()}">이 품목의 검토 대상 처리·연결 변경 제안·승인·반려 기록이 없습니다.</p>
+                        <table class="grid" th:unless="${detail.audits.isEmpty()}">
+                            <thead><tr><th>시각</th><th>처리자</th><th>작업</th><th>내용</th></tr></thead>
+                            <tbody>
+                            <tr th:each="a : ${detail.audits}" th:classappend="${a.warn()} ? 'warn'">
+                                <td class="nowrap" th:text="${#temporals.format(a.occurredAt, 'yyyy-MM-dd HH:mm')}">시각</td>
+                                <td class="nowrap"><span th:text="${a.actorLogin} ?: '-'">staff1</span><br>
+                                    <span class="note" th:text="${a.roleLabel()}">담당자</span></td>
+                                <td class="nowrap" th:text="${a.actionLabel()}">처리</td>
+                                <td th:text="${a.detail} ?: '-'">내용</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <p class="note"><a th:href="@{/history(target=${detail.item.hospCode})}">이력 화면에서 이 원내코드로 모두 보기</a> ·
+                            감사 이력은 고치거나 지울 수 없습니다.</p>
                     </th:block>
                 </th:block>
             </aside>

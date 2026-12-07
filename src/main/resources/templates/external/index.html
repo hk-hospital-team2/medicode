@@ -7,14 +7,10 @@
     <nav th:replace="~{fragments/layout :: menu}"></nav>
     <main class="content">
         <style>
-            /* 이 화면만: 탭, 상태 거르기, 변경 전 → 후 두 칸 */
-            .tabs, .filters { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
-            .tabs a, .filters a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
-            .tabs a[aria-current], .filters a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
+            /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
             .summary { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 0; font-size: 14px; }
             table.grid td.change { min-width: 15rem; }
             table.grid td.change .note { display: block; }
-            .arrow { color: var(--muted); }
         </style>
 
         <div class="page-head">
@@ -81,7 +77,7 @@
                         새 코드로 연결됨 <strong th:text="${s.applied}">0</strong></span>
                 </div>
 
-                <nav class="filters" aria-label="지금 상태">
+                <nav class="tabs" aria-label="지금 상태">
                     <a th:href="@{/external(tab='maker', file=${file})}" th:attr="aria-current=${state == null} ? 'page' : null">모두</a>
                     <a th:each="st : ${ {'TODO','PENDING','APPLIED','NOT_IN_LIST'} }" th:href="@{/external(tab='maker', file=${file}, state=${st})}"
                        th:attr="aria-current=${st == state} ? 'page' : null"
@@ -170,7 +166,7 @@
                 <p class="note">API를 부르지 않고 저장된 공지로만 다시 맞춥니다. 연결 변경을 승인한 뒤에 누르세요(판 변경·공고 병합 뒤에는 자동).</p>
             </form>
 
-            <nav class="filters" aria-label="공지 종류">
+            <nav class="tabs" aria-label="공지 종류">
                 <a th:href="@{/external(tab='mfds')}" th:attr="aria-current=${rule == null} ? 'page' : null">모두</a>
                 <a th:href="@{/external(tab='mfds', state='EXT-001')}" th:attr="aria-current=${rule == 'EXT-001'} ? 'page' : null">공급중단(EXT-001)</a>
                 <a th:href="@{/external(tab='mfds', state='EXT-002')}" th:attr="aria-current=${rule == 'EXT-002'} ? 'page' : null">회수·판매중지(EXT-002)</a>
@@ -198,7 +194,7 @@
                         <td><span th:text="${h.productName}">제품</span> <span class="muted" th:text="'(' + ${h.company} + ')'">(업체)</span>
                             <span class="note" th:text="${h.reason}">사유</span></td>
                         <td class="nowrap"><span class="tag" th:classappend="${h.priorityFlag == 'URGENT'} ? 'danger' : 'ref'" th:text="${h.flagLabel()}">우선 검토</span></td>
-                        <td class="nowrap"><span class="tag" th:classappend="${h.runState == 'REOPEN'} ? 'danger' : 'ref'" th:text="${h.stateLabel()}">신규</span></td>
+                        <td class="nowrap"><span class="tag" th:classappend="${h.runState == 'RESOLVED'} ? 'ok' : (${h.runState == 'REOPEN'} ? 'danger' : 'ref')" th:text="${h.stateLabel()}">신규</span></td>
                         <td class="nowrap" th:text="${h.statusLabel()}">미처리</td>
                     </tr>
                     </tbody>

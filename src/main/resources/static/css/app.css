@@ -28,8 +28,12 @@ button.link { background: none; border: 0; color: inherit; cursor: pointer; text
 table.grid { width: 100%; border-collapse: collapse; background: var(--panel); }
 table.grid th, table.grid td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; }
 table.grid th { background: #eef2f7; }
-.tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 12px; color: #fff; }
+/* 상태 색(MDC-030): 모든 화면에서 같은 뜻으로만 쓴다.
+   danger 빨강 = 바로 봐야 함(우선 검토·재발·실패·반려·없음) / ok 초록 = 끝남·문제없음(해소·완료·승인·반영)
+   ref 회색 = 참고·진행 중·대기(신규·유지·실행 중·시연용 데이터). 색을 안 붙인 태그도 회색으로 보인다. */
+.tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 12px; color: #fff; background: var(--ref); }
 .tag.danger { background: var(--danger); } .tag.ok { background: var(--ok); } .tag.ref { background: var(--ref); }
+a.tag { color: #fff; text-decoration: none; }
 /* 로그인 */
 .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
 .login-box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 28px 32px; width: 360px; }
@@ -60,7 +64,8 @@ button.primary { margin-top: 16px; width: 100%; padding: 10px; background: var(-
 .detail dt { color: var(--muted); }
 .detail dd { margin: 0; word-break: break-all; }
 table.grid.selectable tbody tr:hover { background: #f3f6fa; }
-table.grid tr.selected { background: #e3ecf6; }
+table.grid tr.selected td, table.grid tr[aria-current] td { background: #e3ecf6; }
+table.grid tr.warn td { background: #fdf3f2; }                 /* 눈여겨볼 줄(실패·거부·보험코드 바뀜·놓침) */
 table.grid td a { color: var(--brand); }
 .empty { background: var(--panel); border: 1px dashed var(--line); border-radius: 6px; padding: 16px; }
 .pager { display: flex; gap: 16px; margin-top: 8px; }
@@ -88,3 +93,22 @@ a.card:hover, a.card:focus-visible { border-color: var(--brand); outline: none; 
 .card .stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 6px 0 0; font-size: 12px; }
 .card .stats dt { color: var(--muted); }
 .card .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+/* 탭(화면 안 보기 전환): <nav class="tabs"><a aria-current="page">…</a></nav> */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
+.tabs a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
+.tabs a.tabs-end { margin-left: auto; color: var(--brand); }
+/* 거르기 줄(조건 입력): <form class="filters"><label>이름 <input></label> … */
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 12px 0; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.filters label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
+.filters input, .filters select { padding: 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+/* 넓은 상세(두 칸 나란히 비교하는 화면) */
+.split.wide { grid-template-columns: minmax(0, 1fr) 500px; }
+@media (max-width: 1100px) { .split.wide { grid-template-columns: 1fr; } }
+.detail h3 { font-size: 14px; margin: 14px 0 6px; }
+.detail table.grid { font-size: 13px; margin-bottom: 8px; }
+.arrow { color: var(--muted); padding: 0 4px; }
+.btn.danger { background: var(--danger); }
+table.grid td.detail-text { max-width: 36rem; word-break: break-all; }
+.topbar .base-date { font-size: 12px; opacity: .9; }

@@ -27,10 +27,12 @@ public class BidController {
 
     private final BidUploadService upload;
     private final BidMergeService merge;
+    private final YearCompareService years;
 
-    public BidController(BidUploadService upload, BidMergeService merge) {
+    public BidController(BidUploadService upload, BidMergeService merge, YearCompareService years) {
         this.upload = upload;
         this.merge = merge;
+        this.years = years;
     }
 
     public record MergeRequest(@NotNull Integer year) {
@@ -64,6 +66,27 @@ public class BidController {
     public ResponseEntity<Object> merge(@Valid @RequestBody MergeRequest req) {
         try {
             return ResponseEntity.ok(merge.merge(req.year()));
+        } catch (BidException e) {
+            return error(e);
+        }
+    }
+
+    /**
+     * BID-005 연도별 비교(MDC-009): 200 이어짐·빠짐·신규 수와 목록 / 400 같은 해 / 404 그해 정기 공고 없음.
+     * 비우면 정기 공고가 있는 가장 늦은 두 해를 비교한다.
+     */
+    @GetMapping("/api/bids/year-diff")
+    public ResponseEntity<Object> yearDiff(@RequestParam(required = false) Integer from,
+                                           @RequestParam(required = false) Integer to) {
+        try {
+            int[] pair = YearComparePage.pick(years.years(), from, to);
+            YearDiff d = years.compare(pair[0], pair[1]);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("counts", d.counts());
+            body.put("kept", d.kept());
+            body.put("gone", d.gone());
+            body.put("added", d.added());
+            return ResponseEntity.ok(body);
         } catch (BidException e) {
             return error(e);
         }

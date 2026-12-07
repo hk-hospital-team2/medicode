@@ -30,7 +30,8 @@ public final class ProposalViews {
                               String oldInsCode, String newInsCode, String reason, Long sourceResultId,
                               String sourceRuleId, String status, Long proposedBy, String proposedByLogin,
                               String proposedByName, LocalDateTime proposedAt, String decidedByName,
-                              LocalDateTime decidedAt, String rejectReason, String precheckJson) {
+                              LocalDateTime decidedAt, String rejectReason, String precheckJson,
+                              String precheckBaseDate) {
 
         public String statusLabel() {
             return switch (status) {

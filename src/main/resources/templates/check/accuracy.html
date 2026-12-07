@@ -2,9 +2,6 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('점검 정확도')}"></head>
 <body>
-<style>
-    table.grid tr.miss td { background: #fdf3f2; }
-</style>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <div class="shell">
     <nav th:replace="~{fragments/layout :: menu}"></nav>
@@ -48,7 +45,7 @@
             <table class="grid">
                 <thead><tr><th>원내코드</th><th>시나리오</th><th>정답</th><th>나온 규칙</th><th>결과</th></tr></thead>
                 <tbody>
-                <tr th:each="i : ${r.items}" th:classappend="${!i.ok()} ? 'miss'">
+                <tr th:each="i : ${r.items}" th:classappend="${!i.ok()} ? 'warn'">
                     <td class="code"><span th:text="${i.scenario.code}">ZDEMO-01</span> <span class="tag ref">시연용 데이터</span></td>
                     <td th:text="${i.scenario.title}">시나리오</td>
                     <td class="code" th:text="${i.scenario.expected.isEmpty()} ? '(없음)' : ${#strings.setJoin(i.scenario.expected, ', ')}">-</td>
