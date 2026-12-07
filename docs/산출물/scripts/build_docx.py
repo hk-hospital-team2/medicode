@@ -243,7 +243,93 @@ def build_dev_plan():
     return out
 
 
+# ───────────── 6.3 쿼리 테스트 ─────────────
+# 학원 양식 파일(6.3.쿼리테스트.docx)은 안에 WBS 표가 들어 있어 쓸 수 없음 → 같은 과정 제출본의 목차(1. 문서 정보 ~ 5. 검증/비고)와 표 열을 그대로 따름
+def _font(doc):
+    for name in ("Normal", "Title", "Heading 1", "List Bullet"):
+        st = doc.styles[name]
+        st.font.name = "맑은 고딕"
+        st.element.rPr.rFonts.set(qn("w:eastAsia"), "맑은 고딕")
+        if name in ("Title", "Heading 1"):
+            st.font.color.rgb = RGBColor(0, 0, 0)
+    doc.styles["Normal"].font.size = Pt(9.5)
+
+
+def _table(doc, heads, rows, widths_cm):
+    t = doc.add_table(rows=1, cols=len(heads))
+    t.style = "Table Grid"
+    for i, h in enumerate(heads):
+        set_cell(t.rows[0].cells[i], h, bold=True, size=9)
+        sh = t.rows[0].cells[i]._tc.get_or_add_tcPr()
+        shd = sh.makeelement(qn("w:shd"), {qn("w:val"): "clear", qn("w:fill"): "D9E2F3"})
+        sh.append(shd)
+    for r in rows:
+        cells = t.add_row().cells
+        for i, v in enumerate(r):
+            set_cell(cells[i], str(v), size=8.5, left=len(str(v)) > 14)
+    for row in t.rows:
+        for i, w in enumerate(widths_cm):
+            row.cells[i].width = Cm(w)
+    return t
+
+
+def build_query_test():
+    doc = docx.Document()
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = Cm(29.7), Cm(21.0)          # 가로: 쿼리가 길다
+    sec.left_margin = sec.right_margin = Cm(1.5)
+    sec.top_margin = sec.bottom_margin = Cm(1.5)
+    _font(doc)
+    doc.add_paragraph("쿼리 테스트", style="Title")
+    doc.add_paragraph("1. 문서 정보", style="Heading 1")
+    for line in ("문서명: 쿼리테스트", f"작성자: {D.AUTHOR}", f"작성일: {D.QTEST_DATE}", f"버전: {version('MDC-06.3')}"):
+        doc.add_paragraph("- " + line)
+
+    doc.add_paragraph("2. 테스트 대상 및 쿼리", style="Heading 1")
+    _table(doc, ["쿼리 ID", "테이블", "컬럼", "테스트 쿼리", "설명", "예상 결과"],
+           [(q[0], q[1], q[2], q[3], q[4], q[5]) for q in D.QTEST], [1.4, 2.6, 3.0, 11.5, 4.6, 3.6])
+
+    doc.add_paragraph("3. 테스트 데이터", style="Heading 1")
+    _table(doc, ["데이터셋", "내용", "비고"], [
+        ("심평원 표준코드 2026-08-31 판", "309,889행(현재 판)", "공공데이터포털 15067462, cp949 CSV"),
+        ("심평원 표준코드 2025-10-31 판", "305,522행", "두 판 비교(Q05)"),
+        ("일산병원 2026 입찰 공고", "19건(본공고 1,615 · 퇴장방지 188 · 재입찰·추가), 원내코드 1,859개", "Must 1,803개 = 본공고 + 퇴장방지"),
+        ("일산병원 2025 정기입찰", "본공고 1,570 · 퇴장방지 205행", "연도별 비교(Q22)"),
+        ("식약처 공급중단·회수", "공급중단 1,361 · 회수 960행 → 공지 2,321건", "공공데이터포털 15057899 · 15059114"),
+        ("시연용 데이터", "원내 품목 20개·공고 1건(is_demo)", "실데이터 숫자에서 뺌"),
+        ("환경", "MariaDB 11.8(Docker), 실데이터를 복사한 검증용 DB", "쓰기 시험은 모두 트랜잭션 안에서 하고 되돌림. 앱 계정(medicode_app)은 읽기·쓰기만"),
+    ], [5.5, 10.0, 11.2])
+
+    doc.add_paragraph("4. 실제 테스트 결과", style="Heading 1")
+    _table(doc, ["쿼리 ID", "실행 결과", "비고", "성능/시간"],
+           [(q[0], q[6], D.QNOTE.get(q[0], "예상과 같음"), f"{q[7]:.3f}s") for q in D.QTEST], [1.6, 13.5, 9.6, 2.0])
+
+    doc.add_paragraph("5. 검증/비고", style="Heading 1")
+    notes = [
+        ("std_code", ["UNIQUE(version_id, std_code)로 같은 판 같은 코드 중복이 막힘",
+                      "코드는 문자열(VARCHAR)이라 앞자리 0인 제품코드 3,389개가 그대로 남음(MDC-029)",
+                      "이름 일부 검색은 계산 열 search_text 인덱스로 0.4초, 앱은 건수 세기를 줄여 0.1초 안팎(BUG-03)",
+                      "두 판 비교 15,014개는 SQL 직접 셈과 앱 집계가 같음"]),
+        ("hospital_item · item_link", ["원내코드 UNIQUE 정상, 병합 1,803 / 1,859개",
+                                       "자동 연결 결과가 정답표(① 1,557 · ②-1 66 · ②-2 163 · 없음 17)와 같음",
+                                       "연결 방식은 CHECK로 6가지만 허용"]),
+        ("link_proposal", ["CHECK(decided_by <> proposed_by)로 제안한 사람이 결재하는 값은 DB가 거부(MDC-002). 앱은 그 전에 403"]),
+        ("check_result", ["규칙 번호 FK, (규칙·품목·그룹) UNIQUE, 상태·우선 표시 CHECK 정상",
+                          "1,803개 기준으로 다시 센 점검 숫자가 1,859개 기준 명세서 값과 같음(I-03 해결)"]),
+        ("mfds_notice", ["UNIQUE(source, notice_key) + INSERT IGNORE로 같은 공지를 다시 받아도 0행"]),
+        ("audit_log", ["앱 계정으로 UPDATE·DELETE 하면 트리거가 거부, ALTER는 권한 오류(MDC-022)"]),
+    ]
+    for t, lines in notes:
+        doc.add_paragraph(t + ":")
+        for ln in lines:
+            doc.add_paragraph(ln, style="List Bullet")
+    path = os.path.join(OUT_DIR, "6.3.쿼리테스트.docx")
+    doc.save(path)
+    return path
+
+
 if __name__ == "__main__":
     out, changed = build_req()
     print(f"{os.path.basename(out)}: 바뀐 칸 {len(changed)}개 {changed}")
     print(os.path.basename(build_dev_plan()))
+    print(os.path.basename(build_query_test()))
