@@ -86,8 +86,28 @@ public class CandidateService {
         this.mapper = mapper;
     }
 
-    /** 연결 없음 품목 모두와 후보(현재 판이 없으면 후보 없이) */
+    /** 지난번 계산 결과와 그때의 상태(현재 판·연결·품목·표준코드 행). 상태가 같으면 다시 세지 않는다 */
+    private record Cached(String key, List<Unlinked> value) {
+    }
+
+    private volatile Cached cache;
+
+    /**
+     * 연결 없음 품목 모두와 후보(현재 판이 없으면 후보 없이).
+     * 제품명 LIKE 검색이 현재 판 30만 행을 훑어 3초쯤 걸려서(12-07 리허설), 상태가 그대로면 지난 결과를 쓴다.
+     */
     public List<Unlinked> unlinked() {
+        String key = mapper.stateKey();
+        Cached c = cache;
+        if (c != null && key != null && key.equals(c.key())) {
+            return c.value();
+        }
+        List<Unlinked> value = compute();
+        cache = new Cached(key, value);
+        return value;
+    }
+
+    private List<Unlinked> compute() {
         List<CandidateMapper.Target> items = mapper.unlinked();
         Long v = mapper.currentVersionId();
         if (items.isEmpty() || v == null) {
@@ -108,6 +128,10 @@ public class CandidateService {
 
     /** 품목 하나(연결 없음이 아니면 빈 값) */
     public Optional<Unlinked> of(long itemId) {
+        // 연결된 품목(대부분)은 후보를 셀 필요가 없다. 품목 화면 연결 탭이 매번 3초씩 기다리던 것을 막는다
+        if (mapper.countUnlinked(itemId) == 0) {
+            return Optional.empty();
+        }
         return unlinked().stream().filter(u -> u.item().itemId() == itemId).findFirst();
     }
 

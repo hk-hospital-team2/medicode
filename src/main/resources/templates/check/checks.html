@@ -59,7 +59,7 @@
         <p class="muted" th:with="run=${run}">
             <th:block th:if="${run}">
                 최근 점검 <strong th:text="${#temporals.format(run.startedAt, 'yyyy-MM-dd HH:mm')}">2026-12-06 10:00</strong>
-                (<span th:text="${run.triggerType == 'LOAD'} ? '판 적재' : (${run.triggerType == 'MANUAL'} ? '화면에서 실행' : ${run.triggerType})">판 적재</span>)
+                (<span th:text="${run.triggerType == 'LOAD'} ? '자동(판 적재·판 바꿈·공고 병합)' : (${run.triggerType == 'MANUAL'} ? '화면에서 실행' : (${run.triggerType == 'APPROVE'} ? '연결 변경 승인 직후' : ${run.triggerType}))">판 적재</span>)
                 · 기준 판 <strong th:text="${run.baseDate}">2026-08-31</strong>
                 · 신규 <span th:text="${run.newCnt}">0</span>, 유지 <span th:text="${run.keepCnt}">0</span>,
                 재발 <span th:text="${run.reopenCnt}">0</span>, 해소 <span th:text="${run.resolvedCnt}">0</span>

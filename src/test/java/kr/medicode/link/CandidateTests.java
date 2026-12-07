@@ -34,6 +34,9 @@ class CandidateTests {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    CandidateService service;
+
     @Test
     void normalizesIngredients() {
         assertThat(CandidateService.keys("Sodium chloride 1g")).containsExactly("sodium chloride");
@@ -103,5 +106,44 @@ class CandidateTests {
 
         mvc.perform(get("/api/items/{id}/candidates", 999999999L).with(user("staff1").roles("STAFF")))
                 .andExpect(status().isNotFound());
+    }
+
+    /**
+     * 후보 계산은 현재 판 30만 행을 훑어 3초쯤 걸린다(12-07 리허설). 상태가 그대로면 지난 결과를 다시 쓰고,
+     * 연결이 바뀌면 다시 센다. 이미 연결된 품목은 후보를 세지 않는다(품목 화면 연결 탭이 빨라짐).
+     */
+    @Test
+    void reusesCandidatesUntilLinksChange() {
+        jdbc.update("UPDATE std_code_version SET is_current = FALSE");
+        jdbc.update("INSERT INTO std_code_version (base_date, file_name, row_count, is_current) VALUES ('2093-09-30', 'fake.csv', 1, TRUE)");
+        long v = jdbc.queryForObject("SELECT version_id FROM std_code_version WHERE base_date = '2093-09-30'", Long.class);
+        jdbc.update("""
+                INSERT INTO std_code (version_id, std_code, product_code, product_name, company, company_norm, spec, raw_line) VALUES
+                (?, '8809300000030', '930000003', '가짜염화칼륨주15%', '가짜제약', '가짜제약', '20밀리리터', '가짜 줄')""", v);
+        jdbc.update("INSERT INTO bid_notice (notice_no, posted_date, kind, form_type, bid_year, file_name) "
+                + "VALUES ('T-CACHE', '2093-04-21', 'REGULAR', 'REGULAR', 2093, 'cache.xlsx')");
+        long none1 = item("CACHE01", v, "NONE");
+        long linked = item("CACHE02", v, "PRODUCT");
+
+        List<CandidateService.Unlinked> first = service.unlinked();
+        assertThat(first).extracting(u -> u.item().hospCode()).contains("CACHE01").doesNotContain("CACHE02");
+        assertThat(service.unlinked()).isSameAs(first);                    // 그대로면 다시 세지 않음
+        assertThat(service.of(none1)).isPresent();
+        assertThat(service.of(linked)).isEmpty();                          // 연결된 품목은 후보 없음
+
+        long none2 = item("CACHE03", v, "NONE");                           // 연결 없음 품목이 늘면 다시 셈
+        assertThat(service.unlinked()).isNotSameAs(first)
+                .extracting(u -> u.item().hospCode()).contains("CACHE01", "CACHE03");
+        assertThat(service.of(none2)).isPresent();
+    }
+
+    private long item(String hospCode, long versionId, String method) {
+        jdbc.update("""
+                INSERT INTO hospital_item (hosp_code, first_notice_id, ins_code, ingredient, spec, is_demo)
+                VALUES (?, (SELECT notice_id FROM bid_notice WHERE notice_no = 'T-CACHE'), NULL,
+                        'Potassium chloride 15% 20ml', '20ml/amp', TRUE)""", hospCode);
+        long id = jdbc.queryForObject("SELECT item_id FROM hospital_item WHERE hosp_code = ?", Long.class, hospCode);
+        jdbc.update("INSERT INTO item_link (item_id, version_id, link_method) VALUES (?, ?, ?)", id, versionId, method);
+        return id;
     }
 }
