@@ -15,7 +15,10 @@
 | 6.2 | 테이블 ERD | `6.2.테이블ERD.pptx` | - | 전체 개요 + 주제영역 6개 |
 | 7 | API 명세서 | `7.api명세서.xlsx` | - | 화면·JSON API |
 | 8 | System Architecture | `8.System_Architecture.pptx` | - | 기술 스택·구성도·요청 흐름·개발/배포·시퀀스 3장·패키지 |
+| 6.3 | 쿼리테스트 | `6.3.쿼리테스트.docx` | 1.0 | 쿼리 23개(제약·핵심 조회·속도), 실데이터 복사본에서 실행(12-07) |
 | 11 | 이슈·리스크 관리대장 | `11.이슈리스크관리대장.xlsx` | - | 이슈 · 리스크 · 변경 요청 · 결함 |
+| 12 | 통합테스트 결과 | `12.통합테스트결과.xlsx` | 1.0 | T-01~T-35 실데이터: 통과 34 · 부분 1, 결함 번호 연결 |
+| 13 | 결과보고서 | `13.결과보고서.pptx` | 0.1 | 학원 양식 12장 초안. 팀명·역할·멘토·자체 점수·느낀 점은 "(팀 확인)" 칸으로 남김 |
 
 - 파일에는 학원 양식에 있는 칸만 씁니다(금융 프로젝트 때와 같은 모양). 표지·개요 시트·개정 이력 장은 넣지 않습니다. 개정 이력은 요구사항 명세서의 Revision History에만 있고, 나머지 판 번호는 `meta.py` 와 슬랙에 올리는 파일 이름에만 씁니다.
 - 요구사항 명세서는 팀 공식본 파일 `src/요구사항명세서_v0.2.0.docx` 를 그대로 복사해 판·Revision History·바뀐 칸만 고칩니다. 내용을 바꾸려면 `data.py` 의 `REQ_EDIT` 에 그 칸을 적고 `meta.py` 의 `MDC-02` 에 한 줄 더합니다.
@@ -36,21 +39,21 @@ python build_all.py
 - Python 3 + `pip install openpyxl python-docx python-pptx pillow`
 - 그림: Node.js + `npm install -g @mermaid-js/mermaid-cli@12.0.0`, Chrome (`puppeteer.json` 의 경로)
 - 학원 양식: 받은 양식 파일을 `docs/산출물/_template/` 에 복사(저장소에는 올리지 않음). 다른 곳에 두었으면 `$env:MDC_TEMPLATE_DIR` 로 지정
-  - 필요한 양식: `0.개발예정보고서.docx`(.doc를 Word로 docx 저장) · `2.요구사항명세서.docx` · `3.기능정의서.xlsx` · `4.WBS.xlsx` · `5.화면설계서.pptx` · `6.1.테이블정의서.xlsx` · `6.2.테이블ERD.pptx` · `7.api명세서.xlsx` · `8.System_Architecture.pptx`
+  - 필요한 양식: `0.개발예정보고서.docx`(.doc를 Word로 docx 저장) · `2.요구사항명세서.docx` · `3.기능정의서.xlsx` · `4.WBS.xlsx` · `5.화면설계서.pptx` · `6.1.테이블정의서.xlsx` · `6.2.테이블ERD.pptx` · `7.api명세서.xlsx` · `8.System_Architecture.pptx` · `13.결과보고서.pptx`(결과보고서 양식 pptx)
 
 | 스크립트 | 하는 일 |
 |---|---|
 | `data.py` | 모든 내용(요구사항·기능·화면·테이블·API·WBS·이슈)의 한 곳 |
 | `meta.py` | 문서 ID·판(개정 이력) |
 | `build_diagrams.py` | Mermaid 그림 → `_build/*.mmd`·`*.png` (ERD·구성도·시퀀스·유즈케이스·정보구조도·마인드맵) |
-| `build_xlsx.py` | 2.1 · 3 · 4 · 6.1 · 7 · 11 (ID 빠짐 자동 검사) |
+| `build_xlsx.py` | 2.1 · 3 · 4 · 6.1 · 7 · 11 · 12 (ID 빠짐 자동 검사) |
 | `build_pptx.py` | 5 · 6.2 · 8 |
-| `build_docx.py` | 0 · 2(팀 공식본 파일을 바탕으로) |
+| `build_docx.py` | 0 · 2(팀 공식본 파일을 바탕으로) · 6.3 |
+| `build_report.py` | 13 (화면 그림은 `_build/shots/`, 실데이터 화면에서 집계 부분만 잘라 둔 것) |
 | `build_all.py` | 위를 차례로 + 파일 속성 작성자를 팀 이름으로 |
 | `parse_req_v100.py` | 요구사항 v1.0.0 PDF 글자 → `src/requirements_v1.0.0.json` (원본이 바뀔 때만) |
 | `render.ps1` · `render_xlsx.ps1` | 확인용 그림(PowerPoint·Excel 필요) |
 
 ## 다음 단계
 
-- 2단계(구현·시험): 9 일일보고서, 6.3 쿼리테스트, 12 테스트 케이스
-- 3단계(종료): 12 테스트 결과, 5 화면 캡처로 교체, 10 시연, 13 결과보고서, 15 개발소스, 16 형상관리보고서, 17 기준선 목록
+- 남은 것(사람이 할 일): 10 시연 영상 녹화, 13 결과보고서의 "(팀 확인)" 칸, 15 개발소스 zip·16 형상관리보고서·17 기준선 목록(제출 때 main v1.0.0 기준)

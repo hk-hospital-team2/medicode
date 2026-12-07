@@ -1,4 +1,4 @@
-"""산출물 전부 다시 만들기: 그림 → xlsx → pptx → docx → 파일 속성 정리
+"""산출물 전부 다시 만들기: 그림 → xlsx → pptx → docx → 결과보고서 → 파일 속성 정리
 사용: cd docs/산출물/scripts && python build_all.py
 필요: Python(openpyxl, python-docx, python-pptx, Pillow), Node mmdc(@mermaid-js/mermaid-cli 12), Chrome, _template/ 에 학원 양식"""
 import glob
@@ -51,4 +51,5 @@ if __name__ == "__main__":
     run("build_xlsx.py")
     run("build_pptx.py")
     run("build_docx.py")
+    run("build_report.py")
     clean_props()
