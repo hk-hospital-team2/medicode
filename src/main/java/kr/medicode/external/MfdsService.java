@@ -202,6 +202,12 @@ public class MfdsService {
                 mapper.countHits(MfdsMatcher.RECALL_RULE));
     }
 
+    /** 가장 최근 수집이 실패했으면 그 수집(모든 화면 위 알림용, 한 줄 조회). 다음 수집이 성공하면 사라진다 */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Fetch> lastFailure() {
+        return mapper.lastFetch(false).filter(f -> !f.success());
+    }
+
     @Transactional(readOnly = true)
     public List<Fetch> recentFetches() {
         return mapper.recentFetches(RECENT_FETCHES);

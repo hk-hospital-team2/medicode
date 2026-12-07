@@ -18,10 +18,18 @@ public class GlobalModel {
 
     private final MedicodeProperties properties;
     private final StdSearchService std;
+    private final kr.medicode.external.MfdsService mfds;
 
-    public GlobalModel(MedicodeProperties properties, StdSearchService std) {
+    public GlobalModel(MedicodeProperties properties, StdSearchService std, kr.medicode.external.MfdsService mfds) {
         this.properties = properties;
         this.std = std;
+        this.mfds = mfds;
+    }
+
+    /** 식약처 자동 수집이 마지막에 실패했으면 그 수집(모든 화면 위 알림 띠). 실패가 아니면 null */
+    @ModelAttribute("mfdsFailure")
+    public kr.medicode.external.MfdsViews.Fetch mfdsFailure() {
+        return mfds.lastFailure().orElse(null);
     }
 
     /** 지금 표준코드 판의 기준일. 판이 없으면 null(위 띠에 '판 없음') */

@@ -227,4 +227,26 @@ class DashboardTests {
                 .andExpect(content().string(containsString("<th>담당</th><th>검토</th><th>승인</th>")))
                 .andExpect(content().string(containsString("출력자 <span>staff1</span>")));
     }
+
+    /** 식약처 수집 실패 알림 띠: 마지막 수집이 실패면 모든 화면 위에 까닭과 함께 */
+    @Test
+    void failedMfdsFetchShowsAlertBarUntilNextSuccess() throws Exception {
+        jdbc.update("""
+                INSERT INTO mfds_fetch (trigger_type, started_at, finished_at, success, message)
+                VALUES ('SCHEDULE', '2092-03-02 06:00:00', '2092-03-02 06:00:05', FALSE, '오류 응답 30: SERVICE KEY IS NOT REGISTERED')""");
+        mvc.perform(get("/checks").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(containsString("식약처 공지 수집 실패")))
+                .andExpect(content().string(containsString("SERVICE KEY IS NOT REGISTERED")));
+    }
+
+    /** 실패 뒤 다음 수집이 성공하면 띠가 사라진다(같은 트랜잭션의 MyBatis 캐시를 피하려고 따로 둔다) */
+    @Test
+    void alertBarDisappearsAfterNextSuccess() throws Exception {
+        jdbc.update("""
+                INSERT INTO mfds_fetch (trigger_type, started_at, finished_at, success, message) VALUES
+                  ('SCHEDULE', '2092-03-02 06:00:00', '2092-03-02 06:00:05', FALSE, '오류 응답 30'),
+                  ('MANUAL', '2092-03-02 09:00:00', '2092-03-02 09:01:00', TRUE, NULL)""");
+        mvc.perform(get("/checks").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("식약처 공지 수집 실패"))));
+    }
 }

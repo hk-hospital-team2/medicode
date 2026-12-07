@@ -186,6 +186,11 @@ table.grid td.detail-text { max-width: 36rem; word-break: break-all; }
 .todo strong { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--brand); }
 .todo strong.danger { color: var(--danger); }
 
+/* 식약처 수집 실패 알림 띠: 위쪽 띠 아래 한 줄(빨강 = 바로 봐야 함) */
+.topbar:has(.alert-bar) { flex-wrap: wrap; height: auto; min-height: 40px; padding-bottom: 0; }
+.alert-bar { flex-basis: calc(100% + 32px); margin: 6px -16px 0; padding: 5px 16px; background: var(--danger); color: #fff; font-size: 12px; text-decoration: none; }
+.alert-bar:hover, .alert-bar:focus-visible { text-decoration: underline; }
+
 /* 결재용 출력 머리: 화면에서는 숨기고 인쇄할 때만 */
 .print-head { display: none; }
 .print-meta { font-size: 11px; line-height: 1.5; }
