@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('보고용 요약')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <!-- 부서장·약사위원회 보고용 1쪽 요약. 숫자는 대시보드와 같은 SQL, 이번 주 건수는 감사 이력에서 센다 -->
+        <div class="page-head">
+            <h1>약품 품목 마스터 점검 요약</h1>
+            <span class="muted">
+                <th:block th:if="${d.std != null}">표준코드 <strong class="code" th:text="${d.std.baseDate}">2026-08-31</strong> 판 기준 ·</th:block>
+                <th:block th:if="${d.std == null}">표준코드 판 없음 ·</th:block>
+                원내코드 <span th:text="${#numbers.formatInteger(d.cards.itemCount, 1, 'COMMA')}">0</span>개 ·
+                공식 코드 연결률 <span th:text="${d.cards.linkRate == null ? '—' : d.cards.linkRate + '%'}">—</span>
+            </span>
+            <span class="tag ref" th:if="${d.cards.hasDemo}">시연용 데이터 포함</span>
+        </div>
+
+        <div class="upload">
+            <button type="button" class="btn" onclick="window.print()">인쇄</button>
+            <span class="note">인쇄하면 출력 일시·출력자·기준 판과 결재란(담당·검토·승인)이 위에 붙습니다. <a th:href="@{/}">대시보드로</a></span>
+        </div>
+
+        <h2>이번 주 처리 <span class="muted" th:text="${weekFrom} + '(월) 부터 오늘까지'">2026-12-07(월) 부터</span></h2>
+        <table class="grid">
+            <thead><tr><th>점검 결과 처리</th><th>연결 변경 제안</th><th>승인</th><th>반려</th><th>지금 승인 대기</th><th>미처리 검토 대상</th></tr></thead>
+            <tbody>
+            <tr>
+                <td class="num" th:text="${#numbers.formatInteger(week.handled, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(week.proposed, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(week.approved, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(week.rejected, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(d.cards.pendingProposals, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(d.problemCount, 1, 'COMMA')}">0</td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="note">처리·제안·승인·반려는 감사 이력에 남은 건수입니다(같은 대상을 다시 처리하면 다시 셉니다). 미처리 검토 대상은 CHK-005를 그룹 수로, CHK-012(참고)를 빼고 셉니다.</p>
+
+        <h2>규칙별 검토 대상</h2>
+        <div class="table-scroll">
+            <table class="grid">
+                <thead><tr><th>규칙</th><th>이름</th><th>검토 대상</th><th>미처리</th><th>우선 검토(미처리)</th><th>처리율</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${d.rules}">
+                    <td class="code nowrap" th:text="${r.ruleId}">CHK-001</td>
+                    <td><span th:text="${r.name}">규칙</span>
+                        <span class="tag ref" th:if="${!r.countsInDashboard}">참고</span>
+                        <span class="tag ref" th:if="${r.countByGroup}">그룹 수</span></td>
+                    <td class="num" th:text="${#numbers.formatInteger(r.total, 1, 'COMMA')}">0</td>
+                    <td class="num" th:text="${#numbers.formatInteger(r.openCount, 1, 'COMMA')}">0</td>
+                    <td class="num"><span th:classappend="${r.urgentOpen > 0} ? 'tag danger'" th:text="${#numbers.formatInteger(r.urgentOpen, 1, 'COMMA')}">0</span></td>
+                    <td class="num" th:text="${r.doneRate == null ? '—' : r.doneRate + '%'}">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>오래 걸린 우선 검토 <span class="muted">미처리, 처음 걸린 날이 이른 순 최대 10건</span></h2>
+        <p class="empty" th:if="${aging.isEmpty()}">우선 검토 미처리가 없습니다.</p>
+        <div class="table-scroll" th:unless="${aging.isEmpty()}">
+            <table class="grid">
+                <thead><tr><th>규칙</th><th>원내코드</th><th>성분명</th><th>처음 걸린 날</th><th>경과</th></tr></thead>
+                <tbody>
+                <tr th:each="a : ${aging}">
+                    <td class="code nowrap" th:text="${a.ruleId}">CHK-003</td>
+                    <td class="code"><a th:href="@{/items(q=${a.hospCode}, id=${a.itemId}, tab='check')}" th:text="${a.hospCode}">A001</a></td>
+                    <td th:text="${a.ingredient}">성분</td>
+                    <td class="nowrap" th:text="${#temporals.format(a.firstSeenAt, 'yyyy-MM-dd')}">2026-12-01</td>
+                    <td class="num nowrap" th:text="${a.days()} + '일째'">7일째</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>식약처 공지에 걸린 품목 <span class="muted" th:text="'원내 품목 ' + ${d.mfdsItems} + '개 중 공지 일자 최근 ' + ${d.mfdsAlerts.size()} + '건'">0개</span></h2>
+        <p class="empty" th:if="${d.mfdsAlerts.isEmpty()}">식약처 공급중단·회수 공지에 걸린 원내 품목이 없습니다.</p>
+        <div class="table-scroll" th:unless="${d.mfdsAlerts.isEmpty()}">
+            <table class="grid">
+                <thead><tr><th>공지 일자</th><th>구분</th><th>원내코드</th><th>성분명</th><th>공지 제품</th><th>사유</th><th>검토</th></tr></thead>
+                <tbody>
+                <tr th:each="m : ${d.mfdsAlerts}">
+                    <td class="nowrap" th:text="${m.noticeDate} ?: '-'">2026-11-27</td>
+                    <td class="nowrap" th:text="${m.sourceLabel()}">공급중단</td>
+                    <td class="code" th:text="${m.hospCode}">A001</td>
+                    <td th:text="${m.ingredient}">성분</td>
+                    <td th:text="${@text.name(m.productName)}">제품</td>
+                    <td th:text="${m.reason} ?: '-'">사유</td>
+                    <td class="nowrap"><span class="tag" th:classappend="${m.urgent} ? 'danger' : 'ref'" th:text="${m.urgent} ? '우선 검토' : '참고'">우선 검토</span>
+                        <span class="note" th:text="${m.open} ? '미처리' : '처리함'">미처리</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="note">숫자는 모두 DB에서 바로 센 값입니다. 결과 표기는 '오류'가 아니라 '검토 대상'입니다.</p>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

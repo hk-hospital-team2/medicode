@@ -13,6 +13,7 @@
                 <span th:text="${#numbers.formatInteger(d.std.rowCount, 1, 'COMMA')}">0</span>행
             </span>
             <span class="tag ref" th:if="${d.cards.hasDemo}">시연용 데이터 포함</span>
+            <a th:href="@{/reports/summary}">보고용 요약(인쇄)</a>
         </div>
 
         <!-- ⓪ 역할별 오늘 할 일(주제제안서 6.4): 이미 센 숫자만 다시 보여 주고, 누르면 그 목록으로 간다 -->
@@ -133,7 +134,8 @@
                 <tbody>
                 <tr th:each="m : ${d.mfdsAlerts}">
                     <td class="nowrap" th:text="${m.noticeDate} ?: '-'">2026-11-27</td>
-                    <td class="nowrap" th:text="${m.sourceLabel()}">공급중단</td>
+                    <td class="nowrap"><span th:text="${m.sourceLabel()}">공급중단</span>
+                        <a th:if="${m.ruleId == 'EXT-001'}" th:href="@{/links/alternatives(item=${m.itemId})}">대체 후보</a></td>
                     <td class="code"><a th:href="@{/items(q=${m.hospCode}, id=${m.itemId}, tab='check')}" th:text="${m.hospCode}">A001</a></td>
                     <td th:text="${m.ingredient}">성분</td>
                     <td th:text="${@text.name(m.productName)}">제품</td>
