@@ -67,5 +67,7 @@ class ExportTests {
         assertThat(CsvExport.text("아세트아미노펜")).isEqualTo("아세트아미노펜");
         assertThat(CsvExport.code("012345678")).isEqualTo("=\"012345678\"");
         assertThat(CsvExport.code(null)).isEmpty();
+        assertThat(CsvExport.time(java.time.LocalDateTime.of(2026, 12, 7, 15, 6, 42))).isEqualTo("2026-12-07 15:06:42");
+        assertThat(CsvExport.time(null)).isEmpty();
     }
 }

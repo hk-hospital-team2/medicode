@@ -6,6 +6,8 @@ import java.io.Writer;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -38,6 +40,13 @@ final class CsvExport {
     /** 코드 값: 엑셀에서 글자로 남도록 ="값" */
     static String code(String code) {
         return code == null || code.isEmpty() ? "" : "=\"" + code.replace("\"", "") + "\"";
+    }
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 시각 값: 엑셀이 바로 읽는 2026-12-07 15:06:42 모양(가운데 T 없이) */
+    static String time(LocalDateTime t) {
+        return t == null ? "" : t.format(TIME);
     }
 
     /** 글자 값: 수식처럼 시작하면 ' 를 붙인다 */
