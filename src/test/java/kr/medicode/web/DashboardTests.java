@@ -197,4 +197,25 @@ class DashboardTests {
                 .andExpect(content().string(containsString("아직 병합된 원내 품목이 없습니다")))
                 .andExpect(content().string(containsString("아직 재점검 기록이 없습니다")));
     }
+
+    /** 역할별 오늘 할 일: 담당자는 우선 검토, 승인자는 승인 대기, 관리자는 둘 다와 식약처. 우선 검토는 그 규칙 목록으로 바로 간다 */
+    @Test
+    void todoShowsWhatEachRoleHasToDo() throws Exception {
+        long[] it = setUp();
+        result("CHK-003", it[0], "", "URGENT", "NEW", "OPEN");
+
+        mvc.perform(get("/").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("오늘 할 일")))
+                .andExpect(content().string(containsString("우선 검토 미처리")))
+                .andExpect(content().string(containsString("/checks?rule=CHK-003&amp;urgent=true&amp;status=OPEN")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("다른 승인자가 결재합니다"))));
+        mvc.perform(get("/").with(user("approver1").roles("APPROVER")))
+                .andExpect(content().string(containsString("다른 승인자가 결재합니다")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("우선 검토 미처리"))));
+        mvc.perform(get("/").with(user("admin1").roles("ADMIN")))
+                .andExpect(content().string(containsString("우선 검토 미처리")))
+                .andExpect(content().string(containsString("다른 승인자가 결재합니다")))
+                .andExpect(content().string(containsString("식약처 공지에 걸린 원내 품목")));
+    }
 }

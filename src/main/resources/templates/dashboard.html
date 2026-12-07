@@ -15,6 +15,30 @@
             <span class="tag ref" th:if="${d.cards.hasDemo}">시연용 데이터 포함</span>
         </div>
 
+        <!-- ⓪ 역할별 오늘 할 일(주제제안서 6.4): 이미 센 숫자만 다시 보여 주고, 누르면 그 목록으로 간다 -->
+        <section class="todo" aria-label="오늘 할 일"
+                 th:with="urgent=${#aggregates.sum(d.rules.?[countsInDashboard].![urgentOpen]) ?: 0},
+                          firstUrgent=${d.rules.^[countsInDashboard and urgentOpen > 0]}">
+            <h2>오늘 할 일</h2>
+            <ul>
+                <li sec:authorize="hasAnyRole('STAFF','ADMIN')">
+                    <a th:href="${firstUrgent != null} ? @{/checks(rule=${firstUrgent.ruleId}, urgent=true, status='OPEN')} : @{/checks}">
+                        우선 검토 미처리 <strong th:classappend="${urgent > 0} ? 'danger'" th:text="${#numbers.formatInteger(urgent, 1, 'COMMA')}">0</strong>건</a>
+                    <span class="note">· 미처리 검토 대상 전체 <span th:text="${#numbers.formatInteger(d.problemCount, 1, 'COMMA')}">0</span>건</span>
+                </li>
+                <li sec:authorize="hasAnyRole('APPROVER','ADMIN')">
+                    <a th:href="@{/approvals}">승인 대기 <strong th:classappend="${d.cards.pendingProposals > 0} ? 'danger'"
+                        th:text="${#numbers.formatInteger(d.cards.pendingProposals, 1, 'COMMA')}">0</strong>건</a>
+                    <span class="note">· 본인이 낸 제안은 다른 승인자가 결재합니다</span>
+                </li>
+                <li sec:authorize="hasRole('ADMIN')">
+                    <a th:href="@{/external(tab='mfds')}">식약처 공지에 걸린 원내 품목 <strong
+                        th:text="${#numbers.formatInteger(d.mfdsItems, 1, 'COMMA')}">0</strong>개</a>
+                    <span class="note">· 매일 06:00 자동 수집, 실패하면 바깥 변경 확인에 표시</span>
+                </li>
+            </ul>
+        </section>
+
         <!-- ① 핵심 숫자 5개 -->
         <section class="cards" aria-label="핵심 숫자">
             <div class="card">

@@ -175,6 +175,17 @@ input[type=text], input[type=password], input[type=search], input:not([type]), s
 .btn.danger { background: var(--danger); border-color: var(--danger-text); }
 table.grid td.detail-text { max-width: 36rem; word-break: break-all; }
 
+/* 대시보드 오늘 할 일: 역할별 한 줄씩, 숫자를 누르면 그 목록으로 */
+.todo { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 10px; }
+.todo h2 { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.todo ul { list-style: none; margin: 0; padding: 4px 10px; }
+.todo li { padding: 5px 0; border-bottom: 1px solid var(--line-soft); }
+.todo li:last-child { border-bottom: 0; }
+.todo a { text-decoration: none; color: var(--text); }
+.todo a:hover strong, .todo a:focus-visible strong { text-decoration: underline; }
+.todo strong { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--brand); }
+.todo strong.danger { color: var(--danger); }
+
 /* 인쇄(결재용 출력): 메뉴·위쪽 띠·버튼·거르기 줄은 빼고 제목과 표만. 표 머리는 쪽마다 반복 */
 @media print {
     body { background: #fff; font-size: 11px; }
