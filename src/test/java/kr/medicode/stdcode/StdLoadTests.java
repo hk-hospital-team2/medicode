@@ -157,6 +157,30 @@ class StdLoadTests {
     }
 
     @Test
+    @WithMockUser(username = "admin1", roles = "ADMIN")
+    void excelDamagedCodesStopBeforeSavingAnything() {
+        // 엑셀에서 열었다 저장하면 13자리 코드가 숫자로 바뀌어 뒤 7자리가 0이 된다(8800123456781 → 8800120000000)
+        List<String> lines = new ArrayList<>();
+        lines.add(StdCsvFormatTests.HEADER);
+        for (int i = 0; i < 4; i++) {
+            lines.add(StdCsvFormatTests.line("망가진" + i, "(주)가짜제약", "19990000" + i, "8800120000000", "88001" + i + "0000000",
+                    "", "", "", ""));
+        }
+        lines.add(StdCsvFormatTests.line("정상", "(주)가짜제약", "199900009", "8800123400001", "8800123456781", "", "", "", ""));
+        byte[] damaged = (String.join("\r\n", lines) + "\r\n").getBytes(CP949);
+
+        assertThatThrownBy(() -> service.prepare(new ByteArrayInputStream(damaged), "std_code_20950430.csv", null))
+                .isInstanceOf(StdLoadException.class)
+                .satisfies(e -> {
+                    StdLoadException s = (StdLoadException) e;
+                    assertThat(s.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(s.reasons()).anyMatch(m -> m.contains("5개 중 4개") && m.contains("원본 CSV"));
+                });
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM std_code_version WHERE base_date = '2095-04-30'", Integer.class))
+                .isZero();
+    }
+
+    @Test
     void onlyAdminCanOpenVersionManagement() throws Exception {
         mvc.perform(get("/std/versions").with(user("staff1").roles("STAFF"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/std/versions").with(user("approver1").roles("APPROVER"))).andExpect(status().isForbidden());

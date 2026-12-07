@@ -158,6 +158,36 @@ class StdCompareTests {
                 .satisfies(e -> assertThat(((StdLoadException) e).status()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
+    /**
+     * 해마다 바뀐 양(MDC-003 ⑤): 지난 판을 나중에 올려도 앞뒤 판과 자동으로 비교돼, 기준일 순으로 이웃한 판끼리 이어진다.
+     * 새 판(2094) → 지난 판(2093-01) → 가운데 판(2093-07) 순서로 올린다.
+     */
+    @Test
+    @WithMockUser(username = "admin1", roles = "ADMIN")
+    void olderVersionsLoadedLaterStillChainYearByYear() throws Exception {
+        long newId = load(NEW, NEW_ROWS);
+        long oldId = load(OLD, OLD_ROWS);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM std_compare WHERE from_version_id = ? AND to_version_id = ?",
+                Integer.class, oldId, newId)).isEqualTo(1);                    // 뒤 판과 비교됨
+        assertThat(jdbc.queryForObject("SELECT is_current FROM std_code_version WHERE version_id = ?", Boolean.class, oldId))
+                .isFalse();                                                      // 지난 판은 현재 판이 되지 않음
+
+        long midId = load("2093-07-31", OLD_ROWS);
+        List<StdYearStep> steps = service.yearSteps(loader.versions()).stream()
+                .filter(s -> s.from().baseDate().getYear() >= 2093).toList();
+        assertThat(steps).extracting(s -> s.from().versionId() + ">" + s.to().versionId())
+                .containsExactly(oldId + ">" + midId, midId + ">" + newId);
+        assertThat(steps).allSatisfy(s -> assertThat(s.compare()).isNotNull());
+        assertThat(steps.get(0).compare().changedTotal()).isZero();            // 같은 행
+        assertThat(steps.get(1).compare().changedTotal()).isEqualTo(4);
+        assertThat(steps.get(0).days()).isEqualTo(181);
+
+        mvc.perform(get("/std/versions").with(user("admin1").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("해마다 바뀐 양")))
+                .andExpect(content().string(containsString("2093-07-31 → " + NEW)));
+    }
+
     @Test
     @WithMockUser(username = "admin1", roles = "ADMIN")
     void apiAndScreenShowTheResultForAdminsOnly() throws Exception {

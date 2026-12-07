@@ -124,6 +124,11 @@ public class StdLoadService {
                 throw new StdLoadException(HttpStatus.BAD_REQUEST,
                         "열 이름·개수가 기존 형식과 달라 적재하지 않았습니다.", problems);
             }
+            problems = checkCodes(file);
+            if (!problems.isEmpty()) {
+                Files.deleteIfExists(file);
+                throw new StdLoadException(HttpStatus.BAD_REQUEST, "표준코드 값이 원본과 달라 적재하지 않았습니다.", problems);
+            }
             String name = displayName(originalName);
             mapper.insertVersion(date, name, currentLogin());
             long versionId = mapper.findVersionId(date);
@@ -212,6 +217,7 @@ public class StdLoadService {
             mapper.finishVersion(versionId, skipped);
             // 비교(병원 영향 수)는 현재 판을 바꾸기 전에 한다. 현재 판이 바뀌면 자동 연결(MDC-010)이 연결을 새 판으로 다시 만든다.
             StdCompare compared = compareWithPrevious(versionId, actor);
+            compareWithNext(versionId, actor);
             boolean madeCurrent = activateIfNewest(versionId, ticket.baseDate());
             audit.recordFor(actor, "STD_LOAD_DONE", "STD_VERSION", String.valueOf(versionId),
                     "기준일 " + ticket.baseDate() + ", 넣은 행 " + written + ", 건너뛴 행 " + skipped
@@ -284,11 +290,26 @@ public class StdLoadService {
         }
     }
 
+    /** 바로 뒤 판과도 비교(MDC-003 ⑤, 지난 판을 나중에 올린 때). 실패해도 적재는 끝난 것으로 둔다 */
+    private void compareWithNext(long versionId, String actor) {
+        try {
+            compare.compareWithNext(versionId, actor);
+        } catch (RuntimeException e) {
+            log.warn("적재 뒤 뒤 판과 자동 비교 실패 versionId={}", versionId, e);
+        }
+    }
+
     private static List<String> checkHeader(Path file) throws IOException {
         try (BufferedReader r = Files.newBufferedReader(file, StdCsvLineReader.CP949)) {
             return StdCsvFormat.checkHeader(r.readLine());
         } catch (CharacterCodingException e) {
             return List.of("글자 형식이 cp949가 아닙니다. 심평원에서 받은 파일을 엑셀로 다시 저장하지 말고 그대로 올려 주세요.");
+        }
+    }
+
+    private static List<String> checkCodes(Path file) throws IOException {
+        try (BufferedReader r = Files.newBufferedReader(file, StdCsvLineReader.CP949)) {
+            return StdCsvFormat.checkCodes(r);
         }
     }
 

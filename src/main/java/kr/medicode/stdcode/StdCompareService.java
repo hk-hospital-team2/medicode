@@ -1,5 +1,7 @@
 package kr.medicode.stdcode;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -65,8 +67,38 @@ public class StdCompareService {
         return Optional.of(compare(prev.get(), versionId, actor));
     }
 
+    /**
+     * 적재가 끝난 판을 바로 뒤 기준일 판과 비교한다. 지난 판(예: 2024-10-14)을 나중에 올려도 해마다 바뀐 양이
+     * 끊기지 않게 한다(MDC-003 ⑤). 뒤 판이 없거나 적재가 안 끝났거나 이미 비교했으면 empty.
+     */
+    @Transactional
+    public Optional<StdCompare> compareWithNext(long versionId, String actor) {
+        Optional<Long> next = mapper.findNextVersionId(versionId);
+        if (next.isEmpty() || !"COMPLETED".equals(versions.lastJobStatus(next.get()).orElse(null))
+                || mapper.find(versionId, next.get()).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(compare(versionId, next.get(), actor));
+    }
+
     public List<StdCompare> list() {
         return mapper.list();
+    }
+
+    /**
+     * 해마다 바뀐 양(MDC-003 ⑤): 적재가 끝난 판을 기준일 순으로 놓고 이웃한 두 판마다 비교 결과를 붙인다.
+     * 아직 비교하지 않은 쌍은 compare 가 null.
+     */
+    public List<StdYearStep> yearSteps(List<StdVersionView> all) {
+        List<StdVersionView> done = all.stream().filter(v -> "COMPLETED".equals(v.jobStatus()))
+                .sorted(Comparator.comparing(StdVersionView::baseDate)).toList();
+        List<StdYearStep> out = new ArrayList<>();
+        for (int i = 1; i < done.size(); i++) {
+            StdVersionView a = done.get(i - 1);
+            StdVersionView b = done.get(i);
+            out.add(new StdYearStep(a, b, mapper.find(a.versionId(), b.versionId()).orElse(null)));
+        }
+        return out;
     }
 
     private StdVersion completed(long versionId) {

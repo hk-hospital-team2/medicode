@@ -57,6 +57,7 @@ public class StdVersionController {
         model.addAttribute("versions", versions);
         model.addAttribute("comparable", done);
         model.addAttribute("compares", compareService.list());
+        model.addAttribute("yearSteps", compareService.yearSteps(versions));
         model.addAttribute("loading", service.isRunning() || versions.stream().anyMatch(StdVersionView::loading));
         return "stdcode/versions";
     }
