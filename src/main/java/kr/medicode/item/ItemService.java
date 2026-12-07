@@ -50,7 +50,8 @@ public class ItemService {
     }
 
     public ItemPage list(ItemFilter f, int page) {
-        int safePage = Math.max(page, 1);
+        // 위쪽도 막는다: page=2147483647 이면 (page-1)*100 이 넘쳐 음수 OFFSET → SQL 오류 500
+        int safePage = Math.min(Math.max(page, 1), 1_000_000);
         Long versionId = mapper.currentVersionId().orElse(null);
         LocalDate baseDate = versionId == null ? null : mapper.baseDate(versionId);
         ItemFilter sql = f.q() == null ? f : new ItemFilter(escapeLike(f.q()), f.check(), f.linkMethod(), f.bidGroup(),
