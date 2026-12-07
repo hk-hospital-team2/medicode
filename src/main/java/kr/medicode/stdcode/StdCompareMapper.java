@@ -18,6 +18,9 @@ public interface StdCompareMapper {
 
     int countHospitalAffected(@Param("from") long from, @Param("to") long to);
 
+    /** countHospitalAffected 와 같은 기준의 품목 목록(무엇이 바뀌었는지 함께) */
+    List<StdAffectedItem> listHospitalAffected(@Param("from") long from, @Param("to") long to);
+
     int upsert(@Param("from") long from, @Param("to") long to, @Param("added") int added,
                @Param("removed") int removed, @Param("c") StdCompareCounts counts,
                @Param("hospitalAffected") int hospitalAffected);

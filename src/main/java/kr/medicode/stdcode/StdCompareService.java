@@ -85,6 +85,16 @@ public class StdCompareService {
         return mapper.list();
     }
 
+    /** 비교 한 건의 병원 영향 품목 목록(지금 연결 기준). 없는 비교면 empty. */
+    public Optional<Affected> affected(long compareId) {
+        return mapper.list().stream().filter(c -> c.compareId() == compareId).findFirst()
+                .map(c -> new Affected(c, mapper.listHospitalAffected(c.fromVersionId(), c.toVersionId())));
+    }
+
+    /** 판 관리 화면의 "병원 영향 품목" 목록 */
+    public record Affected(StdCompare compare, List<StdAffectedItem> items) {
+    }
+
     /**
      * 해마다 바뀐 양(MDC-003 ⑤): 적재가 끝난 판을 기준일 순으로 놓고 이웃한 두 판마다 비교 결과를 붙인다.
      * 아직 비교하지 않은 쌍은 compare 가 null.

@@ -32,6 +32,11 @@
                 <div class="value" th:classappend="${d.cards.beforeNoticeCount > 0} ? 'danger'"
                      th:text="${#numbers.formatInteger(d.cards.beforeNoticeCount, 1, 'COMMA')}">0</div>
                 <div class="sub">허가 취소·양도양수 종료 중 우선 검토, 미처리 품목</div>
+                <!-- 두 규칙의 우선 검토·미처리 목록으로 바로 간다(12-07 U-09) -->
+                <div class="sub" th:if="${d.cards.beforeNoticeCount > 0}">
+                    <th:block th:each="r, st : ${d.rules}" th:if="${r.ruleId == 'CHK-003' or r.ruleId == 'CHK-004'}"><a
+                       th:href="@{/checks(rule=${r.ruleId}, urgent=true, status='OPEN')}"
+                       th:text="${r.ruleId} + ' 우선 ' + ${r.urgentOpen}">CHK-003 우선 0</a> </th:block></div>
             </div>
             <a class="card" th:href="@{/checks}">
                 <div class="label">미처리 검토 대상</div>
