@@ -262,6 +262,7 @@ class MakerChangeTests {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/external").param("tab", "mfds").with(user("approver1").roles("APPROVER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("MDC-027")));
+                .andExpect(content().string(containsString("저장된 공급중단 보고")))   // 식약처 탭(MDC-027)
+                .andExpect(content().string(not(containsString("지금 수집"))));   // 수집 버튼은 관리자만
     }
 }
