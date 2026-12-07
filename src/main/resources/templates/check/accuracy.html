@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('점검 정확도')}"></head>
+<body>
+<style>
+    table.grid tr.miss td { background: #fdf3f2; }
+</style>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <div class="page-head">
+            <h1>점검 정확도</h1>
+            <span class="muted">정답을 심어 둔 가상 품목(시연용 데이터)을 지금 점검 규칙에 넣어 규칙마다 맞힌 것·잘못 걸린 것·놓친 것을 셉니다.
+                메모리에서만 계산하므로 병원 품목과 점검 결과는 바뀌지 않습니다.</span>
+        </div>
+        <p><a th:href="@{/checks}">← 점검 결과</a></p>
+
+        <div class="alert" th:if="${report == null}">현재 표준코드 판이 없어 잴 수 없습니다. 표준코드를 먼저 적재하세요.</div>
+
+        <th:block th:if="${report != null}" th:with="r=${report}">
+            <p>
+                기준일 <strong class="code" th:text="${r.version.baseDate}">2026-08-31</strong> 판 ·
+                가상 품목 <strong th:text="${r.items.size()}">0</strong>개 중 정답대로 나온 품목
+                <strong th:text="${r.okItems()}">0</strong>개 ·
+                정탐 <strong th:text="${r.tp()}">0</strong> · 오탐 <strong th:text="${r.fp()}">0</strong> · 미탐 <strong th:text="${r.fn()}">0</strong>
+                <span class="note" th:text="'(' + ${#temporals.format(r.measuredAt, 'yyyy-MM-dd HH:mm:ss')} + ' 측정)'">시각</span>
+            </p>
+            <p class="note" th:each="s : ${r.skipped}" th:text="'만들지 못한 시나리오: ' + ${s}">-</p>
+
+            <h2>규칙별</h2>
+            <table class="grid">
+                <thead><tr><th>규칙</th><th class="num">정탐(TP)</th><th class="num">오탐(FP)</th><th class="num">미탐(FN)</th>
+                    <th class="num">정상(TN)</th><th class="num">정밀도</th><th class="num">재현율</th></tr></thead>
+                <tbody>
+                <tr th:each="x : ${r.rules}">
+                    <td class="code"><a th:href="@{/checks(rule=${x.ruleId})}" th:text="${x.ruleId}">CHK-001</a></td>
+                    <td class="num" th:text="${x.tp}">0</td><td class="num" th:text="${x.fp}">0</td>
+                    <td class="num" th:text="${x.fn}">0</td><td class="num" th:text="${x.tn}">0</td>
+                    <td class="num" th:text="${x.precision()}">-</td><td class="num" th:text="${x.recall()}">-</td>
+                </tr>
+                </tbody>
+            </table>
+            <p class="note">식약처 규칙(EXT-001·002)은 바깥 공지와 대조하므로 가상 품목으로 재현할 수 없어 뺐습니다.
+                정밀도 = 정탐 ÷ (정탐 + 오탐), 재현율 = 정탐 ÷ (정탐 + 미탐).</p>
+
+            <h2>가상 품목별</h2>
+            <table class="grid">
+                <thead><tr><th>원내코드</th><th>시나리오</th><th>정답</th><th>나온 규칙</th><th>결과</th></tr></thead>
+                <tbody>
+                <tr th:each="i : ${r.items}" th:classappend="${!i.ok()} ? 'miss'">
+                    <td class="code"><span th:text="${i.scenario.code}">ZDEMO-01</span> <span class="tag ref">시연용 데이터</span></td>
+                    <td th:text="${i.scenario.title}">시나리오</td>
+                    <td class="code" th:text="${i.scenario.expected.isEmpty()} ? '(없음)' : ${#strings.setJoin(i.scenario.expected, ', ')}">-</td>
+                    <td class="code" th:text="${i.detected.isEmpty()} ? '(없음)' : ${#strings.setJoin(i.detected, ', ')}">-</td>
+                    <td>
+                        <span class="tag ok" th:if="${i.ok()}">맞음</span>
+                        <span class="tag danger" th:unless="${i.ok()}"
+                              th:text="(${i.missed.isEmpty()} ? '' : '놓침 ' + ${#strings.setJoin(i.missed, ', ')} + ' ') + (${i.extra.isEmpty()} ? '' : '더 걸림 ' + ${#strings.setJoin(i.extra, ', ')})">다름</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </th:block>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

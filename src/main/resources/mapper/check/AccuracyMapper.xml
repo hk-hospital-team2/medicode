@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 정확도 측정(MDC-025): 조건에 맞는 실제 제품코드를 골라 가상 품목을 만든다(판이 바뀌어도 같은 시나리오). DB에 쓰지 않는다 -->
+<mapper namespace="kr.medicode.check.AccuracyMapper">
+
+    <select id="picks" resultType="kr.medicode.check.AccuracyMapper$Pick">
+        SELECT product_code AS code, MIN(product_name) AS product_name, MIN(spec) AS spec, MIN(company) AS company,
+               MIN(special_class) AS special_class
+          FROM std_code
+         WHERE version_id = #{versionId} AND product_code IS NOT NULL
+        <!-- 드문 종류는 먼저 후보 제품코드를 좁혀 31만 행을 다 묶지 않는다 -->
+        <if test="kind != 'NORMAL'">
+           AND product_code IN (SELECT p.product_code FROM std_code p
+                                 WHERE p.version_id = #{versionId} AND p.product_code IS NOT NULL
+            <choose>
+                <when test="kind == 'CANCELLED'">AND p.cancel_date IS NOT NULL</when>
+                <when test="kind == 'TRANSFERRED'">AND p.transfer_end_date IS NOT NULL</when>
+                <when test="kind == 'HANOE'">AND p.special_class LIKE '%한외%'</when>
+                <when test="kind == 'HYANG'">AND p.special_class LIKE '%향정%'</when>
+                <otherwise>AND p.special_class LIKE '%마약%'</otherwise>
+            </choose>)
+        </if>
+         GROUP BY product_code
+        HAVING COUNT(DISTINCT spec) = 1
+        <choose>
+            <when test="kind == 'NORMAL'">
+               AND SUM(cancel_date IS NOT NULL) = 0 AND SUM(transfer_end_date IS NOT NULL) = 0
+               AND SUM(COALESCE(special_class, '') &lt;&gt; '') = 0 AND MIN(spec) REGEXP '[0-9]'
+            </when>
+            <when test="kind == 'NARCOTIC'">
+               AND SUM(cancel_date IS NOT NULL) = 0 AND SUM(transfer_end_date IS NOT NULL) = 0
+               AND SUM(special_class LIKE '%마약%' AND special_class NOT LIKE '%한외%') = COUNT(*)
+            </when>
+            <when test="kind == 'HANOE'">
+               AND SUM(cancel_date IS NOT NULL) = 0 AND SUM(transfer_end_date IS NOT NULL) = 0
+               AND SUM(special_class LIKE '%한외%') = COUNT(*)
+            </when>
+            <when test="kind == 'HYANG'">
+               AND SUM(cancel_date IS NOT NULL) = 0 AND SUM(transfer_end_date IS NOT NULL) = 0
+               AND SUM(special_class LIKE '%향정%' AND special_class NOT LIKE '%마약%') = COUNT(*)
+            </when>
+            <when test="kind == 'CANCELLED'">
+               AND SUM(cancel_date IS NULL) = 0
+            </when>
+            <when test="kind == 'TRANSFERRED'">
+               AND SUM(cancel_date IS NOT NULL) = 0
+               AND SUM(transfer_end_date IS NULL OR transfer_end_date &gt; #{baseDate}) = 0
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+         ORDER BY product_code
+         LIMIT #{limit}
+    </select>
+
+    <select id="used" resultType="int">
+        SELECT (SELECT COUNT(*) FROM std_code WHERE version_id = #{versionId} AND product_code = #{code})
+             + (SELECT COUNT(*) FROM std_code WHERE version_id = #{versionId} AND rep9 = #{code})
+             + (SELECT COUNT(*) FROM std_code WHERE version_id = #{versionId} AND std9 = #{code})
+    </select>
+
+    <sql id="cols">
+        s.std_code, s.rep_code, s.product_code, s.item_seq, s.company, s.company_norm, s.product_name, s.spec,
+        s.cancel_date, s.transfer_end_date, s.special_class
+    </sql>
+
+    <select id="rows" resultType="kr.medicode.check.AccuracyMapper$CodeRow">
+        SELECT s.product_code AS code, 'P' AS via, <include refid="cols"/>
+          FROM std_code s WHERE s.version_id = #{versionId}
+           AND s.product_code IN <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        UNION ALL
+        SELECT s.rep9, 'R', <include refid="cols"/>
+          FROM std_code s WHERE s.version_id = #{versionId}
+           AND s.rep9 IN <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        UNION ALL
+        SELECT s.std9, 'S', <include refid="cols"/>
+          FROM std_code s WHERE s.version_id = #{versionId}
+           AND s.std9 IN <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </select>
+</mapper>

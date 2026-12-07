@@ -20,6 +20,7 @@
         <div class="page-head">
             <h1>점검 결과</h1>
             <span class="muted">원내 품목의 보험코드를 현재 표준코드 판과 맞춰 본 검토 대상입니다. 오류 확정이 아니라 담당자가 확인할 목록입니다.</span>
+            <a th:href="@{/checks/accuracy}">점검 정확도 보기</a>
         </div>
 
         <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
