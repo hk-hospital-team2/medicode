@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -85,7 +86,13 @@ public class ProposalService {
             throw new ProposalException(HttpStatus.CONFLICT,
                     "이 품목에는 승인을 기다리는 제안(#" + pending.get() + ")이 있습니다. 결재가 끝난 뒤 다시 제안하세요.");
         }
-        mapper.insert(itemId, item.insCode(), code, why, sourceResultId, me());
+        try {
+            mapper.insert(itemId, item.insCode(), code, why, sourceResultId, me());
+        } catch (DuplicateKeyException e) {
+            // 위 확인과 넣기 사이에 다른 요청이 먼저 넣었다(두 번 누르기 등). uk_link_proposal_pending 이 막는다
+            throw new ProposalException(HttpStatus.CONFLICT,
+                    "이 품목에는 이미 승인을 기다리는 제안이 있습니다. 결재가 끝난 뒤 다시 제안하세요.");
+        }
         long id = mapper.lastInsertId();
         audit.record("PROPOSAL_CREATE", "LINK_PROPOSAL", String.valueOf(id),
                 item.hospCode() + ": " + (item.insCode() == null ? "(없음)" : item.insCode()) + " → " + code + ", 근거: " + why);

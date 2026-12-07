@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -101,7 +102,12 @@ public class BidUploadService {
         int normal = (int) sheet.normalCount();
         int errors = (int) sheet.errorCount();
         String name = displayName(fileName);
-        mapper.insertNotice(no, posted, k, sheet.formType(), name, normal, errors, currentLogin());
+        try {
+            mapper.insertNotice(no, posted, k, sheet.formType(), name, normal, errors, currentLogin());
+        } catch (DuplicateKeyException e) {
+            // [올리기] 두 번 누르기: 위 확인 뒤 다른 요청이 먼저 넣었다(uk_bid_notice_no). 500 대신 같은 409
+            throw new BidException(HttpStatus.CONFLICT, "글 번호 " + no + " 공고는 이미 올렸습니다. 같은 공고는 다시 올릴 수 없습니다.");
+        }
         long noticeId = mapper.findNoticeId(no);
         List<BidRow> rows = sheet.rows();
         for (int i = 0; i < rows.size(); i += CHUNK) {
