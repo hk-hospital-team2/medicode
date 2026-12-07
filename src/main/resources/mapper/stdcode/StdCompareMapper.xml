@@ -109,4 +109,13 @@
          ORDER BY p.base_date DESC
          LIMIT 1
     </select>
+
+    <select id="findNextVersionId" resultType="long">
+        SELECT n.version_id
+          FROM std_code_version v
+          JOIN std_code_version n ON n.base_date &gt; v.base_date
+         WHERE v.version_id = #{versionId}
+         ORDER BY n.base_date
+         LIMIT 1
+    </select>
 </mapper>
