@@ -8,9 +8,9 @@
 
     <insert id="insertIgnore">
         INSERT IGNORE INTO mfds_notice (source, notice_key, item_seq, std_code, product_name, company, reason, report_date,
-                                        raw_json)
+                                        raw_json, first_fetch_id)
         VALUES (#{source}, #{noticeKey}, #{itemSeq}, #{stdCode}, #{productName}, #{company}, #{reason}, #{reportDate},
-                #{rawJson})
+                #{rawJson}, #{fetchId})
     </insert>
 
     <select id="notices" resultType="kr.medicode.external.MfdsViews$StoredRow">
@@ -84,6 +84,25 @@
 
     <select id="recentFetches" resultType="kr.medicode.external.MfdsViews$Fetch">
         SELECT <include refid="fetchCols"/> FROM mfds_fetch ORDER BY fetch_id DESC LIMIT #{limit}
+    </select>
+
+    <!-- 수집마다 대조한 점검 실행의 신규·해소 수(직전 수집과 비교) -->
+    <select id="runCounts" resultType="kr.medicode.external.MfdsViews$RunCount">
+        SELECT run_id, new_cnt, reopen_cnt, resolved_cnt
+          FROM check_run
+         WHERE run_id IN <foreach collection="runIds" item="r" open="(" separator="," close=")">#{r}</foreach>
+    </select>
+
+    <!-- 이 수집에서 처음 저장한 공지. 원내 품목에 걸린 것(지금 해소 안 된 EXT 결과의 근거 공지)을 먼저 -->
+    <select id="newNotices" resultType="kr.medicode.external.MfdsViews$NewNotice">
+        SELECT n.notice_id, n.source, n.report_date, n.product_name, n.company, n.reason,
+               (SELECT GROUP_CONCAT(DISTINCT h.hosp_code ORDER BY h.hosp_code SEPARATOR ', ')
+                  FROM check_result c JOIN hospital_item h ON h.item_id = c.item_id
+                 WHERE c.mfds_notice_id = n.notice_id AND c.run_state &lt;&gt; 'RESOLVED') AS hosp_codes
+          FROM mfds_notice n
+         WHERE n.first_fetch_id = #{fetchId}
+         ORDER BY hosp_codes IS NULL, n.report_date DESC, n.notice_id DESC
+         LIMIT #{limit}
     </select>
 
     <sql id="hitWhere">

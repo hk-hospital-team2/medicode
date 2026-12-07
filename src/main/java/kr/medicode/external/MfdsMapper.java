@@ -20,7 +20,8 @@ public interface MfdsMapper {
     int insertIgnore(@Param("source") String source, @Param("noticeKey") String noticeKey, @Param("itemSeq") String itemSeq,
                      @Param("stdCode") String stdCode, @Param("productName") String productName,
                      @Param("company") String company, @Param("reason") String reason,
-                     @Param("reportDate") LocalDate reportDate, @Param("rawJson") String rawJson);
+                     @Param("reportDate") LocalDate reportDate, @Param("rawJson") String rawJson,
+                     @Param("fetchId") long fetchId);
 
     List<StoredRow> notices();
 
@@ -44,6 +45,10 @@ public interface MfdsMapper {
     Optional<Fetch> lastFetch(@Param("successOnly") boolean successOnly);
 
     List<Fetch> recentFetches(@Param("limit") int limit);
+
+    List<MfdsViews.RunCount> runCounts(@Param("runIds") List<Long> runIds);
+
+    List<MfdsViews.NewNotice> newNotices(@Param("fetchId") long fetchId, @Param("limit") int limit);
 
     /** 해소되지 않은 규칙(EXT-001·002) 원내 품목 수 */
     long countHits(@Param("ruleId") String ruleId);

@@ -24,6 +24,39 @@ public final class MfdsViews {
         }
     }
 
+    /** 수집마다 대조한 점검 실행의 수(check_run) */
+    public record RunCount(long runId, int newCnt, int reopenCnt, int resolvedCnt) {
+    }
+
+    /**
+     * 수집 한 번과 바로 앞 성공 수집의 비교(MDC-027 ① 전날과 비교). 앞 성공 수집이 없거나 이번이 실패면 증감은 null.
+     * newItems·resolvedItems 는 이번 대조에서 새로(재발 포함) 걸린 원내 품목 결과 수와 해소된 수.
+     */
+    public record FetchStep(Fetch fetch, Fetch previous, Integer supplyDelta, Integer recallDelta, Integer newItems,
+                            Integer resolvedItems) {
+
+        public String supplySigned() {
+            return signed(supplyDelta);
+        }
+
+        public String recallSigned() {
+            return signed(recallDelta);
+        }
+
+        static String signed(Integer n) {
+            return n == null ? "-" : (n > 0 ? "+" : "") + String.format("%,d", n);
+        }
+    }
+
+    /** 한 수집에서 처음 저장한 공지와, 지금 그 공지로 걸려 있는 원내코드(없으면 null) */
+    public record NewNotice(long noticeId, String source, LocalDate reportDate, String productName, String company,
+                            String reason, String hospCodes) {
+
+        public String kindLabel() {
+            return "SUPPLY".equals(source) ? "공급중단" : "회수·판매중지";
+        }
+    }
+
     /**
      * 수집 상태(EXT-005). enabled 는 인증 키가 있는가. lastSuccess·lastFetch 는 없으면 null.
      * supplyCount·recallCount 는 저장된 공지 수, supplyItems·recallItems 는 해소되지 않은 EXT-001·002 원내 품목 수.
