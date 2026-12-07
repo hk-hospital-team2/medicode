@@ -105,6 +105,44 @@ class HandleTests {
         return HttpStatus.OK;
     }
 
+    /**
+     * 품목별 이력(MDC-022 ③): 처리하면 품목 상세 이력 탭·API에 그 품목의 처리 기록이 보인다(접속 IP는 안 내보냄).
+     * CHK-001 '코드 대상 아님'(MDC-013 ③): 보험코드가 없는 품목만 한꺼번에 고르는 버튼이 있다.
+     */
+    @Test
+    void itemHistoryShowsHandlingAndChk001OffersNoCodePick() throws Exception {
+        long r = jdbc.queryForObject("SELECT result_id FROM check_result WHERE rule_id = 'CHK-001' AND run_state <> 'RESOLVED' LIMIT 1", Long.class);
+        long itemId = jdbc.queryForObject("SELECT item_id FROM check_result WHERE result_id = ?", Long.class, r);
+        jdbc.update("UPDATE check_result SET cause_value = '없음' WHERE result_id = ?", r);
+
+        mvc.perform(get("/checks").param("rule", "CHK-001"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"pick-no-code\"")))
+                .andExpect(content().string(containsString("data-no-code=\"true\"")));
+        mvc.perform(get("/checks").param("rule", "CHK-003"))
+                .andExpect(content().string(not(containsString("id=\"pick-no-code\""))));
+
+        // 화면에서 누르는 것과 같은 요청으로 처리(처리자가 감사 기록에 남음)
+        mvc.perform(post("/checks/handle").param("ids", String.valueOf(r)).param("status", "EXCEPT")
+                        .param("note", "코드 대상 아님: 조제용 원료").param("rule", "CHK-001")
+                        .with(user("staff1").roles("STAFF")).with(csrf()))
+                .andExpect(redirectedUrl("/checks?rule=CHK-001"));
+        mvc.perform(get("/items").param("id", String.valueOf(itemId)).param("tab", "history"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("처리 기록")))
+                .andExpect(content().string(containsString("점검 결과 처리")))
+                .andExpect(content().string(containsString("코드 대상 아님: 조제용 원료")));
+        mvc.perform(get("/api/items/{id}", itemId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.audits[0].action").value("CHECK_HANDLE"))
+                .andExpect(jsonPath("$.audits[0].actorLogin").value("staff1"))
+                .andExpect(jsonPath("$.audits[0].clientIp").doesNotExist());
+
+        // 무언가 적혀 있는 값(코드 오류일 수 있음)은 '코드 없음'이 아니다
+        assertThat(new kr.medicode.check.CheckViews.ResultRow(1L, "CHK-001", 1L, "", "A03900711", null, null, "NEW", "OPEN",
+                "X", null, null, null, null, false, null, null, null).noCode()).isFalse();
+    }
+
     @Test
     void handleKeepsThroughRecheckAndReopensWhenCauseChanges() {
         long urgent = result("CHK-003", "DEMO14");

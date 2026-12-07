@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import kr.medicode.audit.AuditViews;
 import kr.medicode.item.ItemViews.CheckInfo;
 import kr.medicode.item.ItemViews.HospitalInfo;
 import kr.medicode.item.ItemViews.ItemFilter;
@@ -48,4 +49,7 @@ public interface ItemMapper {
     List<ProposalInfo> proposals(@Param("itemId") long itemId);
 
     List<NoticeInfo> notices(@Param("hospCode") String hospCode);
+
+    /** 이 품목의 검토 대상 처리·연결 변경 제안·승인·반려 감사 기록(MDC-022 ③), 최근 것부터 */
+    List<AuditViews.LogRow> audits(@Param("itemId") long itemId, @Param("limit") int limit);
 }

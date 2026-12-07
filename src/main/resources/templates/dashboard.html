@@ -91,6 +91,31 @@
             </tbody>
         </table>
 
+        <!-- 식약처 공지에 걸린 원내 품목(MDC-027 ③): 사유·일자와 함께 -->
+        <h2>식약처 공지에 걸린 품목</h2>
+        <p class="empty" th:if="${d.mfdsAlerts.isEmpty()}">식약처 공급중단·회수 공지에 걸린 원내 품목이 없습니다.
+            수집하지 않았다면 바깥 변경 확인 화면에서 상태를 봅니다.</p>
+        <th:block th:unless="${d.mfdsAlerts.isEmpty()}">
+            <p>원내 품목 <strong th:text="${#numbers.formatInteger(d.mfdsItems, 1, 'COMMA')}">0</strong>개가 공지에 걸려 있습니다.
+                공지 일자가 최근인 <span th:text="${d.mfdsAlerts.size()}">10</span>건:
+                <a th:href="@{/checks(rule='EXT-001')}">공급중단 목록</a> · <a th:href="@{/checks(rule='EXT-002')}">회수 목록</a></p>
+            <table class="grid">
+                <thead><tr><th>공지 일자</th><th>구분</th><th>원내코드</th><th>성분명</th><th>공지 제품</th><th>사유</th><th>검토</th></tr></thead>
+                <tbody>
+                <tr th:each="m : ${d.mfdsAlerts}">
+                    <td class="nowrap" th:text="${m.noticeDate} ?: '-'">2026-11-27</td>
+                    <td class="nowrap" th:text="${m.sourceLabel()}">공급중단</td>
+                    <td class="code"><a th:href="@{/items(q=${m.hospCode}, id=${m.itemId}, tab='check')}" th:text="${m.hospCode}">A001</a></td>
+                    <td th:text="${m.ingredient}">성분</td>
+                    <td th:text="${m.productName}">제품</td>
+                    <td th:text="${m.reason} ?: '-'">사유</td>
+                    <td class="nowrap"><span class="tag" th:classappend="${m.urgent} ? 'danger' : 'ref'" th:text="${m.urgent} ? '우선 검토' : '참고'">우선 검토</span>
+                        <span class="note" th:text="${m.open} ? '미처리' : '처리함'">미처리</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </th:block>
+
         <!-- ④ 표준코드 판 -->
         <h2>표준코드</h2>
         <p class="empty" th:if="${d.std == null}">아직 적재된 표준코드 판이 없습니다. 관리자가 표준코드 판 관리에서 심평원 CSV를 올립니다.</p>

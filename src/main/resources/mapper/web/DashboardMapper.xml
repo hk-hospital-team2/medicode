@@ -70,4 +70,23 @@
          WHERE v.is_current = TRUE
          LIMIT 1
     </select>
+    <!-- 식약처 공지에 걸린 원내 품목(MDC-027 ③): 해소되지 않은 EXT-001·002, 공지 일자가 최근인 것부터 -->
+    <select id="mfdsAlerts" resultType="kr.medicode.web.MfdsAlert">
+        SELECT h.item_id, h.hosp_code, h.ingredient, c.rule_id, n.report_date AS notice_date,
+               n.product_name, n.reason, (c.priority_flag = 'URGENT') AS urgent, (c.status = 'OPEN') AS open
+          FROM check_result c
+          JOIN hospital_item h ON h.item_id = c.item_id
+          JOIN mfds_notice n ON n.notice_id = c.mfds_notice_id
+         WHERE c.rule_id IN ('EXT-001', 'EXT-002')
+           AND c.run_state &lt;&gt; 'RESOLVED'
+         ORDER BY n.report_date DESC, c.result_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="mfdsItems" resultType="int">
+        SELECT COUNT(DISTINCT c.item_id)
+          FROM check_result c
+         WHERE c.rule_id IN ('EXT-001', 'EXT-002')
+           AND c.run_state &lt;&gt; 'RESOLVED'
+    </select>
 </mapper>
