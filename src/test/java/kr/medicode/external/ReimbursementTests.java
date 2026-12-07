@@ -113,4 +113,26 @@ class ReimbursementTests {
         mvc.perform(get("/api/items/{id}/reimbursement", 999999999L).with(user("staff1").roles("STAFF")))
                 .andExpect(status().isNotFound());
     }
+
+    /** 품목 상세 '급여 여부'는 상한금액을 천 단위 쉼표로, 적용일을 yyyy-MM-dd 로 보여 준다(조회 결과는 버튼 뒤 flash 로 옴) */
+    @Test
+    void detailShowsReadableMoneyAndDate() throws Exception {
+        jdbc.update("INSERT INTO bid_notice (notice_no, posted_date, kind, form_type, bid_year, file_name) "
+                + "VALUES ('T-PAY2', '2026-04-21', 'REGULAR', 'REGULAR', 2026, 'pay-test2.xlsx')");
+        Long notice = jdbc.queryForObject("SELECT notice_id FROM bid_notice WHERE notice_no = 'T-PAY2'", Long.class);
+        jdbc.update("INSERT INTO hospital_item (hosp_code, first_notice_id, ins_code, is_demo) VALUES ('PAY03', ?, '012345678', TRUE)",
+                notice);
+        Long id = jdbc.queryForObject("SELECT item_id FROM hospital_item WHERE hosp_code = 'PAY03'", Long.class);
+        var rows = java.util.List.of(
+                new HiraClient.PayRow("20260601", "급여", "1117646", "시연약", null, null, null, null, null, null, null),
+                new HiraClient.PayRow("20250101", "급여", "1200000", "시연약", null, null, null, null, null, null, null));
+        var pay = new ReimbursementService.Result(id, "PAY03", "012345678", true, "", rows, java.time.LocalDateTime.now(), false);
+
+        String html = mvc.perform(get("/items").param("q", "PAY03").param("id", String.valueOf(id)).param("tab", "basic")
+                        .flashAttr("pay", pay).with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("1,117,646", "2026-06-01", "1,200,000", "2025-01-01")
+                .doesNotContain("1117646", "20260601");
+    }
 }
