@@ -104,7 +104,8 @@
                (SELECT GROUP_CONCAT(DISTINCT s.company ORDER BY s.company SEPARATOR ', ')
                   FROM std_code s WHERE s.version_id = l.version_id AND s.std9 = l.ins_code) AS std_companies,
                (SELECT GROUP_CONCAT(DISTINCT s.company_norm ORDER BY s.company_norm SEPARATOR '|')
-                  FROM std_code s WHERE s.version_id = l.version_id AND s.std9 = l.ins_code) AS std_norms
+                  FROM std_code s WHERE s.version_id = l.version_id AND s.std9 = l.ins_code) AS std_norms,
+               h.is_demo AS demo
           FROM item_link l
           JOIN hospital_item h ON h.item_id = l.item_id
          WHERE l.is_current = TRUE AND l.link_method = 'PACK_CHECK'
@@ -118,7 +119,8 @@
                   JOIN bid_notice n ON n.notice_id = b.notice_id
                  WHERE b.hosp_code = h.hosp_code AND b.error_reason IS NULL
                  ORDER BY n.posted_date DESC, b.bid_item_id DESC
-                 LIMIT 1) AS ins_code_raw
+                 LIMIT 1) AS ins_code_raw,
+               h.is_demo AS demo
           FROM item_link l
           JOIN hospital_item h ON h.item_id = l.item_id
          WHERE l.is_current = TRUE AND l.link_method = 'NONE'

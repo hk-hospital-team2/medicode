@@ -8,10 +8,12 @@
 </head>
 <body>
 
-<!-- 위쪽 띠: 시스템 이름, 가상 병원 표기, 로그인한 사람 -->
+<!-- 위쪽 띠(FN-30): 시스템 이름, 가상 병원 표기, 지금 표준코드 판 기준일, 로그인한 사람 -->
 <header th:fragment="topbar" class="topbar">
     <a class="brand" th:href="@{/}">MediCode</a>
     <span class="hospital" th:text="${hospitalLabel}">가상 병원</span>
+    <span sec:authorize="isAuthenticated()" class="base-date"
+          th:text="${stdBaseDate != null} ? '표준코드 ' + ${stdBaseDate} + ' 판' : '표준코드 판 없음'">표준코드 2026-08-31 판</span>
     <span class="spacer"></span>
     <span sec:authorize="isAuthenticated()" class="who">
         <span sec:authentication="name">user</span>

@@ -85,7 +85,8 @@
             </thead>
             <tbody>
             <tr th:each="n : ${notices}">
-                <td class="code" th:text="${n.noticeNo}">11449</td>
+                <td class="code"><span th:text="${n.noticeNo}">11449</span>
+                    <span class="tag ref" th:if="${#strings.startsWith(n.noticeNo, 'DEMO')}">시연용 데이터</span></td>
                 <td class="nowrap" th:text="${n.postedDate}">2026-04-21</td>
                 <td class="nowrap" th:text="${n.kindLabel}">정기 본공고</td>
                 <td class="nowrap" th:text="${n.formLabel}">정기형</td>

@@ -7,20 +7,11 @@
     <nav th:replace="~{fragments/layout :: menu}"></nav>
     <main class="content">
         <style>
-            /* 이 화면만: 상세에 새 코드 ↔ 지금 코드 심평원 정보를 나란히 두려고 오른쪽을 넓힌다 */
-            .split.approval-split { grid-template-columns: minmax(0, 1fr) 520px; }
-            .filters { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
-            .filters a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
-            .filters a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
-            .filters a.filters-end { margin-left: auto; color: var(--brand); }
-            table.grid tr[aria-current] td { background: #eef4fb; }
-            .detail h3 { font-size: 14px; margin: 14px 0 6px; }
-            .detail table.grid { font-size: 13px; margin-bottom: 8px; }
+            /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
             .prechecks { list-style: none; padding: 0; margin: 0 0 8px; }
             .prechecks li { display: grid; grid-template-columns: 48px 150px 1fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
             .decide { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
             .decide textarea { padding: 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; width: 100%; box-sizing: border-box; }
-            .btn.reject { background: var(--danger); }
         </style>
 
         <div class="page-head">
@@ -42,16 +33,16 @@
                 <a th:each="rule : ${a.remainingRules}" class="code" th:href="@{/checks(rule=${rule})}" th:text="${rule} + ' '">CHK-001</a></th:block>
         </div>
 
-        <nav class="filters" aria-label="제안 상태">
+        <nav class="tabs" aria-label="제안 상태">
             <a th:each="f : ${ {'PENDING','APPROVED','REJECTED','ALL'} }" th:href="@{/approvals(status=${f})}"
                th:attr="aria-current=${f == status} ? 'page' : null"
                th:text="${f == 'PENDING'} ? '승인 대기 ' + ${pendingCount} : (${f == 'APPROVED'} ? '승인' : (${f == 'REJECTED'} ? '반려' : '모두'))">승인 대기</a>
             <!-- MDC-023: 이 탭 그대로 CSV. 승인 탭이면 병원 시스템에 옮겨 적을 '연결 변경 목록'이 된다 -->
-            <a class="filters-end" th:href="@{/export/changes.csv(status=${status})}"
+            <a class="tabs-end" th:href="@{/export/changes.csv(status=${status})}"
                th:text="${status == 'APPROVED'} ? '승인된 변경 CSV 내려받기' : '이 목록 CSV 내려받기'">CSV 내려받기</a>
         </nav>
 
-        <div class="split approval-split">
+        <div class="split wide">
             <section aria-label="제안 목록">
                 <p class="empty" th:if="${rows.isEmpty()}"
                    th:text="${status == 'PENDING'} ? '승인을 기다리는 제안이 없습니다. 담당자가 품목 마스터의 연결 탭에서 제안합니다.' : '해당하는 제안이 없습니다.'">없음</p>
@@ -146,7 +137,7 @@
                                 <label>반려 사유(필수, 500자까지)
                                     <textarea name="reason" rows="2" maxlength="500" required th:text="${draftReject}"></textarea>
                                 </label>
-                                <button type="submit" class="btn reject">반려</button>
+                                <button type="submit" class="btn danger">반려</button>
                             </form>
                         </div>
                     </th:block>
