@@ -1,0 +1,109 @@
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+
+spring:
+  application:
+    name: medicode-backend
+  datasource:
+    # 금융프로젝트와 같은 로컬 MariaDB(3300 포트). 앱은 권한을 줄인 앱 계정으로 접속한다 (MDC-022).
+    url: ${DB_URL:jdbc:mariadb://127.0.0.1:3300/medicode?connectTimeout=3000}
+    username: ${DB_APP_USERNAME:medicode_app}
+    password: ${DB_APP_PASSWORD:}
+    driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 0
+      connection-timeout: 5000
+  flyway:
+    # 테이블을 만들고 고치는 일은 관리 계정이 한다. 앱 계정과 권한은 V3__app_account.sql이 만든다.
+    enabled: true
+    locations: classpath:db/migration
+    url: ${DB_ADMIN_URL:jdbc:mariadb://127.0.0.1:3300/medicode?createDatabaseIfNotExist=true&connectTimeout=3000}
+    user: ${DB_ADMIN_USERNAME:root}
+    password: ${DB_ADMIN_PASSWORD:}
+    placeholders:
+      app_user: ${DB_APP_USERNAME:medicode_app}
+      app_password: ${DB_APP_PASSWORD:}
+  batch:
+    # Spring Batch JDBC: 테이블은 Flyway(V2)가 만들고, 앱 시작 때 작업을 자동 실행하지 않는다.
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
+  docker:
+    compose:
+      # MariaDB를 Docker로 띄우는 팀원은 application-local.yml에서 true로 바꾼다 (이 PC는 로컬 MariaDB).
+      enabled: false
+      file: ../compose.yaml
+  servlet:
+    multipart:
+      max-file-size: 120MB
+      max-request-size: 130MB
+  thymeleaf:
+    cache: false
+  config:
+    import:
+      - optional:classpath:application-local.yml
+
+mybatis:
+  mapper-locations: classpath:mappers/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 120
+
+medicode:
+  # 처음 실행 때 만드는 시연 계정 (담당자 · 승인자 · 관리자). 비밀번호는 저장소에 두지 않고
+  # application-local.yml의 medicode.seed.password(또는 환경 변수 SEED_PASSWORD)에 넣는다.
+  seed:
+    password: ${SEED_PASSWORD:}
+  # 로그인 실패 제한 (요구사항 MDC-001)
+  login-limit:
+    max-failures: 5
+    lock-minutes: 10
+  # "샘플 일괄 적재"가 읽는 폴더 (심평원 표준코드 CSV · 입찰 내역서 · 제조사변경 안내)
+  sample-dir: ${MEDICODE_SAMPLE_DIR:../data}
+  # 업로드 파일을 자동 작업(Spring Batch)에 넘기기 전에 잠시 보관하는 폴더 (재실행 때 다시 읽음)
+  upload-dir: ${MEDICODE_UPLOAD_DIR:../uploads}
+  # 심평원 약가기준정보조회서비스 (data.go.kr 15054445, MDC-026 급여 여부 조회). 품목 하나를 고를 때만 호출한다.
+  # 키가 비어 있으면 medicode.mfds.service-key(같은 공공데이터포털 키)를 쓴다. 이 API도 포털에서 활용신청을 따로 해야 한다.
+  hira:
+    service-key: ""
+    url: https://apis.data.go.kr/B551182/dgamtCrtrInfoService1.2/getDgamtList
+    cache-minutes: 10
+  # 식약처 공급중단·회수 (공공데이터포털). API 키는 application-local.yml에만 넣는다.
+  mfds:
+    service-key: ""
+    cron: "0 0 6 * * *"
+    endpoints:
+      # 식품의약품안전처_의약품 생산수입공급중단정보 (data.go.kr 15057899) — 코드 검색 불가, 전체를 받아 대조
+      - kind: 공급중단
+        url: https://apis.data.go.kr/1471000/MdcinPrdctnIncmeSuplyService2/getMdcinPrdctnIncmeSuplyList
+        list-path: body.items
+        match-order: item-seq,std-code,name
+        fields:
+          key: SUSPEND_REPORT_SEQ
+          item-seq: ITEM_SEQ
+          std-code: EDI_CODE
+          item-name: ITEM_NAME
+          company: ENTP_NAME
+          reason: SUSPEND_REASON
+          date: SUSPEND_DATE
+      # 식품의약품안전처_의약품 회수·판매중지 정보 (data.go.kr 15059114)
+      - kind: 회수
+        url: https://apis.data.go.kr/1471000/MdcinRtrvlSleStpgeInfoService05/getMdcinRtrvlSleStpgelList05
+        list-path: body.items
+        match-order: std-code,item-seq
+        fields:
+          key: ""
+          item-seq: ITEM_SEQ
+          std-code: STD_CD
+          item-name: PRDUCT
+          company: ENTRPS
+          reason: RTRVL_RESN
+          date: RECALL_COMMAND_DATE

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('연도별 비교')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main page">
+            <div class="ph"><div><h2>연도별 목록 비교</h2></div></div>
+            <div class="note w" style="margin-bottom:8px">해마다 적재한 공고의 원내코드를 비교합니다. 다른 연도의 공고(예: 2025 정기입찰)를 공고 적재에서 올리면 이어짐·빠짐·신규가 계산됩니다.
+                일산병원은 제조사가 바뀌면 원내코드를 새로 만듭니다 (예: XMAZM → XMAZM-1).</div>
+            <div class="box">
+                <div class="bh">연도별 원내코드</div>
+                <div class="bb" style="padding:0">
+                    <table class="t">
+                        <thead><tr><th>연도</th><th class="n">원내코드</th><th>비교 대상</th><th class="n">이어진 코드</th><th class="n">그중 보험코드 바뀜</th><th class="n">빠진 코드</th><th class="n">새로 들어온 코드</th></tr></thead>
+                        <tbody>
+                        <tr th:each="d : ${diffs}">
+                            <td th:text="${d.year}">연도</td><td class="n" th:text="${#numbers.formatInteger(d.total, 1, 'COMMA')}">0</td>
+                            <td th:text="${d.prevYear != null} ? ${d.prevYear} + ' → ' + ${d.year} : '-'">-</td>
+                            <td class="n" th:text="${d.prevYear != null} ? ${d.kept} : '-'">0</td>
+                            <td class="n" th:text="${d.prevYear != null} ? ${d.keptCodeChanged} : '-'">0</td>
+                            <td class="n" th:text="${d.prevYear != null} ? ${d.removed} : '-'">0</td>
+                            <td class="n" th:text="${d.prevYear != null} ? ${d.added} : '-'">0</td>
+                        </tr>
+                        <tr th:if="${diffs.isEmpty()}"><td colspan="7" class="empty">공고가 없습니다.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p class="note" th:if="${diffs.size() == 1}">지금은 한 해 공고만 있어 비교할 수 없습니다. (팀 대조 결과 참고: 2025→2026 이어짐 1,646 · 빠짐 129 · 신규 157)</p>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

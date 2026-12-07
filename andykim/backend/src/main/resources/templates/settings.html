@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('설정')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main page">
+            <div class="ph"><div><h2>설정</h2></div></div>
+            <div class="box">
+                <div class="bh">운영 규칙 <small>2026-12-01 팀 결정 · 서버에서도 같은 규칙으로 확인합니다</small></div>
+                <div class="bb" style="padding:0">
+                    <table class="t"><tbody>
+                    <tr><td style="width:220px">제안자·승인자 분리</td><td><span class="tag g">항상 적용</span> 본인이 제안한 건은 승인·반려할 수 없습니다. 끌 수 없습니다.</td></tr>
+                    <tr><td>표준코드 적재 후 재점검</td><td><span class="tag g">자동 실행</span> 적재가 끝나면 전체 규칙을 다시 실행하고 신규·유지·재발·해소로 기록합니다.</td></tr>
+                    <tr><td>대시보드 문제 건수</td><td>CHK-001·002·003·004·005·006·010 미처리 (CHK-005는 그룹 수, CHK-012 참고·식약처는 제외)</td></tr>
+                    <tr><td>승인 후 반영</td><td>원내코드의 현재 연결만 바꾸고 공고 원본은 고치지 않습니다. 이전 연결은 폐기로 보존합니다.</td></tr>
+                    <tr><td>로그인 실패 제한</td><td>같은 아이디로 5회 실패하면 10분 동안 잠급니다 (application.yml에서 변경).</td></tr>
+                    </tbody></table>
+                </div>
+            </div>
+            <div class="box">
+                <div class="bh">이번 범위에서 제외한 점검 <small>일산병원 데이터에 해당 항목이 없음</small></div>
+                <div class="bb" style="padding:0">
+                    <table class="t">
+                        <thead><tr><th>규칙</th><th>제외 이유</th><th>대안</th></tr></thead>
+                        <tbody>
+                        <tr><td>CHK-007 포장 수량</td><td>포장 수량 열 없음(계약단위만 있음)</td><td>가상 데이터로만 시연</td></tr>
+                        <tr><td>CHK-001 13자리 체크디지트</td><td>13자리 표준코드 0건</td><td>9자리 형식 검사로 대체</td></tr>
+                        <tr><td>CHK-010 향정 표시</td><td>향정 구분 열 없음</td><td>마약(입찰그룹)만 점검</td></tr>
+                        <tr><td>포장 단위 선택</td><td>포장 정보 없음</td><td>대표코드(제품) 수준까지 연결</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="box">
+                <div class="bh">자동 작업 실행 기록</div>
+                <div class="bb" style="padding:0" th:insert="~{fragments/jobs :: table}"></div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

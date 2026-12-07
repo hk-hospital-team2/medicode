@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('식약처 수집')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main page">
+            <div class="ph"><div><h2>식약처 공급중단 · 회수 수집</h2></div>
+                <div class="act">
+                    <form th:action="@{/admin/mfds-run}" method="post"><button class="btn p" type="submit" th:disabled="${!me.isAdmin()}">지금 수집</button></form>
+                </div>
+            </div>
+            <div class="note w" style="margin-bottom:8px" th:if="${!hasKey}">
+                API 키가 없어 수집을 건너뜁니다. <span class="mono">backend/src/main/resources/application-local.yml</span>의
+                <span class="mono">medicode.mfds.service-key</span>에 공공데이터포털 일반 인증키를 넣고 서버를 다시 시작하세요.</div>
+            <div class="grid2">
+                <div class="box">
+                    <div class="bh">수집 설정</div>
+                    <div class="bb">
+                        <div class="fg" style="grid-template-columns:110px 1fr">
+                            <label>API 키</label><div class="v" th:text="${hasKey} ? '설정됨' : '없음'">-</div>
+                            <label>실행 주기</label><div class="v mono" th:text="${cron} + ' (매일 06:00)'">-</div>
+                            <th:block th:each="e : ${endpoints}">
+                                <label th:text="${e.kind} + ' 주소'">주소</label>
+                                <div class="v mono" th:classappend="${e.url == null or e.url == ''} ? 'bad'" th:text="${e.url == null or e.url == ''} ? '미설정 (application.yml)' : ${e.url}">-</div>
+                            </th:block>
+                            <label>마지막 성공</label><div class="v" th:text="${lastOk != null} ? ${#temporals.format(lastOk.finishedAt, 'yyyy-MM-dd HH:mm')} + ' · ' + ${lastOk.message} : '없음'">-</div>
+                            <label>최근 실행</label><div class="v" th:text="${last != null} ? ${last.status} + ' · ' + ${last.message} : '없음'">-</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="box">
+                    <div class="bh">대조 방식</div>
+                    <div class="bb note">
+                        ① 품목기준코드가 같은 원내 품목 → ② 표준코드(대표코드) → ③ 제품명·업체명이 같은 품목 순서로 대조합니다.<br>
+                        대조된 품목은 점검 작업의 "식약처 공급중단·회수" 목록과 품목 상세에 사유·일자와 함께 나오며, 조치 완료·정상(예외)으로 처리합니다.<br>
+                        수집에 실패하면 마지막 성공 시각을 남기고 다음 실행에서 다시 수집합니다.
+                    </div>
+                </div>
+            </div>
+            <div class="box">
+                <div class="bh">수집한 공지 <small th:text="'전체 ' + ${total} + '건 · 최근 200건'">-</small></div>
+                <div class="bb" style="padding:0"><div class="scroll">
+                    <table class="t">
+                        <thead><tr><th>종류</th><th>일자</th><th>품목기준코드</th><th>제품명</th><th>업체</th><th>사유</th><th class="n">대조 품목</th></tr></thead>
+                        <tbody>
+                        <tr th:each="n : ${notices}">
+                            <td th:text="${n.kind}">종류</td><td class="mono" th:text="${n.noticeDate}">일자</td><td class="mono" th:text="${n.itemSeq}">품목</td>
+                            <td th:text="${n.itemName}">제품</td><td th:text="${n.company}">업체</td><td th:text="${n.reason}">사유</td>
+                            <td class="n"><span class="tag" th:classappend="${n.matched > 0} ? 'r' : 'n'" th:text="${n.matched}">0</span></td>
+                        </tr>
+                        <tr th:if="${notices.isEmpty()}"><td colspan="7" class="empty">수집한 공지가 없습니다.</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

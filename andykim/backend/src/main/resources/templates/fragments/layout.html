@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · MediCode'">MediCode</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<th:block th:fragment="top">
+    <header class="top">
+        <div class="logo"><b>MC</b> MediCode 약품마스터 정합성 점검</div>
+        <div class="org">가상 병원 (일산병원 공개 자료 모델) · 약제부 <span class="tag a">시연용 데이터</span></div>
+        <div class="sp"></div>
+        <div class="meta">
+            <span>기준정보 <b th:text="${refDate != null} ? '심평원 표준코드 ' + ${refDate} : '표준코드 미적재'">-</b></span>
+            <span class="who" th:if="${me != null}">
+                <b th:text="${me.name}">이름</b> <span th:text="${me.roleLabel}">역할</span>
+                <form th:action="@{/logout}" method="post"><button class="btn s" type="submit">로그아웃</button></form>
+            </span>
+            <span th:text="${today}">날짜</span>
+        </div>
+    </header>
+    <div class="sub">
+        <span>병원 목록 <b th:text="${itemYear != null} ? ${itemYear} + ' 정기입찰 + 이후 공고 (원내코드 ' + ${#numbers.formatInteger(nav.master, 1, 'COMMA')} + '개)' : '공고 미적재'">-</b></span>
+        <span th:if="${nav.demo > 0}"><a class="tag a" th:href="@{/accuracy}" th:text="'시연용 가상 품목 ' + ${nav.demo} + '개 포함'">가상 품목 포함</a></span>
+        <span>기준일 <b>공고일</b></span>
+        <span class="warn">※ 시연용 데이터 · 일산병원 공개 입찰자료를 모델로 한 가상 병원 · 팀 내부 검토용 · 점검 결과는 "검토 대상"입니다</span>
+    </div>
+</th:block>
+
+<nav class="nav" th:fragment="nav">
+    <h4>업무</h4>
+    <a th:href="@{/work}" th:classappend="${page == 'work'} ? 'on'"><span>점검 작업</span><span class="cnt" th:classappend="${nav.work > 0} ? 'r'" th:text="${nav.work}">0</span></a>
+    <a th:href="@{/master}" th:classappend="${page == 'master'} ? 'on'"><span>품목 마스터</span><span class="cnt" th:text="${#numbers.formatInteger(nav.master, 1, 'COMMA')}">0</span></a>
+    <a th:href="@{/candidates}" th:classappend="${page == 'candidates'} ? 'on'"><span>미연결 후보</span><span class="cnt" th:classappend="${nav.unlinked > 0} ? 'r'" th:text="${nav.unlinked}">0</span></a>
+    <a th:href="@{/approve}" th:classappend="${page == 'approve'} ? 'on'"><span>승인함</span><span class="cnt" th:classappend="${nav.approve > 0} ? 'r'" th:text="${nav.approve}">0</span></a>
+    <h4>현황</h4>
+    <a th:href="@{/dashboard}" th:classappend="${page == 'dashboard'} ? 'on'"><span>대시보드</span></a>
+    <a th:href="@{/accuracy}" th:classappend="${page == 'accuracy'} ? 'on'"><span>점검 정확도</span><span class="cnt" th:if="${nav.demo > 0}" th:text="'시연 ' + ${nav.demo}">0</span></a>
+    <h4>자료</h4>
+    <a th:href="@{/notices}" th:classappend="${page == 'notices'} ? 'on'"><span>공고 적재</span><span class="cnt" th:text="${nav.notices}">0</span></a>
+    <a th:href="@{/maker}" th:classappend="${page == 'maker'} ? 'on'"><span>제조사 변경</span><span class="cnt" th:text="${nav.maker}">0</span></a>
+    <a th:href="@{/year}" th:classappend="${page == 'year'} ? 'on'"><span>연도별 비교</span></a>
+    <a th:href="@{/ref}" th:classappend="${page == 'ref'} ? 'on'"><span>심평원 코드</span></a>
+    <a th:href="@{/mfds}" th:classappend="${page == 'mfds'} ? 'on'"><span>식약처 수집</span></a>
+    <h4>관리</h4>
+    <a th:href="@{/audit}" th:classappend="${page == 'audit'} ? 'on'"><span>감사 이력</span><span class="cnt" th:text="${nav.audit}">0</span></a>
+    <a th:href="@{/settings}" th:classappend="${page == 'settings'} ? 'on'"><span>설정</span></a>
+</nav>
+
+<div class="flash" th:fragment="flash" th:if="${toast != null or error != null}">
+    <div th:if="${toast != null}" th:text="${toast}">알림</div>
+    <div class="err" th:if="${error != null}" th:text="${error}">오류</div>
+</div>
+
+</body>
+</html>

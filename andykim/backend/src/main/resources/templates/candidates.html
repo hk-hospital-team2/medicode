@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('미연결 후보')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main">
+            <div class="wk" style="grid-template-columns:minmax(0,1fr) 470px">
+                <div class="pn">
+                    <div class="hd">
+                        <b>미연결 품목 후보</b>
+                        <span class="note">코드로 연결되지 않은 품목에 성분명·규격이 비슷한 심평원 표준코드를 보여 줍니다 (MDC-011). 자동으로 연결하지 않습니다.</span>
+                        <span class="sp"></span>
+                        <span class="note" th:text="${rows.size()} + '건'">0건</span>
+                    </div>
+                    <div class="bd">
+                        <table class="t">
+                            <thead><tr><th>No</th><th>원내코드</th><th>성분명(병원)</th><th>규격</th><th>급여</th><th>찾은 한글 성분명</th><th>1순위 후보</th><th class="r">점수</th></tr></thead>
+                            <tbody>
+                            <tr th:each="u, s : ${rows}" class="clk" th:classappend="${u.item().hospCode == sel} ? 'on redbox'"
+                                th:attr="data-href=@{/candidates(sel=${u.item().hospCode})}">
+                                <td class="c" th:text="${s.count}">1</td>
+                                <td class="mono nw"><span th:text="${u.item().hospCode}">코드</span>
+                                    <span class="tag a" th:if="${u.item().demo}">시연용</span></td>
+                                <td th:text="${u.item().ingredient}">성분</td>
+                                <td class="nw" th:text="${u.item().spec}">규격</td>
+                                <td class="nw" th:text="${u.item().payType}">급여</td>
+                                <td th:text="${u.terms().isEmpty()} ? '-' : ${#strings.listJoin(u.terms(), ', ')}">성분</td>
+                                <td th:if="${u.best() != null}"><span th:text="${u.best().productName()}">제품</span>
+                                    <span class="note" th:text="' · ' + ${u.best().spec()}">규격</span></td>
+                                <td th:if="${u.best() == null}" class="note">후보 없음</td>
+                                <td class="r mono" th:text="${u.best() != null} ? ${u.best().score()} : '-'">0</td>
+                            </tr>
+                            <tr th:if="${rows.isEmpty()}"><td colspan="8" class="empty">코드로 연결되지 않은 품목이 없습니다.</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="note" style="padding:8px 10px">
+                            점수: 성분명 일치 50 · 포장 규격 같음 40 (비슷 15) · 주성분 표기 10 · 원료 제품 10 · 농도 같음 10 · 급여 품목에 보험코드 있음 5.
+                            한글 성분명은 이미 연결된 품목에서 배운 사전과 원료 약품 기본 사전으로 찾습니다. 후보는 참고용이며 반드시 제품·업체를 확인하세요.
+                        </div>
+                    </div>
+                </div>
+                <div class="rt">
+                    <th:block th:if="${cur == null}"><h5>후보</h5><div class="empty">왼쪽 목록에서 품목을 선택하세요.</div></th:block>
+                    <th:block th:if="${cur != null}">
+                        <h5>품목 (병원 입찰 내역서)</h5>
+                        <div class="fg">
+                            <label>원내코드</label><div class="v mono" th:text="${cur.item().hospCode}">코드</div>
+                            <label>"표준코드" 열</label><div class="v mono" th:text="${cur.item().stdCol}">없음</div>
+                            <label>성분명</label><div class="v w" th:text="${cur.item().ingredient}">성분</div>
+                            <label>규격</label><div class="v" th:text="${cur.item().spec}">규격</div>
+                            <label>급여구분</label><div class="v" th:text="${cur.item().payType}">급여</div>
+                            <label>입찰그룹</label><div class="v w" th:text="${cur.item().groupName}">그룹</div>
+                        </div>
+                        <h5 th:text="'후보 (상위 ' + ${cur.candidates().size()} + '개)'">후보</h5>
+                        <div class="empty" th:if="${cur.candidates().isEmpty()}"
+                             th:text="${cur.terms().isEmpty()} ? '성분명을 한글로 바꿀 수 없어 후보를 찾지 못했습니다. 심평원 코드 화면에서 직접 검색하세요.' : '심평원 표준코드에서 ' + ${#strings.listJoin(cur.terms(), ', ')} + '이(가) 들어간 제품을 찾지 못했습니다.'">없음</div>
+                        <form th:if="${!cur.candidates().isEmpty()}" th:action="@{/work/propose}" method="post">
+                            <input type="hidden" name="code" th:value="${cur.item().hospCode}">
+                            <input type="hidden" name="back" th:value="${back}">
+                            <table class="t">
+                                <thead><tr><th></th><th>코드</th><th>제품 · 업체 · 규격</th><th class="r">점수</th></tr></thead>
+                                <tbody>
+                                <tr th:each="c, s : ${cur.candidates()}">
+                                    <td><input type="radio" name="toCode" th:value="${c.code()}" th:checked="${s.first}" th:id="'cand' + ${s.index}"
+                                               th:disabled="${!me.canProcess() or pending}"></td>
+                                    <td class="mono nw"><label th:for="'cand' + ${s.index}" th:text="${c.code()}">코드</label>
+                                        <div class="note" th:text="${c.hasProductCode()} ? '보험코드' : '표준코드 9자리'">구분</div></td>
+                                    <td><div th:text="${c.productName()}">제품</div>
+                                        <div class="note" th:text="${c.company()} + ' · ' + ${c.spec()}">업체</div>
+                                        <div class="note" th:text="${#strings.listJoin(c.reasons(), ' · ')}">근거</div></td>
+                                    <td class="r mono" th:text="${c.score()}">0</td>
+                                </tr>
+                                </tbody>
+                            </table>
+                            <div class="fg" style="margin-top:6px">
+                                <label>근거</label>
+                                <textarea name="reason" class="w" rows="2" th:disabled="${!me.canProcess() or pending}"
+                                          placeholder="예: 원료 바셀린 450g 제품과 업체·규격을 확인함"></textarea>
+                            </div>
+                            <div class="ft">
+                                <span class="hint" th:text="${pending} ? '이 품목은 이미 승인 대기 중인 제안이 있습니다.' : (${me.canProcess()} ? '고른 후보로 연결 변경을 제안합니다. 승인자가 결재해야 연결이 바뀝니다.' : '담당자·관리자만 제안할 수 있습니다.')">안내</span>
+                                <button class="btn p" type="submit" th:disabled="${!me.canProcess() or pending}">연결 변경 제안</button>
+                            </div>
+                        </form>
+                    </th:block>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

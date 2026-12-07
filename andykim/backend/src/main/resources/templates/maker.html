@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('제조사 변경 확인')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main page">
+            <div class="ph"><div><h2>제조사 변경 확인</h2></div>
+                <div class="act">
+                    <form class="formrow" th:action="@{/maker/upload}" method="post" enctype="multipart/form-data">
+                        <input type="file" name="file" accept=".xlsx" required>
+                        <button class="btn p" type="submit" th:disabled="${!me.canProcess()}">변경 안내 업로드</button>
+                    </form>
+                </div>
+            </div>
+            <div class="note w" style="margin-bottom:8px">변경 전 코드가 병원 목록 "표준코드" 열에, 변경 후 코드가 같은 품목의 입찰 후보 칸에 있는지 확인합니다. 다시 올리면 이전 안내를 바꿉니다.</div>
+            <div class="box">
+                <div class="bh" th:text="'제조사 변경 ' + ${list.size()} + '건'">제조사 변경</div>
+                <div class="bb" style="padding:4px 8px"><span class="note" th:text="'변경 전 목록 확인 ' + ${beforeOk} + ' · 변경 후 후보 확인 ' + ${afterOk}">-</span></div>
+                <div class="bb" style="padding:0"><div class="scroll">
+                    <table class="t">
+                        <thead><tr><th class="c">No</th><th>제형</th><th>급여</th><th>변경 전 코드</th><th>변경 전 약품명</th><th>변경 전 업체</th><th>변경 후 코드</th><th>변경 후 약품명</th><th>변경 후 업체</th><th>병원 목록</th><th>입찰 후보</th></tr></thead>
+                        <tbody>
+                        <tr th:each="m : ${list}">
+                            <td class="c" th:text="${m.seqNo}">1</td><td th:text="${m.formClass}">제형</td><td th:text="${m.payType}">급여</td>
+                            <td class="mono" th:text="${m.beforeCode}">전</td><td th:text="${m.beforeName}">전</td><td th:text="${m.beforeCompany}">전</td>
+                            <td class="mono" th:text="${m.afterCode}">후</td><td th:text="${m.afterName}">후</td><td th:text="${m.afterCompany}">후</td>
+                            <td><span class="tag" th:classappend="${m.beforeInList} ? 'g' : 'r'" th:text="${m.beforeInList} ? '목록에 있음' : '없음'">-</span></td>
+                            <td><span class="tag" th:classappend="${m.afterInCand} ? 'g' : 'r'" th:text="${m.afterInCand} ? '후보 칸에 있음' : '없음'">-</span></td>
+                        </tr>
+                        <tr th:if="${list.isEmpty()}"><td colspan="11" class="empty">제조사 변경 안내가 없습니다.</td></tr>
+                        </tbody>
+                    </table>
+                </div></div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('품목 마스터')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main">
+            <div class="wk" style="grid-template-columns:minmax(0,1fr) 430px">
+                <div class="pn">
+                    <form class="hd" th:action="@{/master}" method="get">
+                        <b>품목 마스터</b>
+                        <input name="q" th:value="${q}" placeholder="원내코드·보험코드·제품명·성분명" style="width:200px">
+                        <select name="iss" onchange="this.form.submit()">
+                            <option value="">점검 결과 전체</option>
+                            <option value="none" th:selected="${iss == 'none'}">걸린 규칙 없음</option>
+                            <option th:each="r : ${rules}" th:value="${r.id()}" th:selected="${r.id() == iss}" th:text="${r.id()} + ' ' + ${r.name()}">규칙</option>
+                        </select>
+                        <select name="ln" onchange="this.form.submit()">
+                            <option value="">연결 전체</option>
+                            <option th:each="x : ${ {'제품코드','대표코드','포장코드(업체명 일치)','포장코드(승인)','확인 필요','없음'} }" th:value="${x}" th:text="${x}" th:selected="${x == ln}">연결</option>
+                        </select>
+                        <select name="g" onchange="this.form.submit()">
+                            <option value="">입찰그룹 전체</option>
+                            <option th:each="x : ${groups}" th:value="${x}" th:text="${x}" th:selected="${x == g}">그룹</option>
+                        </select>
+                        <label><input type="checkbox" name="tj" value="true" th:checked="${tj}" onchange="this.form.submit()"> 퇴장방지</label>
+                        <span class="sp"></span>
+                        <span class="note" th:text="${#numbers.formatInteger(total, 1, 'COMMA')} + '건'">0건</span>
+                        <a class="btn" th:href="@{'/export/master.csv?' + ${query}}">CSV</a>
+                        <button class="btn p" type="submit">조회</button>
+                    </form>
+                    <div class="bd">
+                        <table class="t" id="mt2">
+                            <thead><tr><th>No</th><th>원내코드</th><th>보험코드</th><th>제품명 / 성분명(병원)</th><th>업체</th><th>규격</th><th>입찰그룹</th><th>점검</th></tr></thead>
+                            <tbody>
+                            <tr th:each="r, s : ${rows}" class="clk" th:classappend="${r.hospCode == sel} ? 'on redbox'"
+                                th:attr="data-href=@{'/master?' + ${query} + '&page=' + ${pageNo} + '&sel=' + ${r.hospCode}}">
+                                <td class="c" th:text="${pageNo * perPage + s.count}">1</td>
+                                <td class="mono nw"><span th:text="${r.hospCode}">코드</span>
+                                    <span class="tag a" th:if="${#strings.startsWith(r.hospCode, 'ZDEMO-')}">시연용</span></td>
+                                <td class="mono nw" th:text="${r.curCode}" th:title="${r.overridden} ? '승인으로 바뀐 코드 (공고 원본: ' + ${r.stdCol} + ')' : ''">보험코드</td>
+                                <td><div style="overflow:hidden;text-overflow:ellipsis" th:text="${r.productName != null ? r.productName : (r.hospProductName != null ? r.hospProductName : '-')}">제품명</div>
+                                    <div class="note" th:text="${r.ingredient}">성분</div></td>
+                                <td th:text="${r.company != null ? r.company : r.hospCompany}">업체</td>
+                                <td th:text="${r.spec}">규격</td>
+                                <td th:text="${r.groupName}">그룹</td>
+                                <td><span th:each="x : ${r.ruleList()}" class="tag" style="margin:1px" th:text="${x}">규칙</span>
+                                    <span class="note" th:if="${r.ruleList().isEmpty()}">-</span></td>
+                            </tr>
+                            <tr th:if="${rows.isEmpty()}"><td colspan="8" class="empty">조회 결과가 없습니다. 자료 → 공고 적재에서 공고를 먼저 올리세요.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pager">
+                        <span th:text="${total > 0} ? (${pageNo * perPage + 1} + '–' + ${rangeEnd} + ' / ' + ${total}) : '0'">0</span>
+                        <span>
+                            <a class="btn s" th:if="${pageNo > 0}" th:href="@{'/master?' + ${query} + '&page=' + ${pageNo - 1}}">이전</a>
+                            <a class="btn s" th:if="${pageNo < maxPage}" th:href="@{'/master?' + ${query} + '&page=' + ${pageNo + 1}}">다음</a>
+                        </span>
+                    </div>
+                </div>
+                <div class="rt">
+                    <th:block th:if="${item == null}"><h5>품목 정보</h5><div class="empty">왼쪽 목록에서 품목을 선택하세요.</div></th:block>
+                    <th:block th:if="${item != null}">
+                        <th:block th:replace="~{fragments/item :: info}"></th:block>
+                        <h5>연결 변경 제안</h5>
+                        <form th:action="@{/master/propose}" method="post">
+                            <input type="hidden" name="code" th:value="${item.hospCode}">
+                            <input type="hidden" name="back" th:value="'/master?' + ${query} + '&page=' + ${pageNo} + '&sel=' + ${item.hospCode}">
+                            <div class="fg">
+                                <label>현재 코드</label><div class="v mono" th:text="${link != null ? link.curCode : item.stdCol}">코드</div>
+                                <label>새 보험코드</label><input name="toCode" class="mono" th:value="${link != null ? link.succCode : ''}" th:disabled="${!me.canProcess()}">
+                                <label>근거</label>
+                                <textarea name="reason" class="w" rows="2" th:disabled="${!me.canProcess()}"
+                                          th:text="${link != null and link.succCode != null} ? '심평원 양도양수 종료(' + ${link.transferEnd} + '), 같은 품목기준코드의 새 업체 코드 · 코드 근거: ' + ${link.succSrc} : ''"></textarea>
+                            </div>
+                            <div class="ft">
+                                <span class="hint" th:text="${me.canProcess()} ? '제안하면 승인함으로 갑니다. 제안자가 아닌 승인자가 결재합니다.' : '담당자·관리자만 제안할 수 있습니다.'">안내</span>
+                                <button class="btn p" type="submit" th:disabled="${!me.canProcess()}">제안 저장</button>
+                            </div>
+                        </form>
+                    </th:block>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('감사 이력')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main page">
+            <div class="ph"><div><h2>변경 · 감사 이력</h2></div></div>
+            <div class="box">
+                <div class="bh">이력 <small>화면에서 수정·삭제할 수 없습니다 (앱 DB 계정도 조회·추가만) · 로그인·권한 없는 요청 포함 · 최근 500건</small></div>
+                <div class="bb" style="padding:0">
+                    <table class="t">
+                        <thead><tr><th>시각</th><th>처리자</th><th>역할</th><th>IP</th><th>작업</th><th>대상</th><th>내용·근거</th></tr></thead>
+                        <tbody>
+                        <tr th:each="l : ${logs}">
+                            <td class="mono nw" th:text="${#temporals.format(l.loggedAt, 'yyyy-MM-dd HH:mm:ss')}">시각</td>
+                            <td th:text="${l.userName}">처리자</td><td th:text="${l.roleLabel}">역할</td><td class="mono" th:text="${l.ip}">IP</td><td th:text="${l.action}">작업</td>
+                            <td class="mono" th:text="${l.target}">대상</td><td th:text="${l.detail}">내용</td>
+                        </tr>
+                        <tr th:if="${logs.isEmpty()}"><td colspan="7" class="empty">아직 이력이 없습니다.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

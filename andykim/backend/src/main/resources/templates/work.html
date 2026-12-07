@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('점검 작업')}"></head>
+<body>
+<div class="app">
+    <th:block th:replace="~{fragments/layout :: top}"></th:block>
+    <div class="body">
+        <nav th:replace="~{fragments/layout :: nav}"></nav>
+        <main class="main">
+            <div class="wk">
+                <div class="lt">
+                    <!-- 점검 대상 목록 -->
+                    <div class="pn">
+                        <form class="hd" th:action="@{/work}" method="get">
+                            <b>점검 대상 목록</b>
+                            <select name="rule" onchange="this.form.submit()">
+                                <option th:each="r : ${rules}" th:value="${r.id()}" th:selected="${r.id() == rule.id()}"
+                                        th:text="${r.id()} + ' ' + ${r.name()} + ' (' + ${stats[r.id()].total} + ')'">규칙</option>
+                            </select>
+                            <select name="pr" onchange="this.form.submit()" th:if="${rule.id() == 'CHK-004' or rule.id() == 'CHK-003' or rule.id() == 'LINK'}">
+                                <option value="">구분 전체</option>
+                                <th:block th:if="${rule.id() == 'CHK-004'}">
+                                    <option value="우선 검토" th:selected="${pr == '우선 검토'}">우선 검토</option>
+                                    <option value="전환 중" th:selected="${pr == '전환 중'}">전환 중</option>
+                                    <option value="공고 후" th:selected="${pr == '공고 후'}">공고 후</option>
+                                </th:block>
+                                <th:block th:if="${rule.id() == 'LINK'}">
+                                    <option value="업체명 다름" th:selected="${pr == '업체명 다름'}">업체명 다름</option>
+                                    <option value="비교 불가" th:selected="${pr == '비교 불가'}">비교 불가</option>
+                                </th:block>
+                                <th:block th:if="${rule.id() == 'CHK-003'}">
+                                    <option value="공고 전" th:selected="${pr == '공고 전'}">공고 전</option>
+                                    <option value="공고 후" th:selected="${pr == '공고 후'}">공고 후</option>
+                                </th:block>
+                            </select>
+                            <select name="st" onchange="this.form.submit()">
+                                <option value="" th:selected="${st == ''}">상태 전체</option>
+                                <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${s == st}">상태</option>
+                            </select>
+                            <span class="sp"></span>
+                            <span class="note" th:text="${rows.size()} + '건'">0건</span>
+                            <button class="btn p" type="submit">조회</button>
+                        </form>
+                        <div class="note" style="padding:3px 8px;border-bottom:1px solid var(--bd)" th:text="${rule.desc()}">설명</div>
+                        <div class="bd">
+                            <table class="t" id="wt">
+                                <thead><tr>
+                                    <th class="chkcol"><input type="checkbox" data-all="bulk" title="전체 선택"></th>
+                                    <th>원내코드</th><th>보험코드</th><th>제품명 / 성분명</th><th>업체</th><th>규격</th><th>입찰그룹</th>
+                                    <th th:text="${rule.id() == 'CHK-004'} ? '종료일' : (${rule.id() == 'CHK-003'} ? '취소일' : (${rule.id() == 'CHK-005'} ? '그룹' : '원인'))">원인</th>
+                                    <th>구분</th><th>상태</th>
+                                </tr></thead>
+                                <tbody>
+                                <tr th:each="w : ${rows}" class="clk" th:classappend="${w.hospCode == sel} ? 'on redbox'"
+                                    th:attr="data-href=@{/work(rule=${rule.id()},pr=${pr},st=${st},sel=${w.hospCode})}">
+                                    <td class="chkcol"><input type="checkbox" name="codes" form="bulk" th:value="${w.hospCode}"></td>
+                                    <td class="mono nw"><span th:text="${w.hospCode}">코드</span>
+                                        <span class="tag a" th:if="${#strings.startsWith(w.hospCode, 'ZDEMO-')}">시연용</span></td>
+                                    <td class="mono nw" th:text="${w.curCode}">보험코드</td>
+                                    <td th:title="${w.productName} + ' / ' + ${w.ingredient}"><div th:text="${w.productName != null ? w.productName : w.ingredient}">제품명</div></td>
+                                    <td th:text="${w.company}">업체</td>
+                                    <td class="nw" th:text="${w.spec}">규격</td>
+                                    <td th:text="${w.groupName}">그룹</td>
+                                    <td class="nw mono" th:text="${rule.id() == 'CHK-004'} ? ${w.transferEnd} : (${rule.id() == 'CHK-003'} ? ${w.cancelDate} : (${rule.id() == 'CHK-005'} ? ${w.groupKey} : ${w.cause}))">원인</td>
+                                    <td class="nw">
+                                        <span th:if="${w.priority != null}" class="tag"
+                                              th:classappend="${w.priority == '우선 검토' or w.priority == '공고 전'} ? 'r' : (${w.priority == '전환 중'} ? 'g' : 'n')"
+                                              th:text="${w.priority}">구분</span>
+                                        <span th:if="${w.priority == null}" class="tag" th:classappend="${rule.level()}" th:text="${rule.name()}">규칙</span>
+                                    </td>
+                                    <td class="nw"><span class="tag" th:classappend="${w.status == '미처리'} ? 'r' : (${w.status == '조치 완료'} ? 'g' : 'n')" th:text="${w.status}">상태</span></td>
+                                </tr>
+                                <tr th:if="${rows.isEmpty()}"><td colspan="10" class="empty">조회 결과가 없습니다.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <form id="bulk" class="hd" th:action="@{/work/process}" method="post" th:if="${me.canProcess() and !rows.isEmpty()}" style="border-top:1px solid var(--bd);border-bottom:0">
+                            <b>선택 일괄 처리</b>
+                            <input type="hidden" name="rule" th:value="${rule.id()}">
+                            <input type="hidden" name="back" th:value="${back}">
+                            <select name="status">
+                                <option value="조치 완료">조치 완료</option>
+                                <option value="정상(예외)">정상(예외)</option>
+                                <option value="코드 대상 아님" th:if="${rule.id() == 'CHK-001'}">코드 대상 아님</option>
+                            </select>
+                            <input name="memo" placeholder="같은 사유 (근거 필수, 이력은 건마다 남음)" style="flex:1;min-width:200px">
+                            <button class="btn" type="submit">선택 저장</button>
+                        </form>
+                    </div>
+
+                    <!-- 입찰 후보 제품 -->
+                    <div class="pn">
+                        <div class="hd"><b>입찰 후보 제품</b><span class="note">입찰 내역서 제품코드1~5 · 새 업체 코드가 있으면 전환 중</span></div>
+                        <div class="bd">
+                            <table class="t">
+                                <thead><tr><th>순번</th><th>입찰 후보 제품코드</th><th>후속 코드 일치</th><th>현재 코드 일치</th></tr></thead>
+                                <tbody>
+                                <tr th:each="c : ${cands}" th:classappend="${c.succ} ? 'redbox'">
+                                    <td class="c" th:text="${c.no}">1</td>
+                                    <td class="mono" th:text="${c.code}">코드</td>
+                                    <td><span class="tag g" th:if="${c.succ}">후속 제품과 일치</span></td>
+                                    <td><span class="tag n" th:if="${c.current}">현재 코드</span></td>
+                                </tr>
+                                <tr th:if="${cands == null or cands.isEmpty()}"><td colspan="4" class="empty" th:text="${sel == null} ? '위 목록에서 품목을 선택하세요.' : '입찰 후보 칸이 없는 공고 형식입니다.'">-</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 처리 이력 -->
+                    <div class="pn">
+                        <form class="hd" th:action="@{/work}" method="get">
+                            <b>처리 이력</b><span class="sp"></span>
+                            <input type="hidden" name="rule" th:value="${rule.id()}"><input type="hidden" name="pr" th:value="${pr}">
+                            <input type="hidden" name="st" th:value="${st}"><input type="hidden" name="sel" th:value="${sel}">
+                            <label><input type="checkbox" name="all" value="true" th:checked="${all}" onchange="this.form.submit()"> 전체 이력 보기</label>
+                        </form>
+                        <div class="bd">
+                            <table class="t">
+                                <thead><tr><th>시각</th><th>처리자</th><th>작업</th><th>대상</th><th>내용·근거</th></tr></thead>
+                                <tbody>
+                                <tr th:each="l : ${history}">
+                                    <td class="mono nw" th:text="${#temporals.format(l.loggedAt, 'yyyy-MM-dd HH:mm')}">시각</td>
+                                    <td th:text="${l.userName}">처리자</td><td th:text="${l.action}">작업</td>
+                                    <td class="mono" th:text="${l.target}">대상</td><td th:text="${l.detail}">내용</td>
+                                </tr>
+                                <tr th:if="${history.isEmpty()}"><td colspan="5" class="empty">이력이 없습니다.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 오른쪽 품목 양식 -->
+                <div class="rt">
+                    <th:block th:if="${item == null}">
+                        <h5>품목 정보</h5><div class="empty">왼쪽 점검 대상 목록에서 품목을 선택하세요.</div>
+                    </th:block>
+                    <th:block th:if="${item != null}">
+                        <th:block th:replace="~{fragments/item :: info}"></th:block>
+
+                        <th:block th:if="${link != null and link.succSrc != null}">
+                            <h5>후속 코드 후보 <span class="note" style="font-weight:400">· 같은 품목기준코드</span></h5>
+                            <div class="fg">
+                                <label>새 업체</label><div class="v w em" th:text="${link.succCompany}">업체</div>
+                                <label>새 제품명</label><div class="v w" th:text="${link.succName}">제품명</div>
+                                <label>새 보험코드</label><div class="v mono" th:classappend="${link.succCode != null} ? 'em' : 'bad'" th:text="${link.succCode != null} ? ${link.succCode} : '확인 필요'">코드</div>
+                                <label>코드 근거</label><div class="v" th:text="${link.succSrc}">근거</div>
+                                <label>제품 앞 8자리</label><div class="v mono" th:text="${link.succS8}">8자리</div>
+                                <label>대표 표준코드</label><div class="v mono" th:text="${link.succRep}">대표</div>
+                                <th:block th:if="${link.succAlt > 1}">
+                                    <label>주의</label><div class="v w bad" style="font-weight:400" th:text="'같은 품목기준코드에 새 업체 제품이 ' + ${link.succAlt} + '개 있어 규격이 맞는 제품을 골랐습니다. 함량을 확인하세요.'">주의</div>
+                                </th:block>
+                                <th:block th:if="${link.succCode == null}">
+                                    <label>안내</label><div class="v w" style="font-weight:400" th:text="'심평원 제품코드 칸과 입찰 후보 칸에 새 업체 보험코드가 없어 자동으로 채우지 않았습니다. 앞 8자리(' + ${link.succS8} + ')로 보험코드를 확인해 입력하세요.'">안내</div>
+                                </th:block>
+                            </div>
+                        </th:block>
+
+                        <th:block th:if="${!groupMembers.isEmpty()}">
+                            <div class="note w" style="margin-top:8px">중복 후보는 <b>그룹 단위</b>로 처리합니다. 같은 9자리 코드 그룹:
+                                <span class="mono" th:each="m, s : ${groupMembers}" th:text="${m} + (${s.last} ? '' : ', ')">코드</span>
+                                (<span th:text="${groupMembers.size()}">0</span>개 함께 저장)</div>
+                        </th:block>
+
+                        <th:block th:if="${rule.id() == 'CHK-006' and bidRows != null}">
+                            <h5>공고별 보험코드</h5>
+                            <table class="t"><thead><tr><th>공고</th><th>공고일</th><th>표준코드 열</th></tr></thead><tbody>
+                            <tr th:each="b : ${bidRows}"><td class="mono" th:text="${b.postNo}">공고</td><td th:text="${b.noticeDate}">일</td><td class="mono" th:text="${b.stdCol}">코드</td></tr>
+                            </tbody></table>
+                        </th:block>
+
+                        <h5>처리 입력 <span class="note" style="font-weight:400" th:text="'· 현재 ' + (${result != null} ? ${result.status} : '-')">· 현재</span></h5>
+                        <form th:action="@{/work/save}" method="post" th:if="${result != null}">
+                            <input type="hidden" name="rule" th:value="${rule.id()}">
+                            <input type="hidden" name="code" th:value="${item.hospCode}">
+                            <input type="hidden" name="back" th:value="${back}">
+                            <div class="fg">
+                                <label>처리 구분</label>
+                                <select name="kind" class="w" data-kind th:disabled="${!me.canProcess()}">
+                                    <option value="prop" th:if="${rule.id() == 'CHK-004' or rule.id() == 'CHK-002' or rule.id() == 'CHK-003' or rule.id() == 'CHK-001' or rule.id() == 'LINK'}" th:text="${rule.id() == 'CHK-004'} ? '후속 코드로 연결 제안' : '연결 변경 제안'">연결 변경 제안</option>
+                                    <option value="조치 완료">조치 완료</option>
+                                    <option value="정상(예외)">정상(예외)</option>
+                                    <option value="코드 대상 아님" th:if="${rule.id() == 'CHK-001'}">코드 대상 아님</option>
+                                </select>
+                                <label>새 보험코드</label>
+                                <input name="toCode" class="w mono" th:value="${link != null and link.linkType == '확인 필요'} ? ${link.curCode} : (${link != null} ? ${link.succCode} : '')"
+                                       th:placeholder="${link != null and link.succS8 != null} ? ${link.succS8} + '□ (9자리 확인 후 입력)' : '9자리 보험코드'" th:disabled="${!me.canProcess()}">
+                                <label>근거</label>
+                                <textarea name="memo" class="w" rows="3" th:disabled="${!me.canProcess()}"
+                                          th:text="${link != null and link.linkType == '확인 필요'} ? '업체명 확인 후 현재 코드로 연결 확정: ' + ${link.linkNote} : (${link != null and link.succSrc != null} ? '심평원 양도양수 종료(' + ${link.transferEnd} + '), 같은 품목기준코드의 새 업체 코드' + (${link.succCode != null} ? ' · 코드 근거: ' + ${link.succSrc} : '') : '')"></textarea>
+                                <label>처리자</label><div class="v" th:text="${me.name} + ' · ' + ${me.roleLabel}">처리자</div>
+                                <label>처리일</label><div class="v" th:text="${today}">날짜</div>
+                            </div>
+                            <div class="note w" style="margin-top:8px" th:if="${result.memo != null}">
+                                <span class="tag" th:classappend="${result.status == '미처리'} ? 'r' : 'g'" th:text="${result.status}">상태</span>
+                                <span th:text="${result.processedBy} + ' · ' + ${result.processedAt != null ? #temporals.format(result.processedAt, 'yyyy-MM-dd HH:mm') : ''} + ' · ' + ${result.memo}">메모</span>
+                            </div>
+                            <div class="ft">
+                                <span class="hint" th:text="${me.canProcess()} ? '근거를 입력해야 저장됩니다. 연결 변경은 승인자가 확정합니다.' : '담당자·관리자만 처리할 수 있습니다.'">안내</span>
+                                <button class="btn p" type="submit" th:disabled="${!me.canProcess()}">저장</button>
+                            </div>
+                        </form>
+                    </th:block>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

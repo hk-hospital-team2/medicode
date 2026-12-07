@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.medicode.stdcode.StdMapper">
+
+    <select id="findByProductCodes" resultType="com.medicode.stdcode.StdModels$StdRow">
+        SELECT * FROM std_code WHERE version_id = #{versionId} AND product_code IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        ORDER BY std_code
+    </select>
+
+    <select id="findByStd9" resultType="com.medicode.stdcode.StdModels$StdRow">
+        SELECT * FROM std_code WHERE version_id = #{versionId} AND std9 IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        ORDER BY std_code
+    </select>
+
+    <select id="findByStd8" resultType="com.medicode.stdcode.StdModels$StdRow">
+        SELECT * FROM std_code WHERE version_id = #{versionId} AND std8 IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        ORDER BY std_code
+    </select>
+
+    <select id="findByRep9" resultType="com.medicode.stdcode.StdModels$StdRow">
+        SELECT * FROM std_code WHERE version_id = #{versionId} AND rep9 IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        ORDER BY std_code
+    </select>
+
+    <select id="findByStdCodes" resultType="com.medicode.stdcode.StdModels$StdRow">
+        SELECT * FROM std_code WHERE version_id = #{versionId} AND std_code IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </select>
+
+    <select id="findByItemCodes" resultType="com.medicode.stdcode.StdModels$StdRow">
+        SELECT * FROM std_code WHERE version_id = #{versionId} AND item_code IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+        ORDER BY std_code
+    </select>
+
+    <select id="search" resultType="com.medicode.stdcode.StdModels$StdRow">
+        SELECT * FROM std_code
+        WHERE version_id = #{versionId}
+          AND (product_code = #{q} OR std_code = #{q} OR std9 = #{q} OR item_code = #{q}
+               OR product_name LIKE CONCAT('%', #{q}, '%') OR company LIKE CONCAT('%', #{q}, '%'))
+        ORDER BY product_name, std_code
+        LIMIT #{limit}
+    </select>
+
+    <!-- 같은 표준코드의 두 버전을 비교한다. 취소·양도양수 종료는 "새로 생긴" 경우만 센다. -->
+    <select id="compareCounts" resultType="com.medicode.stdcode.StdModels$StdCompare">
+        SELECT
+            #{oldId} AS old_version_id,
+            #{newId} AS new_version_id,
+            (SELECT COUNT(*) FROM std_code n WHERE n.version_id = #{newId}
+                AND NOT EXISTS (SELECT 1 FROM std_code o WHERE o.version_id = #{oldId} AND o.std_code = n.std_code)) AS cnt_new,
+            (SELECT COUNT(*) FROM std_code o WHERE o.version_id = #{oldId}
+                AND NOT EXISTS (SELECT 1 FROM std_code n WHERE n.version_id = #{newId} AND n.std_code = o.std_code)) AS cnt_removed,
+            COUNT(*) AS cnt_common,
+            SUM(CASE WHEN COALESCE(o.cancel_date, '') = '' AND COALESCE(n.cancel_date, '') &lt;&gt; '' THEN 1 ELSE 0 END) AS cnt_cancel,
+            SUM(CASE WHEN (COALESCE(o.transfer_end, '') = '' OR o.transfer_end LIKE '9999%')
+                      AND COALESCE(n.transfer_end, '') &lt;&gt; '' AND n.transfer_end NOT LIKE '9999%' THEN 1 ELSE 0 END) AS cnt_transfer,
+            SUM(CASE WHEN COALESCE(o.company, '') &lt;&gt; COALESCE(n.company, '') THEN 1 ELSE 0 END) AS cnt_company,
+            SUM(CASE WHEN (COALESCE(o.cancel_date, '') = '' AND COALESCE(n.cancel_date, '') &lt;&gt; '')
+                       OR ((COALESCE(o.transfer_end, '') = '' OR o.transfer_end LIKE '9999%')
+                           AND COALESCE(n.transfer_end, '') &lt;&gt; '' AND n.transfer_end NOT LIKE '9999%')
+                       OR COALESCE(o.company, '') &lt;&gt; COALESCE(n.company, '') THEN 1 ELSE 0 END) AS cnt_any
+        FROM std_code n
+        JOIN std_code o ON o.version_id = #{oldId} AND o.std_code = n.std_code
+        WHERE n.version_id = #{newId}
+    </select>
+
+    <select id="changedKeys" resultType="string">
+        SELECT DISTINCT k FROM (
+            SELECT n.product_code AS k FROM std_code n
+            JOIN std_code o ON o.version_id = #{oldId} AND o.std_code = n.std_code
+            WHERE n.version_id = #{newId} AND n.product_code IS NOT NULL
+              AND (COALESCE(o.cancel_date, '') &lt;&gt; COALESCE(n.cancel_date, '')
+                   OR COALESCE(o.transfer_end, '') &lt;&gt; COALESCE(n.transfer_end, '')
+                   OR COALESCE(o.company, '') &lt;&gt; COALESCE(n.company, ''))
+            UNION
+            SELECT n.std9 AS k FROM std_code n
+            JOIN std_code o ON o.version_id = #{oldId} AND o.std_code = n.std_code
+            WHERE n.version_id = #{newId}
+              AND (COALESCE(o.cancel_date, '') &lt;&gt; COALESCE(n.cancel_date, '')
+                   OR COALESCE(o.transfer_end, '') &lt;&gt; COALESCE(n.transfer_end, '')
+                   OR COALESCE(o.company, '') &lt;&gt; COALESCE(n.company, ''))
+        ) t
+    </select>
+</mapper>

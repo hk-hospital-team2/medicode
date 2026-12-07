@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('로그인')}"></head>
+<body>
+<div class="login-wrap">
+    <form class="login" th:action="@{/login}" method="post">
+        <h1><b>MC</b> MediCode</h1>
+        <div class="small">병원 약품 품목 마스터 정합성 점검 시스템</div>
+        <div class="small" style="margin-top:4px"><span class="tag a">시연용 데이터</span> 일산병원 공개 자료를 모델로 한 가상 병원</div>
+        <label for="loginId">아이디</label>
+        <input id="loginId" name="loginId" autocomplete="username" autofocus required>
+        <label for="password">비밀번호</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="btn p" type="submit">로그인</button>
+        <div class="err" th:if="${loginError != null}" th:text="${loginError}">오류</div>
+        <div class="small" style="margin-top:10px" th:if="${param.logout != null}">로그아웃했습니다.</div>
+        <div class="small" style="margin-top:12px;line-height:1.6">계정은 관리자가 발급합니다.<br>시연 계정: 담당자 · 승인자 · 관리자 (README 참고)</div>
+    </form>
+</div>
+</body>
+</html>

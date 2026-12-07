@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<table class="t" th:fragment="table">
+    <thead><tr><th>작업 (Spring Batch)</th><th>시작</th><th>종료</th><th>상태</th><th>내용</th><th></th></tr></thead>
+    <tbody>
+    <tr th:each="j : ${jobs}">
+        <td class="nw" th:text="${j.jobName}">작업</td>
+        <td class="mono nw" th:text="${#temporals.format(j.startedAt, 'MM-dd HH:mm:ss')}">시작</td>
+        <td class="mono nw" th:text="${j.finishedAt != null ? #temporals.format(j.finishedAt, 'MM-dd HH:mm:ss') : '-'}">종료</td>
+        <td><span class="tag" th:classappend="${j.status == '성공'} ? 'g' : (${j.status == '실패'} ? 'r' : (${j.status == '실행 중'} ? 'b' : (${j.status == '재실행 성공'} ? 'a' : 'n')))" th:text="${j.status}">상태</span></td>
+        <td th:text="${j.message}">내용</td>
+        <td class="nw">
+            <form th:if="${j.restartable and me.isAdmin()}" th:action="@{/admin/jobs/{id}/restart(id=${j.runId})}" method="post" class="inline">
+                <input type="hidden" name="back" th:value="'/' + ${page}">
+                <button class="btn s" type="submit">재실행</button>
+            </form>
+        </td>
+    </tr>
+    <tr th:if="${jobs.isEmpty()}"><td colspan="6" class="empty">실행 기록이 없습니다.</td></tr>
+    </tbody>
+</table>
+</body>
+</html>

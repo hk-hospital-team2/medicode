@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.medicode.check.CheckMapper">
+
+    <insert id="insertLinks">
+        INSERT INTO item_link (hosp_code, version_id, cur_code, code_format, link_type, link_note, product_name, company, spec, rep_code,
+            item_code, special_mgmt, cancel_date, cancel_before, transfer_end, transfer_before, succ_company, succ_name, succ_code,
+            succ_src, succ_s8, succ_rep, succ_alt, succ_in_cand, strength_flag, narc_flag)
+        VALUES
+        <foreach collection="list" item="l" separator=",">
+            (#{l.hospCode}, #{l.versionId}, #{l.curCode}, #{l.codeFormat}, #{l.linkType}, #{l.linkNote}, #{l.productName}, #{l.company}, #{l.spec},
+             #{l.repCode}, #{l.itemCode}, #{l.specialMgmt}, #{l.cancelDate}, #{l.cancelBefore}, #{l.transferEnd}, #{l.transferBefore},
+             #{l.succCompany}, #{l.succName}, #{l.succCode}, #{l.succSrc}, #{l.succS8}, #{l.succRep}, #{l.succAlt}, #{l.succInCand},
+             #{l.strengthFlag}, #{l.narcFlag})
+        </foreach>
+    </insert>
+
+    <select id="workList" resultType="com.medicode.check.CheckModels$WorkRow">
+        SELECT c.rule_id, c.hosp_code, c.group_key, c.cause, c.priority, c.status, c.memo, c.processed_by, c.processed_at,
+               h.std_col, l.cur_code, h.ingredient, h.spec, h.group_name, h.first_notice_date,
+               COALESCE(l.product_name, h.product_name) AS product_name, COALESCE(l.company, h.company) AS company,
+               l.cancel_date, l.transfer_end
+        FROM check_result c
+        JOIN hosp_item h ON h.hosp_code = c.hosp_code
+        LEFT JOIN item_link l ON l.hosp_code = c.hosp_code
+        WHERE c.rule_id = #{rule} AND c.active = 1
+        <if test="priority != null and priority != ''">AND c.priority = #{priority}</if>
+        <if test="status != null and status != ''">AND c.status = #{status}</if>
+        ORDER BY
+        <choose>
+            <when test="rule == 'CHK-005'">c.group_key, c.hosp_code</when>
+            <otherwise>FIELD(c.priority, '우선 검토', '공고 전', '전환 중', '공고 후'), h.first_notice_date, c.hosp_code</otherwise>
+        </choose>
+    </select>
+
+    <sql id="masterWhere">
+        <where>
+            <if test="q != null and q != ''">
+                AND (h.hosp_code LIKE CONCAT('%', #{q}, '%') OR h.std_col LIKE CONCAT('%', #{q}, '%')
+                     OR l.cur_code LIKE CONCAT('%', #{q}, '%') OR h.ingredient LIKE CONCAT('%', #{q}, '%')
+                     OR l.product_name LIKE CONCAT('%', #{q}, '%') OR h.product_name LIKE CONCAT('%', #{q}, '%')
+                     OR l.company LIKE CONCAT('%', #{q}, '%'))
+            </if>
+            <if test="rule != null and rule != ''">
+                <choose>
+                    <when test="rule == 'none'">AND NOT EXISTS (SELECT 1 FROM check_result c WHERE c.hosp_code = h.hosp_code AND c.active = 1)</when>
+                    <otherwise>AND EXISTS (SELECT 1 FROM check_result c WHERE c.hosp_code = h.hosp_code AND c.active = 1 AND c.rule_id = #{rule})</otherwise>
+                </choose>
+            </if>
+            <if test="link != null and link != ''">AND l.link_type = #{link}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+            <if test="toejang">AND h.toejang = 'O'</if>
+        </where>
+    </sql>
+
+    <select id="masterSearch" resultType="com.medicode.check.CheckModels$MasterRow">
+        SELECT h.hosp_code, h.std_col, l.cur_code, h.ingredient, h.spec, h.group_name, h.toejang, l.link_type,
+               l.product_name, l.company, h.product_name AS hosp_product_name, h.company AS hosp_company, h.cand_codes,
+               (o.hosp_code IS NOT NULL) AS overridden,
+               (SELECT GROUP_CONCAT(c.rule_id ORDER BY c.rule_id) FROM check_result c WHERE c.hosp_code = h.hosp_code AND c.active = 1) AS rules
+        FROM hosp_item h
+        LEFT JOIN item_link l ON l.hosp_code = h.hosp_code
+        LEFT JOIN link_override o ON o.hosp_code = h.hosp_code
+        <include refid="masterWhere"/>
+        ORDER BY h.first_notice_date, h.hosp_code
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="masterCount" resultType="int">
+        SELECT COUNT(*) FROM hosp_item h LEFT JOIN item_link l ON l.hosp_code = h.hosp_code
+        <include refid="masterWhere"/>
+    </select>
+</mapper>
