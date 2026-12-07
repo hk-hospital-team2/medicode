@@ -89,8 +89,8 @@ public class SecurityConfig {
             if (exception instanceof LockedException) {
                 reason = "locked";
             } else if (loginId != null) {
-                users.recordFailure(loginId, settings.maxFailures(),
-                        LocalDateTime.now().plusMinutes(settings.lockMinutes()));
+                LocalDateTime now = LocalDateTime.now();
+                users.recordFailure(loginId, settings.maxFailures(), now, now.plusMinutes(settings.lockMinutes()));
             }
             audit.recordAs(loginId, "LOGIN_FAIL", reason, request.getRemoteAddr());
             response.sendRedirect(request.getContextPath() + "/login?error=" + reason);

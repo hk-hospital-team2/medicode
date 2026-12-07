@@ -28,16 +28,19 @@ public interface UserMapper {
     /**
      * 실패 한 번을 더하고, 이번이 maxFailures 번째 이상이면 lockUntil 까지 잠근다. 판정을 SQL 한 문장에서 해서
      * 동시에 들어온 실패가 서로의 잠금을 NULL 로 덮어쓰지 못한다(이미 걸린 잠금은 그대로 둔다).
-     * locked_until 을 failed_count 보다 먼저 적어 '바뀌기 전' 횟수로 판정한다.
+     * 잠금 시간이 지난 뒤의 실패는 1번째로 다시 센다(안 그러면 풀린 직후 오타 한 번에 바로 다시 잠김).
+     * MariaDB 는 SET 을 왼쪽부터 적용하므로 locked_until 줄은 '바뀐' failed_count 와 '바뀌기 전' locked_until 을 본다.
      */
     @Update("""
             UPDATE app_user
-               SET locked_until = CASE WHEN failed_count + 1 >= #{maxFailures} THEN #{lockUntil} ELSE locked_until END,
-                   failed_count = failed_count + 1
+               SET failed_count = CASE WHEN locked_until <= #{now} THEN 1 ELSE failed_count + 1 END,
+                   locked_until = CASE WHEN failed_count >= #{maxFailures} THEN #{lockUntil}
+                                       WHEN locked_until <= #{now} THEN NULL
+                                       ELSE locked_until END
              WHERE login_id = #{loginId}
             """)
     int recordFailure(@Param("loginId") String loginId, @Param("maxFailures") int maxFailures,
-                      @Param("lockUntil") LocalDateTime lockUntil);
+                      @Param("now") LocalDateTime now, @Param("lockUntil") LocalDateTime lockUntil);
 
     @Update("UPDATE app_user SET failed_count = 0, locked_until = NULL WHERE login_id = #{loginId}")
     int resetFailures(@Param("loginId") String loginId);

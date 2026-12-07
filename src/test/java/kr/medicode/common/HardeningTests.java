@@ -61,7 +61,7 @@ class HardeningTests {
     void lateFailureNeverClearsExistingLock() {
         LocalDateTime until = LocalDateTime.now().plusMinutes(10).withNano(0);
         jdbc.update("UPDATE app_user SET failed_count = 1, locked_until = ? WHERE login_id = 'approver1'", until);
-        users.recordFailure("approver1", 5, until.plusMinutes(5));
+        users.recordFailure("approver1", 5, LocalDateTime.now(), until.plusMinutes(5));
         assertThat(jdbc.queryForObject("SELECT locked_until FROM app_user WHERE login_id = 'approver1'",
                 LocalDateTime.class)).isEqualTo(until);
     }
@@ -69,11 +69,23 @@ class HardeningTests {
     @Test
     void failureAtThresholdLocks() {
         jdbc.update("UPDATE app_user SET failed_count = 4, locked_until = NULL WHERE login_id = 'approver1'");
-        users.recordFailure("approver1", 5, LocalDateTime.now().plusMinutes(10));
+        users.recordFailure("approver1", 5, LocalDateTime.now(), LocalDateTime.now().plusMinutes(10));
         assertThat(jdbc.queryForObject("SELECT locked_until FROM app_user WHERE login_id = 'approver1'",
                 LocalDateTime.class)).isAfter(LocalDateTime.now());
         assertThat(jdbc.queryForObject("SELECT failed_count FROM app_user WHERE login_id = 'approver1'", Integer.class))
                 .isEqualTo(5);
+    }
+
+    /** 잠금이 풀린 뒤 오타 한 번에 바로 다시 잠기던 문제: 풀린 뒤의 실패는 1번째로 다시 센다 */
+    @Test
+    void failureAfterLockExpiryStartsOver() {
+        LocalDateTime now = LocalDateTime.now();
+        jdbc.update("UPDATE app_user SET failed_count = 5, locked_until = ? WHERE login_id = 'approver1'", now.minusMinutes(1));
+        users.recordFailure("approver1", 5, now, now.plusMinutes(10));
+        assertThat(jdbc.queryForObject("SELECT failed_count FROM app_user WHERE login_id = 'approver1'", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT locked_until FROM app_user WHERE login_id = 'approver1'",
+                LocalDateTime.class)).isNull();
     }
 
     /** CSP·Referrer-Policy 가 없었다(기본 X-Frame-Options 등만) */
