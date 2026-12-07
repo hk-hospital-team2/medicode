@@ -77,24 +77,24 @@
                         </thead>
                         <tbody>
                         <tr th:each="r : ${result.rows}" th:classappend="${detail != null and detail.item.itemId == r.itemId} ? 'selected'">
-                            <td class="code">
-                                <a th:href="@{${f.url(result.page, r.itemId, tab)}}"
+                            <td>
+                                <a class="code nowrap" th:href="@{${f.url(result.page, r.itemId, tab)}}"
                                    th:text="${r.hospCode}">X0001</a>
                                 <span class="tag ref" th:if="${r.demo}">시연용 데이터</span>
                             </td>
-                            <td class="code">
-                                <span th:text="${r.insCode} ?: '-'">000000000</span>
+                            <td>
+                                <span class="code nowrap" th:text="${r.insCode} ?: '-'">000000000</span>
                                 <span class="note" th:if="${r.insCode != r.hospInsCode}"
                                       th:text="'(내역서 ' + (${r.hospInsCode} ?: '없음') + ')'">(내역서)</span>
                             </td>
                             <td>
                                 <span th:text="${r.ingredient}">성분</span>
                                 <span class="tag ref" th:if="${r.exitPrevent}">퇴장방지</span>
-                                <br th:if="${r.productName != null}"><span class="note" th:text="${r.productName}">제품명</span>
+                                <br th:if="${r.productName != null}"><span class="note" th:text="${@text.name(r.productName)}">제품명</span>
                             </td>
                             <td th:text="${r.spec}">규격</td>
                             <td class="nowrap" th:text="${r.linkLabel()}">① 제품코드</td>
-                            <td class="nowrap">
+                            <td>
                                 <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c})}"
                                    th:classappend="${r.urgent} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
                             </td>
@@ -139,7 +139,7 @@
                                 <td class="code"><span th:text="${s == null} ? '-' : (${s.productCode} ?: '제품코드 없음')">000000000</span>
                                     <span class="note" th:if="${s != null}" th:text="${s.viaLabel()}">제품코드로 맞음</span></td></tr>
                             <tr><td>이름</td><td th:text="${h.ingredient} ?: '-'">성분명</td>
-                                <td th:text="${s?.productName ?: '-'}">제품명</td></tr>
+                                <td th:text="${@text.name(s?.productName) ?: '-'}">제품명</td></tr>
                             <tr><td>규격</td><td th:text="${h.spec} ?: '-'">규격</td>
                                 <td th:text="${s?.spec ?: '-'}">규격</td></tr>
                             <tr><td>업체</td><td th:text="${h.company} ?: '-'">업체</td>
@@ -198,7 +198,7 @@
                             <dd class="code"><a th:href="@{/std/search(q=${x.stdCode}, id=${x.stdId})}" th:text="${x.stdCode}">880</a></dd>
                             <dt>대표코드</dt><dd class="code" th:text="${x.repCode} ?: '-'">-</dd>
                             <dt>품목기준코드</dt><dd class="code" th:text="${x.itemSeq} ?: '-'">-</dd>
-                            <dt>제품명 · 업체</dt><dd th:text="${x.productName} + ' · ' + (${x.company} ?: '-')">-</dd>
+                            <dt>제품명 · 업체</dt><dd th:text="${@text.name(x.productName)} + ' · ' + (${x.company} ?: '-')">-</dd>
                             <dt>취소일자</dt>
                             <dd><span th:if="${x.cancelDate == null}">-</span>
                                 <span class="tag danger" th:if="${x.cancelDate != null}" th:text="${x.cancelDate}">취소일</span></dd>
@@ -234,12 +234,12 @@
                                 <tr th:each="k : ${candidates.candidates}">
                                     <td class="code"><a th:href="@{/std/search(q=${k.stdCode})}" th:text="${k.code}">0</a>
                                         <span class="note" th:unless="${k.hasProductCode}">제품코드 없음</span></td>
-                                    <td><span th:text="${k.productName}">제품</span>
+                                    <td><span th:text="${@text.name(k.productName)}">제품</span>
                                         <span class="note" th:text="(${k.company} ?: '-') + ' · ' + (${k.spec} ?: '-')">업체 · 규격</span></td>
                                     <td><strong th:text="${k.score}">90</strong>
                                         <span class="note" th:text="${#strings.listJoin(k.reasons, ', ')}">근거</span></td>
                                     <td><a sec:authorize="hasAnyRole('STAFF','ADMIN')"
-                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${k.productName} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
+                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${@text.name(k.productName)} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
                                 </tr>
                                 </tbody>
                             </table>

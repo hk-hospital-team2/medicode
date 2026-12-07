@@ -46,7 +46,7 @@
                     </p>
                     <table class="grid selectable">
                         <thead>
-                        <tr><th>표준코드</th><th>보험코드</th><th>제품명</th><th>업체명</th><th>규격</th></tr>
+                        <tr><th>표준코드</th><th>보험코드</th><th>제품명</th><th style="min-width: 10em">업체명</th><th>규격</th></tr>
                         </thead>
                         <tbody>
                         <tr th:each="r : ${result.rows}"
@@ -57,7 +57,7 @@
                             </td>
                             <td class="code" th:text="${r.std9}">000000000</td>
                             <td>
-                                <span th:text="${r.productName}">제품명</span>
+                                <span th:text="${@text.name(r.productName)}">제품명</span>
                                 <span class="tag danger" th:if="${r.cancelDate != null}">취소</span>
                                 <span class="tag ref" th:if="${r.cancelDate == null and r.transferEndDate != null}">양도양수 종료</span>
                             </td>
@@ -77,7 +77,7 @@
             <aside class="detail" aria-label="선택한 표준코드">
                 <p class="note" th:if="${detail == null}">목록에서 표준코드를 누르면 심평원 정보가 여기에 나옵니다.</p>
                 <th:block th:if="${detail != null}">
-                    <h2 th:text="${detail.productName}">제품명</h2>
+                    <h2 th:text="${@text.name(detail.productName)}">제품명</h2>
                     <dl>
                         <dt>표준코드</dt><dd class="code" th:text="${detail.stdCode}">-</dd>
                         <dt>대표코드</dt><dd class="code" th:text="${detail.repCode} ?: '-'">-</dd>

@@ -177,7 +177,7 @@
                     <tr th:each="n : ${newNotices}">
                         <td class="nowrap" th:text="${n.reportDate} ?: '-'">2026-12-08</td>
                         <td class="nowrap" th:text="${n.kindLabel()}">공급중단</td>
-                        <td><span th:text="${n.productName}">제품</span> <span class="muted" th:text="'(' + ${n.company} + ')'">(업체)</span></td>
+                        <td><span th:text="${@text.name(n.productName)}">제품</span> <span class="muted" th:text="'(' + ${n.company} + ')'">(업체)</span></td>
                         <td th:text="${n.reason} ?: '-'">사유</td>
                         <td class="code"><span th:if="${n.hospCodes != null}" class="tag danger" th:text="${n.hospCodes}">A001</span>
                             <span th:if="${n.hospCodes == null}" class="muted">없음</span></td>
@@ -222,7 +222,7 @@
                         <td class="nowrap"><a th:href="@{/checks(rule=${h.ruleId})}" th:text="${h.kindLabel()}">공급중단</a>
                             <span class="note" th:text="${h.reportDate}">2026-11-27</span>
                             <span class="note" th:if="${h.noticeCount != null and h.noticeCount > 1}" th:text="'공지 ' + ${h.noticeCount} + '건'">공지 2건</span></td>
-                        <td><span th:text="${h.productName}">제품</span> <span class="muted" th:text="'(' + ${h.company} + ')'">(업체)</span>
+                        <td><span th:text="${@text.name(h.productName)}">제품</span> <span class="muted" th:text="'(' + ${h.company} + ')'">(업체)</span>
                             <span class="note" th:text="${h.reason}">사유</span></td>
                         <td class="nowrap"><span class="tag" th:classappend="${h.priorityFlag == 'URGENT'} ? 'danger' : 'ref'" th:text="${h.flagLabel()}">우선 검토</span></td>
                         <td class="nowrap"><span class="tag" th:classappend="${h.runState == 'RESOLVED'} ? 'ok' : (${h.runState == 'REOPEN'} ? 'danger' : 'ref')" th:text="${h.stateLabel()}">신규</span></td>

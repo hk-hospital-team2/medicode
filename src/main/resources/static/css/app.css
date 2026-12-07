@@ -16,7 +16,7 @@ button.link { background: none; border: 0; color: inherit; cursor: pointer; text
 .menu { width: 180px; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 0; }
 .menu a { display: block; padding: 8px 16px; color: var(--text); text-decoration: none; }
 .menu a:hover, .menu a:focus { background: #eef2f7; }
-.content { flex: 1; padding: 16px 24px; }
+.content { flex: 1; min-width: 0; padding: 16px 24px; }
 .content h1 { font-size: 20px; margin: 0 0 8px; }
 .muted { color: var(--muted); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
@@ -27,6 +27,8 @@ button.link { background: none; border: 0; color: inherit; cursor: pointer; text
 .code { font-family: var(--mono); }
 table.grid { width: 100%; border-collapse: collapse; background: var(--panel); }
 table.grid th, table.grid td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+/* 띄어쓰기 없는 긴 값(수출명·HTML 표기 등)도 칸 안에서 줄을 바꿔 표가 화면 밖으로 밀리지 않게(MDC-030 ③) */
+table.grid td { overflow-wrap: anywhere; }
 table.grid th { background: #eef2f7; }
 /* 상태 색(MDC-030): 모든 화면에서 같은 뜻으로만 쓴다.
    danger 빨강 = 바로 봐야 함(우선 검토·재발·실패·반려·없음) / ok 초록 = 끝남·문제없음(해소·완료·승인·반영)
@@ -57,6 +59,7 @@ button.primary { margin-top: 16px; width: 100%; padding: 10px; background: var(-
 .btn:focus-visible, .searchbar input:focus-visible, .menu a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* 가운데 목록 · 오른쪽 상세 */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.split > .list { min-width: 0; overflow-x: auto; }   /* 그래도 넓은 목록은 오른쪽 상세 밑으로 들어가지 않고 제 칸 안에서 옆으로 */
 .list .count { margin: 0 0 6px; }
 .detail { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; position: sticky; top: 12px; }
 .detail h2 { font-size: 16px; margin: 0 0 8px; }
