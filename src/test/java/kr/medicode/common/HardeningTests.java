@@ -147,4 +147,26 @@ class HardeningTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM link_proposal WHERE item_id = ?", Integer.class, item))
                 .isEqualTo(3);
     }
+
+    /** 품목마다 지금 연결은 하나: 서비스만 지키던 규칙을 DB도 지킨다. 지난 연결은 몇 건이든 남는다 */
+    @Test
+    void onlyOneCurrentLinkPerItem() {
+        jdbc.update("INSERT INTO bid_notice (notice_no, posted_date, kind, form_type, bid_year, file_name) "
+                + "VALUES ('98765432', '2091-01-01', 'ADD', 'ADHOC', 2091, 'h.xlsx')");
+        long notice = jdbc.queryForObject("SELECT notice_id FROM bid_notice WHERE notice_no = '98765432'", Long.class);
+        jdbc.update("INSERT INTO hospital_item (hosp_code, first_notice_id) VALUES ('HTEST02', ?)", notice);
+        long item = jdbc.queryForObject("SELECT item_id FROM hospital_item WHERE hosp_code = 'HTEST02'", Long.class);
+        jdbc.update("INSERT INTO std_code_version (base_date, file_name, is_current) VALUES ('2091-01-31', 'h.csv', FALSE)");
+        long vid = jdbc.queryForObject("SELECT version_id FROM std_code_version WHERE base_date = '2091-01-31'", Long.class);
+        String insert = "INSERT INTO item_link (item_id, version_id, link_method) VALUES (?, ?, 'NONE')";
+
+        jdbc.update(insert, item, vid);
+        assertThatThrownBy(() -> jdbc.update(insert, item, vid)).isInstanceOf(DuplicateKeyException.class);
+
+        jdbc.update("UPDATE item_link SET is_current = FALSE WHERE item_id = ?", item);
+        jdbc.update(insert, item, vid);
+        jdbc.update("UPDATE item_link SET is_current = FALSE WHERE item_id = ?", item);
+        jdbc.update(insert, item, vid);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM item_link WHERE item_id = ?", Integer.class, item)).isEqualTo(3);
+    }
 }
