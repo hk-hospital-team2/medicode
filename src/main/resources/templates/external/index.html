@@ -155,6 +155,37 @@
                     <a th:href="@{/checks(rule='EXT-002')}">회수·판매중지 <strong th:text="${s.recallItems}">0</strong></a></span>
             </div>
 
+            <!-- 직전 수집과 비교(MDC-027 ① 전날과 비교): 마지막 성공 수집과 그 앞 성공 수집 -->
+            <section th:if="${latest != null and rule == null}" aria-labelledby="mfds-diff">
+                <h2 id="mfds-diff">직전 수집과 비교</h2>
+                <p th:with="f=${latest.fetch}, p=${latest.previous}">
+                    <span class="nowrap" th:text="${#temporals.format(f.finishedAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 06:00</span> 수집을
+                    <th:block th:if="${p != null}"><span class="nowrap" th:text="${#temporals.format(p.finishedAt, 'yyyy-MM-dd HH:mm')}">2026-12-07 06:00</span> 수집과 비교:</th:block>
+                    <th:block th:if="${p == null}">(앞선 성공 수집이 없어 처음 받은 것으로 봅니다)</th:block>
+                    받은 행 공급중단 <strong th:text="${#numbers.formatInteger(f.supplyTotal, 1, 'COMMA')}">0</strong><span class="note" th:if="${p != null}" th:text="'(' + ${latest.supplySigned()} + ')'">(+0)</span>
+                    · 회수·판매중지 <strong th:text="${#numbers.formatInteger(f.recallTotal, 1, 'COMMA')}">0</strong><span class="note" th:if="${p != null}" th:text="'(' + ${latest.recallSigned()} + ')'">(+0)</span>,
+                    새 공지 <strong th:text="${#numbers.formatInteger(f.inserted, 1, 'COMMA')}">0</strong>건
+                    <th:block th:if="${latest.newItems != null}">, 새로 걸린 원내 품목 <strong th:classappend="${latest.newItems > 0} ? 'danger'" th:text="${latest.newItems}">0</strong>건(재발 포함)
+                        · 해소 <strong th:text="${latest.resolvedItems}">0</strong>건</th:block>.
+                </p>
+                <p class="empty" th:if="${newNotices.isEmpty()}">이번 수집에서 새로 생긴 공지는 없습니다.</p>
+                <table class="grid" th:unless="${newNotices.isEmpty()}">
+                    <caption class="note" style="text-align: left"
+                             th:text="'이번 수집에서 새로 생긴 공지' + (${latest.fetch.inserted > maxNew} ? ' (' + ${latest.fetch.inserted} + '건 중 원내 품목에 걸린 것 먼저 ' + ${maxNew} + '건)' : '')">이번 수집에서 새로 생긴 공지</caption>
+                    <thead><tr class="nowrap"><th>공지 일자</th><th>구분</th><th>제품 · 업체</th><th>사유</th><th>걸린 원내코드</th></tr></thead>
+                    <tbody>
+                    <tr th:each="n : ${newNotices}">
+                        <td class="nowrap" th:text="${n.reportDate} ?: '-'">2026-12-08</td>
+                        <td class="nowrap" th:text="${n.kindLabel()}">공급중단</td>
+                        <td><span th:text="${n.productName}">제품</span> <span class="muted" th:text="'(' + ${n.company} + ')'">(업체)</span></td>
+                        <td th:text="${n.reason} ?: '-'">사유</td>
+                        <td class="code"><span th:if="${n.hospCodes != null}" class="tag danger" th:text="${n.hospCodes}">A001</span>
+                            <span th:if="${n.hospCodes == null}" class="muted">없음</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </section>
+
             <form sec:authorize="hasRole('ADMIN')" class="upload" th:action="@{/external/mfds/collect}" method="post">
                 <button type="submit" class="btn" th:disabled="${!s.enabled}">지금 수집</button>
                 <p class="note">공공데이터포털의 식약처 의약품 공급중단 보고·회수(판매중지) API를 끝까지 받아(1~2분) 같은 공지는 한 번만 저장하고,
@@ -204,9 +235,10 @@
             <details th:unless="${fetches.isEmpty()}">
                 <summary>최근 수집 기록</summary>
                 <table class="grid">
-                    <thead><tr class="nowrap"><th>시작</th><th>방식</th><th>결과</th><th>받은 행(공급중단 · 회수)</th><th>새로 저장</th><th>걸린 원내 품목</th></tr></thead>
+                    <thead><tr class="nowrap"><th>시작</th><th>방식</th><th>결과</th><th>받은 행(공급중단 · 회수)</th><th>직전 성공과 차이</th>
+                        <th>새로 저장</th><th>걸린 원내 품목</th><th>새로 걸림 · 해소</th></tr></thead>
                     <tbody>
-                    <tr th:each="f : ${fetches}">
+                    <tr th:each="s : ${fetches}" th:with="f=${s.fetch}">
                         <td class="nowrap" th:text="${#temporals.format(f.startedAt, 'yyyy-MM-dd HH:mm')}">-</td>
                         <td class="nowrap"><span th:text="${f.triggerLabel()}">지금 수집</span>
                             <span class="note" th:if="${f.requestedBy != null}" th:text="${f.requestedBy}">admin1</span></td>
@@ -214,8 +246,10 @@
                                   th:text="${f.success} ? '성공' : (${f.finishedAt == null} ? '진행 중' : '실패')">성공</span>
                             <span class="note" th:if="${f.message != null}" th:text="${f.message}">까닭</span></td>
                         <td class="num" th:text="${f.supplyTotal != null} ? ${f.supplyTotal} + ' · ' + ${f.recallTotal} : '-'">-</td>
+                        <td class="num nowrap" th:text="${s.supplyDelta != null} ? ${s.supplySigned()} + ' · ' + ${s.recallSigned()} : '-'">-</td>
                         <td class="num" th:text="${f.inserted} ?: '-'">-</td>
                         <td class="num" th:text="${f.matchedItems} ?: '-'">-</td>
+                        <td class="num nowrap" th:text="${s.newItems != null} ? ${s.newItems} + ' · ' + ${s.resolvedItems} : '-'">-</td>
                     </tr>
                     </tbody>
                 </table>

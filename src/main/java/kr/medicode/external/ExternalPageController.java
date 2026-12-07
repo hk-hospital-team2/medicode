@@ -25,6 +25,9 @@ public class ExternalPageController {
     /** 식약처 탭 목록에 한 번에 보이는 최대 건수(나머지는 점검 결과 화면 EXT 탭에서) */
     static final int MFDS_ROWS = 300;
 
+    /** 마지막 성공 수집에서 새로 생긴 공지를 몇 건까지 보일지 */
+    static final int NEW_NOTICES = 20;
+
     private final MakerChangeService makers;
     private final MfdsService mfds;
 
@@ -52,7 +55,12 @@ public class ExternalPageController {
             String rule = state != null && MfdsMatcher.RULES.contains(state) ? state : null;
             model.addAttribute("rule", rule);
             model.addAttribute("status", mfds.status());
-            model.addAttribute("fetches", mfds.recentFetches());
+            List<MfdsViews.FetchStep> steps = mfds.recentSteps();
+            MfdsViews.FetchStep latest = steps.stream().filter(s -> s.fetch().success()).findFirst().orElse(null);
+            model.addAttribute("fetches", steps);
+            model.addAttribute("latest", latest);
+            model.addAttribute("newNotices", latest == null ? List.of() : mfds.newNotices(latest.fetch().fetchId(), NEW_NOTICES));
+            model.addAttribute("maxNew", NEW_NOTICES);
             model.addAttribute("hits", mfds.hits(rule, MFDS_ROWS));
             model.addAttribute("maxRows", MFDS_ROWS);
         }

@@ -253,6 +253,43 @@ class MfdsTests {
     }
 
     @Test
+    void secondFetchIsComparedWithPreviousSuccess() throws Exception {
+        CollectResult first = service.collect("MANUAL", "admin1", fake(supply(), recall()));
+        assertThat(service.newNotices(first.fetchId(), 20)).hasSize(7);
+
+        // 다음 날: 공급중단 보고 하나가 늘었고, 그 보고가 DEMO04(표준코드 8809900001041)에 걸린다
+        List<Map<String, Object>> more = supply();
+        more.add(row("SUSPEND_REPORT_SEQ", "2091000010", "ITEM_SEQ", "111111112", "ITEM_NAME", "새보고정", "ENTP_NAME", "새제약",
+                "EDI_CODE", "8809900001041", "REPORT_DATE", daysAgo(0), "SUSPEND_REASON", "제조소 변경"));
+        CollectResult second = service.collect("SCHEDULE", null, fake(more, recall()));
+        assertThat(second.inserted()).isEqualTo(1);
+
+        List<MfdsViews.FetchStep> steps = service.recentSteps();
+        MfdsViews.FetchStep s = steps.get(0);
+        assertThat(s.fetch().fetchId()).isEqualTo(second.fetchId());
+        assertThat(s.previous().fetchId()).isEqualTo(first.fetchId());
+        assertThat(s.supplyDelta()).isEqualTo(1);
+        assertThat(s.recallDelta()).isZero();
+        assertThat(s.supplySigned()).isEqualTo("+1");
+        assertThat(s.newItems()).isEqualTo(1);
+        assertThat(s.resolvedItems()).isZero();
+        assertThat(steps.get(1).previous()).isNull();       // 첫 수집은 비교할 앞 수집이 없다
+        assertThat(steps.get(1).supplyDelta()).isNull();
+
+        assertThat(service.newNotices(second.fetchId(), 20)).singleElement().satisfies(n -> {
+            assertThat(n.productName()).isEqualTo("새보고정");
+            assertThat(n.hospCodes()).isEqualTo("DEMO04");
+        });
+
+        mvc.perform(get("/external").param("tab", "mfds").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("직전 수집과 비교")))
+                .andExpect(content().string(containsString("새보고정")))
+                .andExpect(content().string(containsString("제조소 변경")))
+                .andExpect(content().string(containsString("+1 · 0")));
+    }
+
+    @Test
     void screenAndApi() throws Exception {
         service.collect("MANUAL", "admin1", fake(supply(), recall()));
 
