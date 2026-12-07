@@ -6,6 +6,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -180,6 +183,96 @@ class StdLoadTests {
                 .andExpect(status().isConflict());
         mvc.perform(multipart("/api/std/versions").file(file).with(user("staff1").roles("STAFF")).with(csrf()))
                 .andExpect(status().isForbidden());
+    }
+
+    /** 가짜 CSV n줄. dupAt 번째 줄(1부터)의 표준코드를 1번째 줄과 같게 하면 그 줄이 든 묶음에서 적재가 실패한다(0이면 정상). */
+    static byte[] manyLines(int n, int dupAt) {
+        List<String> lines = new ArrayList<>();
+        lines.add(StdCsvFormatTests.HEADER);
+        for (int i = 1; i <= n; i++) {
+            String std = "88009" + String.format("%08d", i == dupAt ? 1 : i);
+            lines.add(StdCsvFormatTests.line("가짜다시정" + i, "가짜제약", "199900001", "8800900000000", std, "", "", "", "해당사항없음"));
+        }
+        return (String.join("\r\n", lines) + "\r\n").getBytes(CP949);
+    }
+
+    /**
+     * HIST-004 작업 다시 실행: 1,200번째 줄에서 실패한 적재를, 앱이 꺼져 '적재 중'으로 남은 상태에서 다시 실행하면
+     * 저장된 첫 1,000행 다음부터 이어서 넣고 끝난다(처음부터 다시 넣으면 같은 코드라 DB가 거부한다).
+     */
+    @Test
+    @WithMockUser(username = "admin1", roles = "ADMIN")
+    void failedLoadResumesWhereItStopped() throws Exception {
+        StdLoadService.Ticket t = service.prepare(new ByteArrayInputStream(manyLines(1500, 1200)), "std_code_20950630.csv", null);
+        StdLoadService.Result failed = service.run(t, "admin1");
+        assertThat(failed.status()).isEqualTo("FAILED");
+        assertThat(stdRows(t.versionId())).isEqualTo(StdLoadJob.CHUNK_SIZE);     // 첫 묶음만 들어감
+
+        // 같은 기준일로 새로 올리는 것은 여전히 막힌다 → [다시 실행]이 유일한 길
+        assertThatThrownBy(() -> service.prepare(new ByteArrayInputStream(fakeCsv()), "x.csv", LocalDate.of(2095, 6, 30)))
+                .isInstanceOf(StdLoadException.class);
+
+        // 앱이 적재 도중 꺼진 것처럼 기록을 '실행 중'으로 되돌린다
+        jdbc.update("""
+                UPDATE BATCH_JOB_EXECUTION SET STATUS = 'STARTED', EXIT_CODE = 'UNKNOWN', END_TIME = NULL
+                 WHERE JOB_EXECUTION_ID = (SELECT MAX(JOB_EXECUTION_ID) FROM BATCH_JOB_EXECUTION_PARAMS
+                                            WHERE PARAMETER_NAME = 'versionId' AND PARAMETER_VALUE = ?)""",
+                String.valueOf(t.versionId()));
+        jdbc.update("""
+                UPDATE BATCH_STEP_EXECUTION SET STATUS = 'STARTED', EXIT_CODE = 'EXECUTING', END_TIME = NULL
+                 WHERE JOB_EXECUTION_ID = (SELECT MAX(JOB_EXECUTION_ID) FROM BATCH_JOB_EXECUTION_PARAMS
+                                            WHERE PARAMETER_NAME = 'versionId' AND PARAMETER_VALUE = ?)""",
+                String.valueOf(t.versionId()));
+        StdVersionView stuck = view(t.versionId());
+        assertThat(stuck.jobStatus()).isEqualTo(StdVersionView.INTERRUPTED);   // '적재 중'으로 영영 막히지 않음
+        assertThat(stuck.rerunnable()).isTrue();
+        assertThat(stuck.loading()).isFalse();
+        mvc.perform(get("/history").with(user("admin1").roles("ADMIN")))                 // 이력 화면 작업 기록에도 [다시 실행]
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/std/versions/" + t.versionId() + "/rerun?from=history")))
+                .andExpect(content().string(containsString("앱이 적재 도중 꺼져 멈췄습니다")));
+
+        // 고친 파일로 바꿔 두고 다시 실행
+        java.nio.file.Files.write(t.file(), manyLines(1500, 0));
+        StdLoadService.Ticket again = service.prepareRerun(t.versionId());
+        StdLoadService.Result done = service.run(again, "admin1");
+
+        assertThat(done.status()).isEqualTo("COMPLETED");
+        assertThat(done.written()).isEqualTo(500);                              // 1,001번째 줄부터 이어서
+        assertThat(stdRows(t.versionId())).isEqualTo(1500);
+        assertThat(view(t.versionId()).rowCount()).isEqualTo(1500);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'STD_LOAD_RERUN' AND target_id = ?",
+                Integer.class, String.valueOf(t.versionId()))).isEqualTo(1);
+
+        // 끝난 판은 다시 실행하지 않는다
+        assertThatThrownBy(() -> service.prepareRerun(t.versionId()))
+                .isInstanceOf(StdLoadException.class)
+                .satisfies(e -> assertThat(((StdLoadException) e).status()).isEqualTo(HttpStatus.CONFLICT));
+        assertThat(service.isRunning()).isFalse();
+    }
+
+    @Test
+    void rerunApiChecksRoleAndVersion() throws Exception {
+        mvc.perform(post("/api/std/versions/999999/rerun").with(user("admin1").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/std/versions/1/rerun").with(user("staff1").roles("STAFF")).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        // 적재 작업 없이 SQL로 넣은 판(시연용 발판)은 [다시 실행]이 없고, API도 409
+        jdbc.update("INSERT INTO std_code_version (base_date, file_name, row_count) VALUES ('2095-09-30', '발판.csv', 5)");
+        long seeded = jdbc.queryForObject("SELECT version_id FROM std_code_version WHERE base_date = '2095-09-30'", Long.class);
+        assertThat(view(seeded).rerunnable()).isFalse();
+        mvc.perform(post("/api/std/versions/{id}/rerun", seeded).with(user("admin1").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isConflict());
+        assertThat(service.isRunning()).isFalse();
+    }
+
+    StdVersionView view(long versionId) {
+        return service.versions().stream().filter(v -> v.versionId() == versionId).findFirst().orElseThrow();
+    }
+
+    int stdRows(long versionId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM std_code WHERE version_id = ?", Integer.class, versionId);
     }
 
     Long currentVersionId() {

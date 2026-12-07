@@ -19,6 +19,7 @@ public final class AuditViews {
             Map.entry("STD_LOAD_START", "표준코드 적재 시작"),
             Map.entry("STD_LOAD_DONE", "표준코드 적재 끝"),
             Map.entry("STD_LOAD_FAIL", "표준코드 적재 실패"),
+            Map.entry("STD_LOAD_RERUN", "표준코드 적재 다시 실행"),
             Map.entry("STD_SET_CURRENT", "현재 판 바꿈"),
             Map.entry("STD_COMPARE", "판 비교"),
             Map.entry("BID_UPLOAD", "공고 올림"),
@@ -96,10 +97,21 @@ public final class AuditViews {
 
     /**
      * 작업 기록 한 줄: 표준코드 적재(Spring Batch), 점검 실행(check_run), 식약처 수집(mfds_fetch).
-     * ok 가 null 이면 아직 도는 중.
+     * ok 가 null 이면 아직 도는 중. rerunRef 는 [다시 실행](HIST-004) 대상일 때만 값이 있다
+     * (표준코드 적재: 끝나지 않은 마지막 실행의 판 번호, 식약처 수집: 실패한 가장 최근 수집 번호).
      */
     public record JobRow(String kind, String detail, LocalDateTime startedAt, LocalDateTime finishedAt, Boolean ok,
-                         String summary, String actor) {
+                         String summary, String actor, Long rerunRef) {
+
+        /** 기록에는 '실행 중'인데 실제로 돌지 않는 적재(앱이 도중에 꺼짐)를 중단으로 보여 준다 */
+        public JobRow interrupted() {
+            return new JobRow(kind, detail, startedAt, finishedAt, false, "앱이 적재 도중 꺼져 멈췄습니다. [다시 실행]으로 이어서 넣습니다.",
+                    actor, rerunRef);
+        }
+
+        public boolean rerunnable() {
+            return rerunRef != null && ok != null && !ok;
+        }
 
         public String kindLabel() {
             return switch (kind) {

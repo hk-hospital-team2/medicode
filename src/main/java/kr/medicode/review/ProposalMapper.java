@@ -33,6 +33,9 @@ public interface ProposalMapper {
 
     List<ProposalRow> list(@Param("status") String status);
 
+    /** CSV 내보내기용: 개수 제한 없음. status 가 null 이면 모두 */
+    List<ProposalRow> exportRows(@Param("status") String status);
+
     int savePrecheck(@Param("id") long id, @Param("json") String json);
 
     /** 대기이고 제안자가 아닐 때만. 바뀐 행 수 */
