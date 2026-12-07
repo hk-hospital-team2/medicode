@@ -1,6 +1,0 @@
-plugins {
-    // Java Toolchain 17이 없으면 Eclipse Temurin 17을 자동으로 받아 쓴다 (팀원 PC 버전 통일)
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
-}
-
-rootProject.name = 'medicode-backend'

@@ -1,78 +1,109 @@
-# MediCode 설정
-# 비밀값(DB 비밀번호, 시연 계정 비밀번호, API 키)은 이 파일에 적지 않는다.
-# 프로젝트 폴더의 .env 한 곳에만 두고, 여기서는 ${이름} 으로 가져다 쓴다. (.env.example 참고)
-#
-# 프로필
-#   local(기본) : 내 PC. Docker DB(3309)에 앱 계정으로 접속, 연습 데이터(db/seed) 사용
-#   test        : 자동 시험. 시험마다 새 DB 컨테이너(Testcontainers). src/test/resources/application-test.yml
-
-spring:
-  config:
-    import: optional:file:.env[.properties]   # 프로젝트 폴더에서 실행해야 .env 를 찾는다
-  application:
-    name: medicode
-  profiles:
-    default: local
-  flyway:
-    locations: classpath:db/migration        # 테이블 구조 변경 파일(규칙: DEVELOPMENT.md 3절)
-  batch:
-    job:
-      enabled: false                      # 앱이 뜰 때 자동 작업이 저절로 돌지 않게 한다
-    jdbc:
-      initialize-schema: never            # Batch 기록 테이블은 Flyway 마이그레이션이 만든다
-  thymeleaf:
-    cache: false
-  servlet:
-    multipart:
-      max-file-size: 100MB                # 표준코드 CSV(약 55MB) 업로드
-      max-request-size: 100MB
-
 server:
-  port: 8081   # 8080은 다른 프로젝트와 겹치기 쉬워 피한다
+  port: 8080
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
 
-mybatis:
-  mapper-locations: classpath:mapper/**/*.xml
-  configuration:
-    map-underscore-to-camel-case: true
-    arg-name-based-constructor-auto-mapping: true   # record 생성자에 열 이름으로 매핑
-
-medicode:
-  data-dir: ./data/raw
-  hospital-label: 일산병원 공개 자료를 모델로 한 가상 병원
-  # 시연 계정. 회원가입 화면은 없다(MDC-001: 계정은 관리자가 발급). 비밀번호는 .env 의 DEMO_PASSWORD.
-  # 역할: STAFF(담당자·약무정보), APPROVER(승인자·약제부 책임), ADMIN(관리자·전산팀)
-  demo-users:
-    - login-id: staff1
-      display-name: 담당자1
-      role: STAFF
-      initial-password: ${DEMO_PASSWORD:}
-    - login-id: approver1
-      display-name: 승인자1
-      role: APPROVER
-      initial-password: ${DEMO_PASSWORD:}
-    - login-id: admin1
-      display-name: 관리자1
-      role: ADMIN
-      initial-password: ${DEMO_PASSWORD:}
-
-public-api:
-  service-key: ${PUBLIC_API_KEY:}   # 공공데이터포털 인증 키(각자 발급). 비어 있으면 식약처 수집 기능만 꺼진다
-
----
-# local: 내 PC에서 실행(./gradlew bootRun)
 spring:
-  config:
-    activate:
-      on-profile: local
+  application:
+    name: medicode-backend
   datasource:
-    url: jdbc:mariadb://127.0.0.1:3309/medicode
-    username: medicode_app                # 앱 계정: 데이터 읽기·쓰기만
-    password: ${DB_APP_PASSWORD}
+    # 금융프로젝트와 같은 로컬 MariaDB(3300 포트). 앱은 권한을 줄인 앱 계정으로 접속한다 (MDC-022).
+    url: ${DB_URL:jdbc:mariadb://127.0.0.1:3300/medicode?connectTimeout=3000}
+    username: ${DB_APP_USERNAME:medicode_app}
+    password: ${DB_APP_PASSWORD:}
+    driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 0
+      connection-timeout: 5000
   flyway:
-    user: medicode_admin                  # 관리 계정: 테이블 생성·변경은 Flyway만
-    password: ${DB_ADMIN_PASSWORD}
-    out-of-order: true                    # 팀원 마이그레이션이 늦게 합쳐져도 내 DB에 적용
-    locations: classpath:db/migration, classpath:db/seed
+    # 테이블을 만들고 고치는 일은 관리 계정이 한다. 앱 계정과 권한은 V3__app_account.sql이 만든다.
+    enabled: true
+    locations: classpath:db/migration
+    url: ${DB_ADMIN_URL:jdbc:mariadb://127.0.0.1:3300/medicode?createDatabaseIfNotExist=true&connectTimeout=3000}
+    user: ${DB_ADMIN_USERNAME:root}
+    password: ${DB_ADMIN_PASSWORD:}
+    placeholders:
+      app_user: ${DB_APP_USERNAME:medicode_app}
+      app_password: ${DB_APP_PASSWORD:}
+  batch:
+    # Spring Batch JDBC: 테이블은 Flyway(V2)가 만들고, 앱 시작 때 작업을 자동 실행하지 않는다.
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
   docker:
     compose:
-      lifecycle-management: start-only   # 앱을 꺼도 DB는 켜 둔다(다음 실행이 빠름)
+      # MariaDB를 Docker로 띄우는 팀원은 application-local.yml에서 true로 바꾼다 (이 PC는 로컬 MariaDB).
+      enabled: false
+      file: compose.yaml
+  servlet:
+    multipart:
+      max-file-size: 120MB
+      max-request-size: 130MB
+  thymeleaf:
+    cache: false
+  config:
+    import:
+      - optional:classpath:application-local.yml
+
+mybatis:
+  mapper-locations: classpath:mappers/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 120
+
+medicode:
+  # 처음 실행 때 만드는 시연 계정 (담당자 · 승인자 · 관리자). 비밀번호는 저장소에 두지 않고
+  # application-local.yml의 medicode.seed.password(또는 환경 변수 SEED_PASSWORD)에 넣는다.
+  seed:
+    password: ${SEED_PASSWORD:}
+  # 로그인 실패 제한 (요구사항 MDC-001)
+  login-limit:
+    max-failures: 5
+    lock-minutes: 10
+  # "샘플 일괄 적재"가 읽는 폴더 (심평원 표준코드 CSV · 입찰 내역서 · 제조사변경 안내)
+  sample-dir: ${MEDICODE_SAMPLE_DIR:data}
+  # 업로드 파일을 자동 작업(Spring Batch)에 넘기기 전에 잠시 보관하는 폴더 (재실행 때 다시 읽음)
+  upload-dir: ${MEDICODE_UPLOAD_DIR:uploads}
+  # 심평원 약가기준정보조회서비스 (data.go.kr 15054445, MDC-026 급여 여부 조회). 품목 하나를 고를 때만 호출한다.
+  # 키가 비어 있으면 medicode.mfds.service-key(같은 공공데이터포털 키)를 쓴다. 이 API도 포털에서 활용신청을 따로 해야 한다.
+  hira:
+    service-key: ""
+    url: https://apis.data.go.kr/B551182/dgamtCrtrInfoService1.2/getDgamtList
+    cache-minutes: 10
+  # 식약처 공급중단·회수 (공공데이터포털). API 키는 application-local.yml에만 넣는다.
+  mfds:
+    service-key: ""
+    cron: "0 0 6 * * *"
+    endpoints:
+      # 식품의약품안전처_의약품 생산수입공급중단정보 (data.go.kr 15057899) — 코드 검색 불가, 전체를 받아 대조
+      - kind: 공급중단
+        url: https://apis.data.go.kr/1471000/MdcinPrdctnIncmeSuplyService2/getMdcinPrdctnIncmeSuplyList
+        list-path: body.items
+        match-order: item-seq,std-code,name
+        fields:
+          key: SUSPEND_REPORT_SEQ
+          item-seq: ITEM_SEQ
+          std-code: EDI_CODE
+          item-name: ITEM_NAME
+          company: ENTP_NAME
+          reason: SUSPEND_REASON
+          date: SUSPEND_DATE
+      # 식품의약품안전처_의약품 회수·판매중지 정보 (data.go.kr 15059114)
+      - kind: 회수
+        url: https://apis.data.go.kr/1471000/MdcinRtrvlSleStpgeInfoService05/getMdcinRtrvlSleStpgelList05
+        list-path: body.items
+        match-order: std-code,item-seq
+        fields:
+          key: ""
+          item-seq: ITEM_SEQ
+          std-code: STD_CD
+          item-name: PRDUCT
+          company: ENTRPS
+          reason: RTRVL_RESN
+          date: RECALL_COMMAND_DATE

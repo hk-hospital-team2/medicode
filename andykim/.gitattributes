@@ -1,8 +1,0 @@
-* text=auto
-/backend/gradlew text eol=lf
-*.bat text eol=crlf
-*.jar binary
-*.cmd text eol=crlf
-*.ps1 text eol=crlf
-*.csv binary
-*.xlsx binary

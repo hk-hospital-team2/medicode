@@ -23,6 +23,8 @@
 #   일산병원 쪽 표본은 실제 값을 옮기지 않고 열 모양만 같게 팀이 만든 값으로 채운다.
 #   팀이 이 제안을 받지 않으면 아래 한 줄을 지운다.
 !src/test/resources/fixtures/**
+# 업로드한 표준코드 파일을 자동 작업 재실행용으로 보관하는 폴더 (medicode.upload-dir)
+/uploads/
 # 받아 둔 API 응답 원문, 내려받은 파일을 모아 둔 폴더
 /samples/
 /downloads/
