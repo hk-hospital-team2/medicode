@@ -158,16 +158,16 @@
                                 <p>
                                     <span class="tag" th:classappend="${p != null and p.payType == '급여'} ? 'ok' : 'ref'" th:text="${pay.status()}">급여</span>
                                     보험코드 <span class="code" th:text="${pay.code}">0</span>
-                                    <th:block th:if="${p != null}"> · 상한금액 <strong th:text="${p.maxPrice} ?: '-'">0</strong>원
-                                        · 적용 <span th:text="${p.startDate}">20260101</span></th:block>
+                                    <th:block th:if="${p != null}"> · 상한금액 <strong th:text="${p.maxPriceText()}">0</strong>원
+                                        · 적용 <span th:text="${p.startDateText()}">2026-01-01</span></th:block>
                                 </p>
                                 <p class="note" th:if="${p == null}" th:text="${pay.message}">목록에 없음</p>
                                 <table class="grid" th:if="${pay.rows.size() > 1}">
                                     <thead><tr><th>적용 시작</th><th>구분</th><th>상한금액</th><th>제품명</th></tr></thead>
                                     <tbody>
                                     <tr th:each="x, st : ${pay.rows}" th:if="${st.index < 5}">
-                                        <td class="code" th:text="${x.startDate}">-</td><td th:text="${x.payType}">-</td>
-                                        <td class="num" th:text="${x.maxPrice}">-</td><td th:text="${x.name}">-</td>
+                                        <td class="code" th:text="${x.startDateText()}">-</td><td th:text="${x.payType}">-</td>
+                                        <td class="num" th:text="${x.maxPriceText()}">-</td><td th:text="${x.name}">-</td>
                                     </tr>
                                     </tbody>
                                 </table>
