@@ -76,6 +76,7 @@
                 </label>
             </form>
             <span class="muted">지금 원내 품목 <strong th:text="${#numbers.formatInteger(itemCount, 1, 'COMMA')}">0</strong>개</span>
+            <a th:if="${years.size() >= 2}" th:href="@{/bids/years}">연도별 목록 비교 →</a>
         </div>
         <p class="empty" th:if="${notices.isEmpty()}">아직 올린 공고가 없습니다. 위에서 정기 본공고와 퇴장방지 내역서를 올려 주세요.</p>
         <table class="grid" th:unless="${notices.isEmpty()}">
@@ -100,7 +101,10 @@
             </tbody>
         </table>
 
-        <form th:if="${year != null and !notices.isEmpty()}" th:action="@{/bids/merge}" method="post" class="upload">
+        <p class="note" th:if="${year != null and !notices.isEmpty() and year != years[0]}">
+            [[${year}]]년은 지난해 공고라 원내 품목에 병합하지 않습니다(병합하면 올해 빠진 품목이 섞입니다).
+            <a th:href="@{/bids/years(from=${year})}">연도별 목록 비교</a>에서 [[${years[0]}]]년 목록과 맞춰 봅니다.</p>
+        <form th:if="${year != null and !notices.isEmpty() and year == years[0]}" th:action="@{/bids/merge}" method="post" class="upload">
             <input type="hidden" name="year" th:value="${year}">
             <button type="submit" class="btn">[[${year}]]년 공고 병합</button>
             <p class="note">원내코드가 같은 행은 하나로 합칩니다. 값이 다르면 게시일이 늦은 공고 값을 쓰고, 처음 나온 공고와 나온 공고 수를 남깁니다.

@@ -67,6 +67,11 @@ public class BidMergeService {
 
     @Transactional
     public BidMergeResult merge(int year) {
+        int latest = mapper.years().stream().findFirst().orElse(year);
+        if (year < latest) {
+            throw new BidException(HttpStatus.CONFLICT, year + "년은 지난해 공고라 원내 품목에 병합하지 않습니다(병합하면 "
+                    + latest + "년에 빠진 품목이 섞입니다). 연도별 목록 비교(MDC-009)에서 " + latest + "년 목록과 맞춰 보세요.");
+        }
         List<BidMergeSource> sources = mapper.mergeSources(year);
         if (sources.isEmpty()) {
             throw new BidException(HttpStatus.BAD_REQUEST, year + "년에 올린 공고(정상 행)가 없습니다. 내역서를 먼저 올려 주세요.");
