@@ -35,6 +35,8 @@ public final class AuditViews {
             Map.entry("MFDS_COLLECT", "식약처 수집"),
             Map.entry("MFDS_COLLECT_FAIL", "식약처 수집 실패"),
             Map.entry("MFDS_MATCH", "식약처 다시 대조"),
+            Map.entry("SETTING_CHANGE", "설정 바꿈"),
+            Map.entry("ACCOUNT_UNLOCK", "계정 잠금 풀기"),
             Map.entry("PAY_LOOKUP", "급여 여부 조회"),
             Map.entry("CSV_EXPORT", "CSV 내보내기"));
 

@@ -16,18 +16,16 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 import kr.medicode.audit.AuditService;
+import kr.medicode.user.SettingService;
 import kr.medicode.user.UserMapper;
 
 /**
  * 로그인·권한(MDC-001, MDC-002). 서버 세션, BCrypt, CSRF 방어 기본 켜짐.
- * 5번 연속 실패하면 10분 잠금(팀 확정 전 기본값). 로그인한 사람이 권한 없는 주소에 오면 감사 이력에 '권한 거부'로 남긴다(MDC-022).
+ * 연속 실패 횟수·잠금 시간은 설정 화면 값(기본 5회·10분, SettingService)을 쓴다. 로그인한 사람이 권한 없는 주소에 오면 감사 이력에 '권한 거부'로 남긴다(MDC-022).
  */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
-
-    static final int MAX_FAILURES = 5;
-    static final int LOCK_MINUTES = 10;
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -76,7 +74,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    AuthenticationFailureHandler onFailure(UserMapper users, AuditService audit) {
+    AuthenticationFailureHandler onFailure(UserMapper users, AuditService audit, SettingService settings) {
         return (request, response, exception) -> {
             String loginId = request.getParameter("username");
             String reason = "bad";
@@ -84,8 +82,8 @@ public class SecurityConfig {
                 reason = "locked";
             } else if (loginId != null) {
                 users.findByLoginId(loginId).ifPresent(u -> {
-                    LocalDateTime lockUntil = u.failedCount() + 1 >= MAX_FAILURES
-                            ? LocalDateTime.now().plusMinutes(LOCK_MINUTES) : null;
+                    LocalDateTime lockUntil = u.failedCount() + 1 >= settings.maxFailures()
+                            ? LocalDateTime.now().plusMinutes(settings.lockMinutes()) : null;
                     users.recordFailure(loginId, lockUntil);
                 });
             }
