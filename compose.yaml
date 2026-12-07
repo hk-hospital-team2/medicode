@@ -4,6 +4,7 @@ name: medicode
 services:
   mariadb:
     image: 'mariadb:11.8'
+    container_name: medicode_mariadb   # Docker Desktop 에서 다른 프로젝트(k_fincheck 등)와 구분되게 프로젝트 이름으로 시작
     environment:
       - 'MARIADB_DATABASE=medicode'
       # 관리 계정: 테이블 생성·변경용(Flyway만 사용)
