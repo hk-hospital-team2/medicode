@@ -22,9 +22,13 @@ import kr.medicode.external.MakerChangeViews.Row;
 public class ExternalPageController {
 
     private final MakerChangeService makers;
+    private final MfdsService mfds;
+    private final MfdsHttpSource mfdsSource;
 
-    public ExternalPageController(MakerChangeService makers) {
+    public ExternalPageController(MakerChangeService makers, MfdsService mfds, MfdsHttpSource mfdsSource) {
         this.makers = makers;
+        this.mfds = mfds;
+        this.mfdsSource = mfdsSource;
     }
 
     @GetMapping("/external")
@@ -42,6 +46,10 @@ public class ExternalPageController {
             String st = state != null && List.of("TODO", "PENDING", "APPLIED", "NOT_IN_LIST").contains(state) ? state : null;
             model.addAttribute("state", st);
             model.addAttribute("rows", st == null ? all : all.stream().filter(r -> r.state().equals(st)).toList());
+        }
+        if ("mfds".equals(t)) {
+            model.addAttribute("status", mfds.status(mfdsSource.keyConfigured()));
+            model.addAttribute("notices", mfds.recent());
         }
         return "external/index";
     }
@@ -69,6 +77,31 @@ public class ExternalPageController {
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public String rejudge(RedirectAttributes ra) {
         ra.addFlashAttribute("judged", makers.rejudge());
+        return "redirect:/external";
+    }
+
+    @PostMapping("/external/mfds/collect")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String collectMfds(RedirectAttributes ra) {
+        try {
+            ra.addFlashAttribute("collected", mfds.collect());
+        } catch (MfdsException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        ra.addAttribute("tab", "mfds");
+        return "redirect:/external";
+    }
+
+    /** 키 없이도 쓸 수 있다: 이미 저장된 보고를 지금 원내 품목·연결과 다시 맞춰 본다(시연 데이터 확인용) */
+    @PostMapping("/external/mfds/recheck")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String recheckMfds(RedirectAttributes ra) {
+        try {
+            ra.addFlashAttribute("collected", mfds.recheck(0, 0, 0));
+        } catch (MfdsException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        ra.addAttribute("tab", "mfds");
         return "redirect:/external";
     }
 }

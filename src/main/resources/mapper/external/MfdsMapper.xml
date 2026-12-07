@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  식약처 공급중단 수집(MDC-027). 받은 원문은 mfds_notice 에 그대로 두고, 원내 품목과 걸린 것만 EXT-001 검토 대상으로 만든다.
+  걸리는 기준: 보고의 표준코드(13자리)의 4~12번째 자리가 품목의 9자리 보험코드와 같거나,
+  그 표준코드의 현재 판 행이 품목 코드와 제품코드·대표코드로 맞는 경우.
+  품목의 보험코드 = 지금 연결이 있으면(연결 없음 제외) 그 코드, 없으면 병원 내역서 값(CheckMapper 와 같은 기준).
+-->
+<mapper namespace="kr.medicode.external.MfdsMapper">
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO mfds_notice (source, notice_key, item_seq, std_code, product_name, company, reason, report_date, raw_json)
+        VALUES ('SUPPLY', #{n.key}, #{n.itemSeq}, #{n.stdCode}, #{n.productName}, #{n.company}, #{n.reason}, #{n.reportDate},
+                #{n.rawJson})
+    </insert>
+
+    <select id="supplyMatches" resultType="kr.medicode.external.MfdsRecords$Match">
+        SELECT e.item_id, n.notice_id, n.notice_key, n.raw_json
+          FROM (SELECT h.item_id,
+                       CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS code
+                  FROM hospital_item h
+                  LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE) e
+          JOIN mfds_notice n
+            ON n.source = 'SUPPLY' AND n.std_code IS NOT NULL
+           AND (SUBSTRING(n.std_code, 4, 9) = e.code
+                OR EXISTS (SELECT 1
+                             FROM std_code s
+                             JOIN std_code_version v ON v.version_id = s.version_id AND v.is_current = TRUE
+                            WHERE s.std_code = n.std_code AND (s.product_code = e.code OR s.rep9 = e.code)))
+         WHERE e.code IS NOT NULL
+         ORDER BY e.item_id, n.notice_key
+    </select>
+
+    <insert id="insertExt">
+        INSERT INTO check_result (rule_id, item_id, group_key, cause_value, detail_json, priority_flag, first_run_id,
+                                  last_run_id, run_state, status, mfds_notice_id, is_demo)
+        SELECT 'EXT-001', h.item_id, #{groupKey}, #{cause}, #{detail}, 'URGENT', #{runId}, #{runId}, 'NEW', 'OPEN',
+               #{noticeId}, h.is_demo
+          FROM hospital_item h
+         WHERE h.item_id = #{itemId}
+    </insert>
+
+    <select id="countNotices" resultType="int">
+        SELECT COUNT(*) FROM mfds_notice WHERE source = 'SUPPLY'
+    </select>
+
+    <select id="countOpenMatches" resultType="int">
+        SELECT COUNT(*) FROM check_result WHERE rule_id = 'EXT-001' AND run_state &lt;&gt; 'RESOLVED'
+    </select>
+
+    <select id="lastSuccess" resultType="java.time.LocalDateTime">
+        SELECT MAX(finished_at) FROM check_run WHERE trigger_type = 'MFDS' AND finished_at IS NOT NULL
+    </select>
+
+    <select id="recent" resultType="kr.medicode.external.MfdsRecords$NoticeRow">
+        SELECT n.notice_key, n.product_name, n.company, n.std_code, n.report_date, n.reason,
+               (SELECT COUNT(*) FROM check_result c
+                 WHERE c.mfds_notice_id = n.notice_id AND c.rule_id = 'EXT-001' AND c.run_state &lt;&gt; 'RESOLVED') AS matched_items
+          FROM mfds_notice n
+         WHERE n.source = 'SUPPLY'
+         ORDER BY n.report_date DESC, n.notice_id DESC
+         LIMIT 100
+    </select>
+</mapper>

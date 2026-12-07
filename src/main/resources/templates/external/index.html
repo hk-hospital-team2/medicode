@@ -131,7 +131,46 @@
         </th:block>
 
         <th:block th:if="${tab == 'mfds'}">
-            <p class="empty">식약처 공지 수집(MDC-027)은 다음 단계에서 붙입니다.</p>
+            <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+            <div class="info" th:if="${collected}" role="status" th:with="c=${collected}">
+                공급중단 보고 <strong th:text="${c.fetched}">0</strong>건을 받았습니다(새로 저장 <span th:text="${c.inserted}">0</span>,
+                이미 있음 <span th:text="${c.alreadyIn}">0</span>, 건너뜀 <span th:text="${c.skipped}">0</span>).
+                원내 품목에 걸린 보고 <strong th:text="${c.matched}">0</strong>건 → 점검 결과 EXT-001:
+                신규 <span th:text="${c.newCnt}">0</span>, 유지 <span th:text="${c.keepCnt}">0</span>,
+                재발 <span th:text="${c.reopenCnt}">0</span>, 해소 <span th:text="${c.resolvedCnt}">0</span>.
+            </div>
+            <div class="summary" th:with="s=${status}">
+                <span>마지막 성공 수집
+                    <strong th:text="${s.lastSuccessAt != null} ? ${#temporals.format(s.lastSuccessAt, 'yyyy-MM-dd HH:mm')} : '아직 없음'">아직 없음</strong></span>
+                <span>저장된 공급중단 보고 <strong th:text="${s.noticeCount}">0</strong>건</span>
+                <span>원내 품목에 걸린 건 <strong th:text="${s.matchedItems}">0</strong>건
+                    <a th:href="@{/checks(rule='EXT-001')}">→ 점검 결과 EXT 탭</a></span>
+            </div>
+            <form sec:authorize="hasRole('ADMIN')" class="upload" th:action="@{/external/mfds/collect}" method="post">
+                <button type="submit" class="btn" th:disabled="${!status.keyConfigured}">지금 수집</button>
+                <p class="note" th:if="${status.keyConfigured}">공공데이터포털의 식약처 의약품 생산·수입·공급중단 보고를 받아 원내 품목과 맞춰 봅니다.
+                    같은 보고는 다시 받아도 한 번만 저장됩니다. 받은 원문은 그대로 보관합니다.</p>
+                <p class="note" th:unless="${status.keyConfigured}">공공데이터포털 인증키가 없어 수집할 수 없습니다. 프로젝트 폴더 .env 의 PUBLIC_API_KEY 에 키를 넣고 앱을 다시 실행하세요.</p>
+            </form>
+            <form sec:authorize="hasRole('ADMIN')" class="upload" th:action="@{/external/mfds/recheck}" method="post">
+                <button type="submit" class="btn">지금 대조</button>
+                <p class="note">새로 받지 않고, 저장된 보고를 지금 원내 품목·연결과 다시 맞춰 봅니다. 연결이 바뀐 뒤에 누릅니다.</p>
+            </form>
+            <p class="note">회수·판매중지 보고(EXT-002)는 응답 형식을 실제로 확인한 뒤에 붙입니다.</p>
+            <p class="empty" th:if="${notices.isEmpty()}">아직 저장된 공급중단 보고가 없습니다.</p>
+            <table class="grid" th:unless="${notices.isEmpty()}">
+                <thead><tr><th>보고일</th><th>품목명</th><th>업체</th><th>표준코드</th><th>중단 사유</th><th>원내 품목</th></tr></thead>
+                <tbody>
+                <tr th:each="n : ${notices}">
+                    <td th:text="${n.reportDate}">2026-01-01</td>
+                    <td th:text="${n.productName}">품목</td>
+                    <td th:text="${n.company}">업체</td>
+                    <td class="code" th:text="${n.stdCode}">8800000000000</td>
+                    <td th:text="${n.reason}">사유</td>
+                    <td th:text="${n.matchedItems > 0} ? ${n.matchedItems} + '건 걸림' : '-'">-</td>
+                </tr>
+                </tbody>
+            </table>
         </th:block>
     </main>
 </div>
