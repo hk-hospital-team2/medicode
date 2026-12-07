@@ -247,7 +247,8 @@
                         <!-- 연결 변경 제안(MDC-012): 담당자·관리자. 품목마다 대기 제안은 하나 -->
                         <h3>연결 변경 제안</h3>
                         <div class="info" th:if="${proposed}" role="status">제안 <strong th:text="'#' + ${proposed}">#1</strong>을 올렸습니다.
-                            승인자가 승인함에서 승인 전 확인 3가지를 보고 결재합니다.</div>
+                            승인자가 승인함에서 승인 전 확인 3가지를 보고 결재합니다.
+                            <a th:if="${backRule}" th:href="@{/checks(rule=${backRule})}" th:text="'점검 결과(' + ${backRule} + ')로 돌아가기'">점검 결과로 돌아가기</a></div>
                         <div class="alert" th:if="${proposalError}" role="alert"><strong th:text="${proposalError}">오류</strong></div>
                         <th:block th:with="pp=${detail.pendingProposal()}">
                             <p class="note" th:if="${pp != null}">
@@ -260,6 +261,7 @@
                                 <input type="hidden" name="itemId" th:value="${detail.item.itemId}">
                                 <input type="hidden" name="q" th:value="${result.filter.q}">
                                 <input type="hidden" name="sourceResultId" th:if="${draftFrom != null or from != null}" th:value="${draftFrom} ?: ${from}">
+                                <input type="hidden" name="back" th:if="${back}" th:value="${back}">
                                 <label>새 보험코드(9자리)
                                     <input name="newInsCode" required maxlength="20" inputmode="numeric" autocomplete="off"
                                            th:value="${draftCode} ?: ${newCode}" placeholder="예: 642100030">

@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import kr.medicode.check.CheckRecords.Existing;
 import kr.medicode.check.CheckRecords.StdRow;
@@ -59,4 +60,8 @@ public interface CheckMapper {
                             @Param("status") String status, @Param("urgent") boolean urgent);
 
     Optional<RunView> latestRun();
+
+    /** 승인 대기 중인 연결 변경 제안(품목별 하나). 점검 목록에 '제안 #n 승인 대기'로 보여 같은 건을 또 제안하지 않게 한다 */
+    @Select("SELECT item_id, MIN(proposal_id) AS proposal_id FROM link_proposal WHERE status = 'PENDING' GROUP BY item_id")
+    List<CheckViews.PendingProposal> pendingProposals();
 }

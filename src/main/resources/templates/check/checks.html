@@ -12,6 +12,13 @@
     .handle-panel .choices { display: flex; gap: 1.25rem; margin-bottom: .5rem; }
     .handle-panel label.block { display: block; margin-bottom: .5rem; }
     .handle-panel textarea { display: block; width: 100%; max-width: 40rem; margin-top: .25rem; }
+    .handle-panel .picked { font-weight: 700; color: var(--brand); }
+    /* 고른 대상이 있으면 화면 아래에 붙음(U-01). 긴 안내는 숨겨 높이를 줄인다 */
+    .handle-panel.floating { position: sticky; bottom: 0; z-index: 5; background: var(--panel); box-shadow: 0 -4px 12px rgba(0, 0, 0, .15); }
+    .handle-panel.floating .long { display: none; }
+    .handle-panel.floating legend { background: var(--panel); padding: 0 .4rem; }
+    .handle-panel.floating textarea { height: 2.4rem; }
+    table.grid a.propose.pending { color: var(--muted); }
 </style>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <div class="shell">
@@ -164,8 +171,12 @@
                         <td class="code">
                             <span th:if="${rule == 'CHK-001'}" th:text="${d['raw']}">없음</span>
                             <a th:unless="${rule == 'CHK-001'}" th:href="@{/std/search(q=${d['code']})}" th:text="${d['code']}">000000000</a>
-                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED' and rule != 'CHK-004' and rule != 'CHK-005'}"
-                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', from=${r.resultId})}">연결 변경 제안</a>
+                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED' and rule != 'CHK-004' and rule != 'CHK-005' and pending[r.itemId] == null}"
+                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', from=${r.resultId}, back=${rule},
+                                         reason=${rule} + ' ' + ${tab.name} + (${rule == 'CHK-003'} ? '(취소일 ' + ${d['cancelDate']} + ')' : '') + ', ')}">연결 변경 제안</a>
+                            <a class="propose pending" th:if="${rule != 'CHK-004' and rule != 'CHK-005' and pending[r.itemId] != null}"
+                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link')}"
+                               th:text="'제안 #' + ${pending[r.itemId]} + ' 승인 대기'">제안 #1 승인 대기</a>
                         </td>
                         <td class="nowrap" th:if="${rule == 'CHK-003'}" th:text="${d['cancelDate']}">2026-01-01</td>
                         <td class="nowrap" th:if="${rule == 'CHK-004'}" th:text="${d['transferEndDate']}">2026-01-01</td>
@@ -191,10 +202,18 @@
                                 <span class="note">입찰 후보 코드(앞 8자리 같음)</span></th:block>
                             <th:block th:case="*"><span class="tag ref">확인 필요</span>
                                 <span class="note" th:if="${d['prefix8'] != null and !#strings.isEmpty(d['prefix8'])}"
-                                      th:text="'앞 8자리 ' + ${d['prefix8']}">앞 8자리</span></th:block>
-                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED'}"
-                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', newCode=${d['newCode']}, from=${r.resultId})}"
+                                      th:attr="title='표준코드 파일에서 후속 제품의 제품코드 칸이 비어 9자리를 정할 수 없습니다. 앞 8자리로 표준코드 검색에서 확인하세요.'"
+                                      th:text="'후속 제품 보험코드 없음 · 앞 8자리 ' + ${d['prefix8']}">후속 제품 보험코드 없음</span>
+                                <span class="note" th:unless="${d['prefix8'] != null and !#strings.isEmpty(d['prefix8'])}">근거 없음 · 표준코드 검색으로 찾기</span></th:block>
+                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED' and pending[r.itemId] == null}"
+                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', newCode=${d['newCode']}, from=${r.resultId}, back=${rule},
+                                         reason='CHK-004 양도양수 종료(' + ${d['transferEndDate']} + ')'
+                                             + (${d['successor'] != null} ? ', 후속 제품 ' + ${@text.name(d['successor']['productName'])} + '(' + ${d['successor']['company']} + ')' : '')
+                                             + (${d['newCodeBasis'] == 'PRODUCT'} ? '의 제품코드' : (${d['newCodeBasis'] == 'BID'} ? ', 입찰 후보 코드(앞 8자리 같음)' : ', 새 보험코드 확인 필요')))}"
                                th:text="${d['newCode'] != null} ? '후속 코드로 제안' : '연결 변경 제안'">후속 코드로 제안</a>
+                            <a class="propose pending" th:if="${pending[r.itemId] != null}"
+                               th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link')}"
+                               th:text="'제안 #' + ${pending[r.itemId]} + ' 승인 대기'">제안 #1 승인 대기</a>
                         </td>
                         <td th:if="${rule == 'EXT-001' or rule == 'EXT-002'}">
                             <div th:each="n, ns : ${d['notices']}" th:if="${ns.index < 3}">
@@ -241,7 +260,7 @@
             </table>
 
             <fieldset class="handle-panel" th:if="${canHandle}" th:disabled="${handleableCount == 0}">
-                <legend>고른 대상 처리</legend>
+                <legend>고른 대상 처리 <span class="picked" id="picked-count" aria-live="polite">· 아직 고른 대상 없음</span></legend>
                 <p class="note" th:if="${handleableCount == 0}">이 목록에는 처리할 미처리 대상이 없습니다.</p>
                 <div class="choices">
                     <label><input type="radio" name="status" value="DONE" required
@@ -252,12 +271,12 @@
                     <textarea name="note" rows="2" maxlength="500" required th:text="${draftNote}"
                               placeholder="예: 후속 제품 코드로 연결 변경 제안함 / 병원 확인 결과 같은 제품이라 정상"></textarea>
                 </label>
-                <p th:if="${rule == 'CHK-001'}" class="note">
+                <p th:if="${rule == 'CHK-001'}" class="note long">
                     <button type="button" class="btn" id="pick-no-code">보험코드 없는 품목 고르기 → 코드 대상 아님</button>
                     내역서에 보험코드가 아예 없는 조제용 원료·소독제 등을 모두 고르고 정상(예외)·근거를 채웁니다. 확인한 뒤 [처리]를 누르세요(MDC-013 ③).
                 </p>
                 <button type="submit" class="btn">처리</button>
-                <span class="note">한 건이든 여러 건이든 고른 대상에 같은 처리와 근거를 남깁니다. 건마다 감사 이력에 기록됩니다.
+                <span class="note long">한 건이든 여러 건이든 고른 대상에 같은 처리와 근거를 남깁니다. 건마다 감사 이력에 기록됩니다.
                     <th:block th:if="${rule == 'CHK-005'}">그룹을 고르면 그 그룹의 미처리 원내코드를 모두 처리합니다.</th:block></span>
             </fieldset>
             </form>
@@ -279,11 +298,24 @@
                             noCode.textContent = n + '건 골랐습니다 → 코드 대상 아님';
                         });
                     }
+                    // 하나라도 고르면 처리 칸을 화면 아래에 붙여 보여 준다(목록이 길어도 맨 아래까지 내려가지 않게)
+                    var panel = document.querySelector('#handle-form .handle-panel');
+                    var picked = document.getElementById('picked-count');
+                    function refresh() {
+                        var n = document.querySelectorAll('#handle-form input[name=ids]:checked').length;
+                        if (picked) { picked.textContent = n > 0 ? '· ' + n + '건 선택' : '· 아직 고른 대상 없음'; }
+                        if (panel) { panel.classList.toggle('floating', n > 0); }
+                    }
+                    document.querySelectorAll('#handle-form input[name=ids]').forEach(function (b) { b.addEventListener('change', refresh); });
+                    if (noCode) { noCode.addEventListener('click', refresh); }
                     var all = document.getElementById('pick-all');
-                    if (!all) { return; }
-                    all.addEventListener('change', function () {
-                        document.querySelectorAll('#handle-form input[name=ids]').forEach(function (b) { b.checked = all.checked; });
-                    });
+                    if (all) {
+                        all.addEventListener('change', function () {
+                            document.querySelectorAll('#handle-form input[name=ids]').forEach(function (b) { b.checked = all.checked; });
+                            refresh();
+                        });
+                    }
+                    refresh();
                 })();
             </script>
         </th:block>
