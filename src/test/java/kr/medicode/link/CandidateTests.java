@@ -69,6 +69,10 @@ class CandidateTests {
         assertThat(c).extracting(CandidateService.Candidate::code).containsExactly("232000212", "600000001");
         assertThat(c.get(0).score()).isEqualTo(110);    // 성분 50 + 규격 40 + 주성분 표기 10 + 원료 10
         assertThat(c.get(0).reasons().get(1)).startsWith("규격 같음");
+        assertThat(c.get(0).strength()).isEqualTo("유력");                // 성분 + 규격
+        assertThat(c.get(1).weak()).isEqualTo(c.get(1).score() < 65);
+        assertThat(new CandidateService.Candidate("1", "1", "p", "c", "s", true, 50, List.of()).strength())
+                .isEqualTo("이름만 비슷");                                 // 성분 이름만(U-15)
         assertThat(CandidateService.contains("빙초산(아세트산)", "아세트산")).isTrue();
         assertThat(CandidateService.contains("페라스텔원샷액(과아세트산액)", "아세트산")).isFalse();
     }

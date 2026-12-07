@@ -52,7 +52,7 @@ public interface CandidateMapper {
             SELECT h.item_id, h.hosp_code, h.ingredient, h.spec, h.bid_group, h.ins_code
               FROM hospital_item h
               JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE AND l.link_method = 'NONE'
-             ORDER BY h.hosp_code
+             ORDER BY h.is_demo, h.hosp_code
             """)
     List<Target> unlinked();
 
