@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  식약처 공급중단·회수 수집(MDC-027). 공지 원문은 한 번만 저장(uk_mfds_notice)하고, 대조는 Java(MfdsMatcher)가 한다.
+  품목의 보험코드 = 지금 연결이 있으면(연결 없음 제외) 그 코드, 없으면 병원 내역서 값(점검 엔진과 같음).
+-->
+<mapper namespace="kr.medicode.external.MfdsMapper">
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO mfds_notice (source, notice_key, item_seq, std_code, product_name, company, reason, report_date,
+                                        raw_json)
+        VALUES (#{source}, #{noticeKey}, #{itemSeq}, #{stdCode}, #{productName}, #{company}, #{reason}, #{reportDate},
+                #{rawJson})
+    </insert>
+
+    <select id="notices" resultType="kr.medicode.external.MfdsViews$StoredRow">
+        SELECT notice_id, source, raw_json FROM mfds_notice ORDER BY notice_id
+    </select>
+
+    <select id="countNotices" resultType="long">
+        SELECT COUNT(*) FROM mfds_notice <if test="source != null">WHERE source = #{source}</if>
+    </select>
+
+    <select id="currentVersionCount" resultType="long">
+        SELECT COUNT(*) FROM std_code_version WHERE is_current = TRUE
+    </select>
+
+    <sql id="effective">
+        SELECT h.item_id, h.hosp_code, l.item_seq AS link_seq,
+               CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS code
+          FROM hospital_item h
+          LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE
+    </sql>
+
+    <!-- 품목마다: 보험코드·연결 품목기준코드 한 줄 + 그 코드에 맞는 현재 판 표준코드 행(제품코드·대표코드 가운데·포장코드 가운데) -->
+    <select id="targets" resultType="kr.medicode.external.MfdsMatcher$Target">
+        SELECT e.item_id, e.hosp_code, e.code, NULL AS std_code, e.link_seq AS item_seq, NULL AS product_name, NULL AS company
+          FROM (<include refid="effective"/>) e
+        UNION ALL
+        SELECT e.item_id, e.hosp_code, e.code, s.std_code, s.item_seq, s.product_name, s.company
+          FROM (<include refid="effective"/>) e
+          JOIN std_code_version v ON v.is_current = TRUE
+          JOIN std_code s ON s.version_id = v.version_id AND s.product_code = e.code
+        UNION ALL
+        SELECT e.item_id, e.hosp_code, e.code, s.std_code, s.item_seq, s.product_name, s.company
+          FROM (<include refid="effective"/>) e
+          JOIN std_code_version v ON v.is_current = TRUE
+          JOIN std_code s ON s.version_id = v.version_id AND s.rep9 = e.code
+        UNION ALL
+        SELECT e.item_id, e.hosp_code, e.code, s.std_code, s.item_seq, s.product_name, s.company
+          FROM (<include refid="effective"/>) e
+          JOIN std_code_version v ON v.is_current = TRUE
+          JOIN std_code s ON s.version_id = v.version_id AND s.std9 = e.code
+    </select>
+
+    <insert id="insertFetch">
+        INSERT INTO mfds_fetch (trigger_type, requested_by) VALUES (#{trigger}, #{requestedBy})
+    </insert>
+
+    <select id="lastInsertId" resultType="long">
+        SELECT LAST_INSERT_ID()
+    </select>
+
+    <update id="finishFetch">
+        UPDATE mfds_fetch
+           SET finished_at = NOW(), success = #{success}, supply_total = #{supplyTotal}, recall_total = #{recallTotal},
+               inserted = #{inserted}, matched_items = #{matchedItems}, run_id = #{runId}, message = #{message}
+         WHERE fetch_id = #{fetchId}
+    </update>
+
+    <sql id="fetchCols">
+        fetch_id, trigger_type, started_at, finished_at, success, supply_total, recall_total, inserted, matched_items,
+        run_id, message, requested_by
+    </sql>
+
+    <select id="lastFetch" resultType="kr.medicode.external.MfdsViews$Fetch">
+        SELECT <include refid="fetchCols"/>
+          FROM mfds_fetch
+         WHERE finished_at IS NOT NULL
+           <if test="successOnly">AND success = TRUE</if>
+         ORDER BY fetch_id DESC
+         LIMIT 1
+    </select>
+
+    <select id="recentFetches" resultType="kr.medicode.external.MfdsViews$Fetch">
+        SELECT <include refid="fetchCols"/> FROM mfds_fetch ORDER BY fetch_id DESC LIMIT #{limit}
+    </select>
+
+    <sql id="hitWhere">
+         WHERE c.run_state &lt;&gt; 'RESOLVED'
+        <choose>
+            <when test="ruleId != null">AND c.rule_id = #{ruleId}</when>
+            <otherwise>AND c.rule_id IN ('EXT-001', 'EXT-002')</otherwise>
+        </choose>
+    </sql>
+
+    <select id="countHits" resultType="long">
+        SELECT COUNT(*) FROM check_result c <include refid="hitWhere"/>
+    </select>
+
+    <!-- 미처리·우선 검토·최근 공지 순 -->
+    <select id="hits" resultType="kr.medicode.external.MfdsViews$Hit">
+        SELECT c.result_id, c.rule_id, c.item_id, h.hosp_code, h.ingredient, h.spec,
+               NULLIF(JSON_UNQUOTE(JSON_EXTRACT(c.detail_json, '$.code')), 'null') AS code, c.priority_flag, c.run_state, c.status,
+               h.is_demo AS demo, n.source, n.report_date, n.product_name, n.company, n.reason,
+               JSON_EXTRACT(c.detail_json, '$.count') AS notice_count
+          FROM check_result c
+          JOIN hospital_item h ON h.item_id = c.item_id
+          LEFT JOIN mfds_notice n ON n.notice_id = c.mfds_notice_id
+        <include refid="hitWhere"/>
+         ORDER BY (c.status = 'OPEN') DESC, (c.priority_flag = 'URGENT') DESC, n.report_date DESC, h.hosp_code
+         LIMIT #{limit}
+    </select>
+</mapper>

@@ -36,9 +36,17 @@ public final class CheckRecords {
                            String runState, String status) {
     }
 
-    /** 이번 점검에서 나온 검토 대상 하나. groupKey 는 CHK-005만 쓰고 나머지는 빈 값 */
+    /**
+     * 이번 점검에서 나온 검토 대상 하나. groupKey 는 CHK-005만 쓰고 나머지는 빈 값.
+     * mfdsNoticeId 는 식약처 규칙(EXT-001·002)에서 근거가 된 공지(가장 최근 것), 그 밖은 null.
+     */
     public record Finding(String ruleId, long itemId, String groupKey, String causeValue, Map<String, Object> detail,
-                          String priorityFlag) {
+                          String priorityFlag, Long mfdsNoticeId) {
+
+        public Finding(String ruleId, long itemId, String groupKey, String causeValue, Map<String, Object> detail,
+                       String priorityFlag) {
+            this(ruleId, itemId, groupKey, causeValue, detail, priorityFlag, null);
+        }
 
         String key() {
             return ruleId + "|" + itemId + "|" + groupKey;

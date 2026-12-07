@@ -28,10 +28,30 @@ erDiagram
         JSON raw_json "원문"
         DATETIME fetched_at "수집 시각"
     }
+    mfds_fetch {
+        BIGINT fetch_id PK "일련번호"
+        VARCHAR(10) trigger_type "SCHEDULE 정한 시각 "
+        DATETIME started_at "시작"
+        DATETIME finished_at "끝"
+        BOOLEAN success "성공 여부"
+        INT supply_total "받은 공급중단 행 수"
+        INT recall_total "받은 회수·판매중지 행 수"
+        INT inserted "처음 저장한 공지 수"
+        INT matched_items "공지에 걸린 원내 품목 수"
+        BIGINT run_id FK "대조 결과를 적은 점검 실행 → chec"
+        VARCHAR(500) message "실패 까닭"
+        VARCHAR(50) requested_by "[지금 수집]을 누른 로그인 ID"
+    }
     check_result {
         BIGINT result_id PK "다른 영역: 점검"
     }
     style check_result fill:#F2F2F2,stroke:#BFBFBF
+    check_run {
+        BIGINT run_id PK "다른 영역: 점검"
+    }
+    style check_run fill:#F2F2F2,stroke:#BFBFBF
     mfds_notice ||--o{ check_result : "EXT 원문"
+    check_run ||--o{ mfds_fetch : "대조 실행"
     style maker_change fill:#E0F7FA,stroke:#7F7F7F
     style mfds_notice fill:#E0F7FA,stroke:#7F7F7F
+    style mfds_fetch fill:#E0F7FA,stroke:#7F7F7F

@@ -82,15 +82,16 @@
 
     <insert id="insertResult">
         INSERT INTO check_result (rule_id, item_id, group_key, cause_value, detail_json, priority_flag, first_run_id,
-                                  last_run_id, run_state, status)
-        VALUES (#{ruleId}, #{itemId}, #{groupKey}, #{cause}, #{detail}, #{flag}, #{runId}, #{runId}, 'NEW', 'OPEN')
+                                  last_run_id, run_state, status, mfds_notice_id)
+        VALUES (#{ruleId}, #{itemId}, #{groupKey}, #{cause}, #{detail}, #{flag}, #{runId}, #{runId}, 'NEW', 'OPEN',
+                #{mfdsNoticeId})
     </insert>
 
     <!-- 재발이면 처리 상태를 미처리로 되돌린다. 처리 근거(note)는 이력으로 남겨 둔다 -->
     <update id="updateResult">
         UPDATE check_result
            SET cause_value = #{cause}, detail_json = #{detail}, priority_flag = #{flag}, last_run_id = #{runId},
-               run_state = #{state}
+               run_state = #{state}, mfds_notice_id = #{mfdsNoticeId}
                <if test="reopen">, status = 'OPEN'</if>
          WHERE result_id = #{resultId}
     </update>

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,10 +22,15 @@ import kr.medicode.external.MakerChangeViews.Row;
 @Controller
 public class ExternalPageController {
 
-    private final MakerChangeService makers;
+    /** 식약처 탭 목록에 한 번에 보이는 최대 건수(나머지는 점검 결과 화면 EXT 탭에서) */
+    static final int MFDS_ROWS = 300;
 
-    public ExternalPageController(MakerChangeService makers) {
+    private final MakerChangeService makers;
+    private final MfdsService mfds;
+
+    public ExternalPageController(MakerChangeService makers, MfdsService mfds) {
         this.makers = makers;
+        this.mfds = mfds;
     }
 
     @GetMapping("/external")
@@ -42,6 +48,13 @@ public class ExternalPageController {
             String st = state != null && List.of("TODO", "PENDING", "APPLIED", "NOT_IN_LIST").contains(state) ? state : null;
             model.addAttribute("state", st);
             model.addAttribute("rows", st == null ? all : all.stream().filter(r -> r.state().equals(st)).toList());
+        } else {
+            String rule = state != null && MfdsMatcher.RULES.contains(state) ? state : null;
+            model.addAttribute("rule", rule);
+            model.addAttribute("status", mfds.status());
+            model.addAttribute("fetches", mfds.recentFetches());
+            model.addAttribute("hits", mfds.hits(rule, MFDS_ROWS));
+            model.addAttribute("maxRows", MFDS_ROWS);
         }
         return "external/index";
     }
@@ -69,6 +82,36 @@ public class ExternalPageController {
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public String rejudge(RedirectAttributes ra) {
         ra.addFlashAttribute("judged", makers.rejudge());
+        return "redirect:/external";
+    }
+
+    /** [지금 수집](관리자, EXT-004와 같음). 끝날 때까지 기다린 뒤 결과나 실패 까닭을 보여 준다 */
+    @PostMapping("/external/mfds/collect")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String collect(Authentication auth, RedirectAttributes ra) {
+        ra.addAttribute("tab", "mfds");
+        if (!mfds.enabled()) {
+            ra.addFlashAttribute("error", "공공데이터포털 인증 키(PUBLIC_API_KEY)가 없어 식약처 수집이 꺼져 있습니다.");
+            return "redirect:/external";
+        }
+        try {
+            ra.addFlashAttribute("collected", mfds.collect("MANUAL", auth.getName()));
+        } catch (MfdsException e) {
+            ra.addFlashAttribute("error", "수집 실패: " + e.getMessage());
+        }
+        return "redirect:/external";
+    }
+
+    /** [다시 대조](담당자·관리자): 저장된 공지로만 원내 품목과 다시 맞춘다 */
+    @PostMapping("/external/mfds/match")
+    @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
+    public String rematch(RedirectAttributes ra) {
+        ra.addAttribute("tab", "mfds");
+        try {
+            ra.addFlashAttribute("matched", mfds.rematch());
+        } catch (MfdsException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
         return "redirect:/external";
     }
 }
