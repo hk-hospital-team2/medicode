@@ -61,6 +61,16 @@ public class ItemService {
         return new ItemPage(f, safePage, PAGE_SIZE, total, rows, baseDate, mapper.bidGroups());
     }
 
+    /** CSV 내보내기(MDC-023)용: 목록과 같은 조건의 모든 행(최대 EXPORT_MAX) */
+    public static final int EXPORT_MAX = 50_000;
+
+    public List<ItemRow> all(ItemFilter f) {
+        Long versionId = mapper.currentVersionId().orElse(null);
+        ItemFilter sql = f.q() == null ? f : new ItemFilter(escapeLike(f.q()), f.check(), f.linkMethod(), f.bidGroup(),
+                f.exitPrevent());
+        return mapper.list(sql, versionId, EXPORT_MAX, 0);
+    }
+
     public Optional<ItemDetail> detail(long itemId) {
         Optional<HospitalInfo> found = mapper.hospital(itemId);
         if (found.isEmpty()) {

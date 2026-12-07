@@ -90,6 +90,7 @@
                 <label><input type="checkbox" name="all" value="true" th:checked="${all}"> 해소된 대상도 보기</label>
                 <button type="submit" class="btn">거르기</button>
                 <a th:if="${status != null or urgent or all}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
+                <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null)}">이 조건 그대로 CSV 내려받기</a>
             </form>
             <p class="note">
                 <th:block th:switch="${rule}">

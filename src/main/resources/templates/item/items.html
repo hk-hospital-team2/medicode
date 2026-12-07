@@ -80,7 +80,8 @@
                 <th:block th:if="${result.total > 0}">
                     <p class="count">
                         <strong th:text="${#numbers.formatInteger(result.total, 1, 'COMMA')}">0</strong>개 ·
-                        <span th:text="${result.page}">1</span> / <span th:text="${result.totalPages}">1</span>쪽
+                        <span th:text="${result.page}">1</span> / <span th:text="${result.totalPages}">1</span>쪽 ·
+                        <a th:href="@{/export/items.csv(q=${f.q}, check=${f.check}, linkMethod=${f.linkMethod}, bidGroup=${f.bidGroup}, exitPrevent=${f.exitPrevent} ? true : null)}">이 조건 그대로 CSV 내려받기</a>
                     </p>
                     <table class="grid selectable">
                         <thead>
