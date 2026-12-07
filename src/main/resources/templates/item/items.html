@@ -47,7 +47,7 @@
                     <option value="">전체</option>
                     <option value="ANY" th:selected="${f.check == 'ANY'}">검토 대상 있음</option>
                     <option value="NONE" th:selected="${f.check == 'NONE'}">검토 대상 없음</option>
-                    <option th:each="r : ${ {'CHK-001','CHK-002','CHK-003','CHK-004','CHK-005','EXT-001','EXT-002'} }" th:value="${r}"
+                    <option th:each="r : ${ {'CHK-001','CHK-002','CHK-003','CHK-004','CHK-005','CHK-006','CHK-010','CHK-012','EXT-001','EXT-002'} }" th:value="${r}"
                             th:selected="${f.check == r}" th:text="${r}">CHK-001</option>
                 </select>
             </label>
@@ -80,7 +80,8 @@
                 <th:block th:if="${result.total > 0}">
                     <p class="count">
                         <strong th:text="${#numbers.formatInteger(result.total, 1, 'COMMA')}">0</strong>개 ·
-                        <span th:text="${result.page}">1</span> / <span th:text="${result.totalPages}">1</span>쪽
+                        <span th:text="${result.page}">1</span> / <span th:text="${result.totalPages}">1</span>쪽 ·
+                        <a th:href="@{/export/items.csv(q=${f.q}, check=${f.check}, linkMethod=${f.linkMethod}, bidGroup=${f.bidGroup}, exitPrevent=${f.exitPrevent} ? true : null)}">이 조건 그대로 CSV 내려받기</a>
                     </p>
                     <table class="grid selectable">
                         <thead>
@@ -161,6 +162,35 @@
                             보험코드 <span class="code" th:text="${h.insCode}">0</span>에 맞는 표준코드가 현재 판에 없습니다(점검 CHK-002 대상).</p>
                         <p class="note" th:if="${h.insCode == null}">내역서 보험코드가 9자리 숫자가 아니라 심평원 정보와 맞출 수 없습니다(점검 CHK-001 대상).</p>
 
+                        <!-- 급여 여부 조회(MDC-026): 누를 때만 심평원 약가 목록을 한 번 부른다 -->
+                        <h3>급여 여부</h3>
+                        <th:block th:if="${pay != null and pay.itemId == h.itemId}">
+                            <p th:unless="${pay.ok}" class="alert">확인할 수 없음 — <span th:text="${pay.message}">까닭</span></p>
+                            <th:block th:if="${pay.ok}" th:with="p=${pay.latest()}">
+                                <p>
+                                    <span class="tag" th:classappend="${p != null and p.payType == '급여'} ? 'ok' : 'ref'" th:text="${pay.status()}">급여</span>
+                                    보험코드 <span class="code" th:text="${pay.code}">0</span>
+                                    <th:block th:if="${p != null}"> · 상한금액 <strong th:text="${p.maxPrice} ?: '-'">0</strong>원
+                                        · 적용 <span th:text="${p.startDate}">20260101</span></th:block>
+                                </p>
+                                <p class="note" th:if="${p == null}" th:text="${pay.message}">목록에 없음</p>
+                                <table class="grid" th:if="${pay.rows.size() > 1}">
+                                    <thead><tr><th>적용 시작</th><th>구분</th><th>상한금액</th><th>제품명</th></tr></thead>
+                                    <tbody>
+                                    <tr th:each="x, st : ${pay.rows}" th:if="${st.index < 5}">
+                                        <td class="code" th:text="${x.startDate}">-</td><td th:text="${x.payType}">-</td>
+                                        <td class="num" th:text="${x.maxPrice}">-</td><td th:text="${x.name}">-</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </th:block>
+                            <p class="note">심평원 약가기준정보 <span th:text="${#temporals.format(pay.checkedAt, 'MM-dd HH:mm')}">시각</span> 조회<th:block th:if="${pay.cached}"> (10분 안에 받은 결과 다시 씀)</th:block></p>
+                        </th:block>
+                        <p th:unless="${pay != null and pay.itemId == h.itemId}">
+                            <a class="btn small" th:href="@{/items/{id}/reimbursement(id=${h.itemId})}">급여 여부 조회</a>
+                            <span class="note">심평원 약가 목록에서 이 품목의 보험코드 하나만 찾아 봅니다.</span>
+                        </p>
+
                         <h3>병원 입찰 정보</h3>
                         <dl>
                             <dt>제형</dt><dd th:text="${h.form} ?: '-'">-</dd>
@@ -204,6 +234,27 @@
                                 <dt>만든 시각</dt><dd th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}">-</dd>
                                 <th:block th:if="${c.proposalId != null}"><dt>승인한 제안</dt><dd class="code" th:text="'#' + ${c.proposalId}">#1</dd></th:block>
                             </dl>
+                        </th:block>
+                        <!-- 미연결 품목 후보(MDC-011): 보여 주기만 하고, 고르면 아래 제안 폼에 코드와 근거를 채운다 -->
+                        <th:block th:if="${candidates != null}">
+                            <h3>후보 <span class="note">성분명·규격으로 점수를 매긴 상위 5개, 자동으로 연결하지 않음</span></h3>
+                            <p class="note" th:if="${candidates.candidates.isEmpty()}"
+                               th:text="${candidates.terms.isEmpty()} ? '병원 성분명을 한글 성분명으로 바꾸지 못해 후보를 찾지 못했습니다. 표준코드 검색에서 직접 찾아 보세요.' : '한글 성분명 ' + ${candidates.terms} + '(으)로 찾았지만 맞는 제품이 없습니다.'">후보 없음</p>
+                            <table class="grid" th:unless="${candidates.candidates.isEmpty()}">
+                                <thead><tr><th>코드</th><th>제품명 · 업체 · 규격</th><th>점수 · 근거</th><th></th></tr></thead>
+                                <tbody>
+                                <tr th:each="k : ${candidates.candidates}">
+                                    <td class="code"><a th:href="@{/std/search(q=${k.stdCode})}" th:text="${k.code}">0</a>
+                                        <span class="note" th:unless="${k.hasProductCode}">제품코드 없음</span></td>
+                                    <td><span th:text="${k.productName}">제품</span>
+                                        <span class="note" th:text="(${k.company} ?: '-') + ' · ' + (${k.spec} ?: '-')">업체 · 규격</span></td>
+                                    <td><strong th:text="${k.score}">90</strong>
+                                        <span class="note" th:text="${#strings.listJoin(k.reasons, ', ')}">근거</span></td>
+                                    <td><a sec:authorize="hasAnyRole('STAFF','ADMIN')"
+                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${k.productName} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
+                                </tr>
+                                </tbody>
+                            </table>
                         </th:block>
                         <!-- 연결 변경 제안(MDC-012): 담당자·관리자. 품목마다 대기 제안은 하나 -->
                         <h3>연결 변경 제안</h3>

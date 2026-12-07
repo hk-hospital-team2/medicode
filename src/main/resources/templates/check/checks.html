@@ -20,6 +20,7 @@
         <div class="page-head">
             <h1>점검 결과</h1>
             <span class="muted">원내 품목의 보험코드를 현재 표준코드 판과 맞춰 본 검토 대상입니다. 오류 확정이 아니라 담당자가 확인할 목록입니다.</span>
+            <a th:href="@{/checks/accuracy}">점검 정확도 보기</a>
         </div>
 
         <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
@@ -51,7 +52,7 @@
         <form sec:authorize="hasAnyRole('STAFF','ADMIN')" th:action="@{/checks/run}" method="post" class="upload">
             <input type="hidden" name="rule" th:value="${rule}">
             <button type="submit" class="btn">다시 점검</button>
-            <p class="note">현재 표준코드 판으로 CHK-001~005를 다시 돌립니다. 원인 값이 같으면 유지, 바뀌었거나 해소됐다 다시 나오면 재발(미처리로 되돌림),
+            <p class="note">현재 표준코드 판으로 CHK-001~006·010·012를 다시 돌립니다. 원인 값이 같으면 유지, 바뀌었거나 해소됐다 다시 나오면 재발(미처리로 되돌림),
                 이번에 안 나온 대상은 해소로 표시합니다. 처리(조치 완료·정상 예외)는 아래 목록에서 대상을 골라 합니다.</p>
         </form>
 
@@ -90,6 +91,7 @@
                 <label><input type="checkbox" name="all" value="true" th:checked="${all}"> 해소된 대상도 보기</label>
                 <button type="submit" class="btn">거르기</button>
                 <a th:if="${status != null or urgent or all}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
+                <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null)}">이 조건 그대로 CSV 내려받기</a>
             </form>
             <p class="note">
                 <th:block th:switch="${rule}">
@@ -103,6 +105,9 @@
                         가장 최근 공지가 1년 안이면 우선 검토, 아니면 참고. 수집·대조는 <a th:href="@{/external(tab='mfds')}">바깥 변경 확인 › 식약처 공지</a>에서.</span>
                     <span th:case="'EXT-002'"> · 식약처 회수·판매중지에 걸린 품목. 표준코드 → 품목기준코드 순서로 맞춥니다. 회수는 제조번호(로트) 단위가 많으니 병원 재고 로트를 확인하세요.
                         가장 최근 공지가 1년 안이면 우선 검토, 아니면 참고. 수집·대조는 <a th:href="@{/external(tab='mfds')}">바깥 변경 확인 › 식약처 공지</a>에서.</span>
+                    <span th:case="'CHK-006'"> · 같은 원내코드인데 공고마다 '표준코드' 열 값이 다른 품목. 제품이 바뀌었는지 확인하고, 지금 연결이 맞는지 봅니다(빈칸은 비교에서 뺌).</span>
+                    <span th:case="'CHK-010'"> · 심평원 특수관리 구분이 마약(한외마약 제외)인데 병원 입찰그룹에 '마약'이 없는 품목. 반대로 병원만 마약 그룹이고 심평원은 향정 등이면 참고로 보여 줍니다.</span>
+                    <span th:case="'CHK-012'"> · 참고: 병원 규격의 숫자가 맞는 표준코드의 규격·제품명 숫자와 하나도 겹치지 않는 품목. 표기 차이(예: 1g ↔ 1000mg)도 걸리므로 대시보드 문제 건수에서 뺍니다.</span>
                     <span th:case="*"> · 이 규칙은 아직 점검 엔진에 없습니다(다른 담당 기능에서 결과를 만듭니다).</span>
                 </th:block>
             </p>
@@ -126,6 +131,9 @@
                     <th th:if="${rule == 'CHK-004'}">후속 제품</th>
                     <th th:if="${rule == 'CHK-004'}">새 보험코드(근거)</th>
                     <th th:if="${rule == 'EXT-001' or rule == 'EXT-002'}">식약처 공지(최근 순)</th>
+                    <th th:if="${rule == 'CHK-006'}">공고별 '표준코드' 열 값</th>
+                    <th th:if="${rule == 'CHK-010'}">심평원 특수관리 · 병원 입찰그룹</th>
+                    <th th:if="${rule == 'CHK-012'}">공식 규격 · 제품명</th>
                     <th th:if="${rule == 'CHK-003' or rule == 'CHK-004' or rule == 'EXT-001' or rule == 'EXT-002'}">구분</th>
                     <th>재점검</th><th>처리</th><th>기준일</th>
                 </tr>
@@ -196,6 +204,21 @@
                                 <span class="note muted" th:text="${n['basis'] == 'SEQ'} ? '품목기준코드로 맞음' : (${n['basis'] == 'CODE'} ? '표준코드로 맞음' : '제품명·업체명으로 맞음')">맞은 근거</span>
                             </div>
                             <span class="note" th:if="${d['count'] != null and d['count'] > 3}" th:text="'외 ' + (${d['count']} - 3) + '건'">외 1건</span>
+                        </td>
+                        <td th:if="${rule == 'CHK-006'}">
+                            <div th:each="c : ${d['changes']}" class="nowrap">
+                                <span th:text="${c['postedDate']}">2026-04-21</span> <span class="muted code" th:text="${c['noticeNo']}">공고</span>
+                                → <span class="code" th:text="${c['code']}">000000000</span>
+                            </div>
+                        </td>
+                        <td th:if="${rule == 'CHK-010'}">
+                            <span class="tag danger" th:text="${d['specialClass']}">마약</span>
+                            <span th:text="${d['bidGroup']} ?: '(입찰그룹 없음)'">입찰그룹</span>
+                            <span class="note" th:text="${d['note']}">내용</span>
+                        </td>
+                        <td th:if="${rule == 'CHK-012'}">
+                            <span th:text="${d['officialSpec']}">공식 규격</span>
+                            <span class="note" th:text="${d['productName']}">제품명</span>
                         </td>
                         <td class="nowrap" th:if="${rule == 'CHK-003' or rule == 'CHK-004' or rule == 'EXT-001' or rule == 'EXT-002'}">
                             <span class="tag" th:classappend="${r.priorityFlag == 'URGENT'} ? 'danger' : (${r.priorityFlag == 'SWITCHING'} ? 'ok' : 'ref')"

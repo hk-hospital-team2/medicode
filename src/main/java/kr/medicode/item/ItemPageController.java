@@ -7,6 +7,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import kr.medicode.link.CandidateService;
 import kr.medicode.link.LinkMethod;
 
 /**
@@ -19,9 +20,11 @@ public class ItemPageController {
     static final Set<String> TABS = Set.of("basic", "link", "check", "history");
 
     private final ItemService service;
+    private final CandidateService candidates;
 
-    public ItemPageController(ItemService service) {
+    public ItemPageController(ItemService service, CandidateService candidates) {
         this.service = service;
+        this.candidates = candidates;
     }
 
     @GetMapping("/items")
@@ -37,6 +40,10 @@ public class ItemPageController {
         model.addAttribute("tab", TABS.contains(tab) ? tab : "basic");
         if (id != null) {
             service.detail(id).ifPresent(d -> model.addAttribute("detail", d));
+            // 연결 없음 품목이면 연결 탭에 후보(MDC-011)를 보여 준다
+            if ("link".equals(tab)) {
+                candidates.of(id).ifPresent(u -> model.addAttribute("candidates", u));
+            }
         }
         // 점검 결과(CHK-004 후속 코드 등)에서 [연결 변경 제안]으로 들어오면 제안 폼에 미리 채운다(MDC-012)
         model.addAttribute("newCode", newCode != null && newCode.matches("[0-9 -]{1,20}") ? newCode : null);

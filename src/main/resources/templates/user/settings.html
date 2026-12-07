@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('설정')}"></head>
+<body>
+<style>
+    form.setting { display: flex; gap: 6px; align-items: center; margin: 0; }
+    form.setting input { width: 5rem; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
+</style>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <div class="page-head">
+            <h1>설정</h1>
+            <span class="muted">관리자만 봅니다. 바꾼 내용은 이력·작업 기록에 남습니다.</span>
+        </div>
+        <div class="info" th:if="${saved}" role="status" th:text="${saved}">저장했습니다.</div>
+        <div class="alert" th:if="${error}" role="alert" th:text="${error}">오류</div>
+
+        <!-- ① 바꿀 수 있는 설정(SET-002) -->
+        <h2>로그인 잠금</h2>
+        <table class="grid">
+            <thead><tr><th>설정</th><th>값</th><th>허용 범위</th><th>바꾼 사람</th><th>바꾼 시각</th></tr></thead>
+            <tbody>
+            <tr th:each="i : ${items}">
+                <td th:text="${i.def.label}">로그인 실패 허용 횟수</td>
+                <td>
+                    <form class="setting" th:action="@{/settings}" method="post">
+                        <input type="hidden" name="key" th:value="${i.def.key}">
+                        <label class="sr-only" th:for="${'v-' + i.def.key}" th:text="${i.def.label}">값</label>
+                        <input type="number" name="value" th:id="${'v-' + i.def.key}" th:value="${i.value}"
+                               th:min="${i.def.min}" th:max="${i.def.max}" required>
+                        <span th:text="${i.def.unit}">회</span>
+                        <button type="submit" class="btn small">저장</button>
+                    </form>
+                </td>
+                <td th:text="${i.def.min} + '~' + ${i.def.max} + ${i.def.unit} + ' (기본 ' + ${i.def.defaultValue} + ${i.def.unit} + ')'">3~10회</td>
+                <td th:text="${i.changed} ? ${i.updatedBy} : '기본값'">-</td>
+                <td class="code" th:text="${i.updatedAt != null} ? ${#temporals.format(i.updatedAt, 'yyyy-MM-dd HH:mm')} : '-'">-</td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="note">같은 아이디로 정한 횟수만큼 잇달아 틀리면 정한 시간 동안 로그인할 수 없습니다. 새 값은 다음 로그인 실패부터 적용됩니다.</p>
+
+        <!-- ② 계정: 잠금 풀기 -->
+        <h2>계정</h2>
+        <table class="grid">
+            <thead><tr><th>아이디</th><th>이름</th><th>역할</th><th>사용</th><th>연속 실패</th><th>잠금</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="a : ${accounts}">
+                <td class="code" th:text="${a.loginId}">staff1</td>
+                <td th:text="${a.displayName}">담당자</td>
+                <td th:text="${a.role == 'STAFF'} ? '담당자' : (${a.role == 'APPROVER'} ? '승인자' : '관리자')">담당자</td>
+                <td th:text="${a.enabled} ? '사용' : '중지'">사용</td>
+                <td class="num" th:text="${a.failedCount}">0</td>
+                <td>
+                    <span class="tag danger" th:if="${a.locked()}"
+                          th:text="${#temporals.format(a.lockedUntil, 'HH:mm')} + '까지 잠김'">잠김</span>
+                    <span th:unless="${a.locked()}">-</span>
+                </td>
+                <td>
+                    <form th:if="${a.locked() or a.failedCount > 0}" th:action="@{/settings/accounts/{id}/unlock(id=${a.loginId})}"
+                          method="post" class="inline">
+                        <button type="submit" class="btn small">잠금 풀기</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="note">시연 계정은 처음 실행할 때 application.yml 과 .env 값으로 만들어집니다. 새 계정 발급 화면은 아직 없습니다.</p>
+
+        <!-- ③ 식약처 수집(읽기만) -->
+        <h2>식약처 수집</h2>
+        <table class="grid">
+            <tbody>
+            <tr><th style="width:220px">인증 키</th>
+                <td th:text="${mfds.enabled} ? '있음 (.env 의 PUBLIC_API_KEY)' : '없음 — 자동 수집과 [지금 수집]이 멈춰 있습니다'">있음</td></tr>
+            <tr><th>자동 수집 시각</th><td th:text="${mfds.schedule}">매일 06:00</td></tr>
+            <tr><th>마지막 성공</th>
+                <td th:text="${mfds.lastSuccess != null} ? ${#temporals.format(mfds.lastSuccess.finishedAt, 'yyyy-MM-dd HH:mm')} : '아직 없음'">-</td></tr>
+            </tbody>
+        </table>
+        <p class="note">수집 시각은 서버 설정(medicode.mfds.cron)으로 정하고, 바꾸면 서버를 다시 시작해야 합니다.</p>
+
+        <!-- ④ 점검 규칙과 대시보드 문제 건수 -->
+        <h2>점검 규칙</h2>
+        <table class="grid">
+            <thead><tr><th>규칙</th><th>이름</th><th>우선순위</th><th>대시보드 문제 건수</th><th>세는 단위</th></tr></thead>
+            <tbody>
+            <tr th:each="r : ${rules}">
+                <td class="code" th:text="${r.ruleId}">CHK-001</td>
+                <td th:text="${r.name}">이름</td>
+                <td th:text="${r.priority == 'M'} ? 'Must' : 'Should'">Must</td>
+                <td th:text="${r.countsInDashboard} ? '넣음' : '뺌(참고)'">넣음</td>
+                <td th:text="${r.countByGroup} ? '그룹' : '품목'">품목</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- ⑤ 늘 적용되는 운영 규칙(바꿀 수 없음) -->
+        <h2>운영 규칙</h2>
+        <table class="grid">
+            <tbody>
+            <tr><th style="width:220px">제안자·승인자 분리</th><td><span class="tag ok">항상 적용</span> 본인이 낸 연결 변경 제안은 승인·반려할 수 없습니다(MDC-002).</td></tr>
+            <tr><th>판 적재·공고 병합 뒤</th><td><span class="tag ok">자동 실행</span> 자동 연결 다음에 점검을 다시 돌려 신규·유지·재발·해소로 기록합니다.</td></tr>
+            <tr><th>승인 후 반영</th><td>원내코드의 현재 연결만 바꾸고 공고 원본은 고치지 않습니다.</td></tr>
+            <tr><th>감사 이력</th><td>추가만 됩니다. 화면·API에 수정·삭제가 없고 DB가 거절합니다.</td></tr>
+            </tbody>
+        </table>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

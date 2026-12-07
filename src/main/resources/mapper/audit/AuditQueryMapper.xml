@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.medicode.audit.AuditQueryMapper">
+
+    <sql id="logWhere">
+        <where>
+            <if test="f.user != null">AND actor_login LIKE CONCAT('%', #{f.user}, '%')</if>
+            <if test="f.action != null">AND action = #{f.action}</if>
+            <if test="f.from != null">AND occurred_at &gt;= #{f.from}</if>
+            <if test="f.to != null">AND occurred_at &lt; DATE_ADD(#{f.to}, INTERVAL 1 DAY)</if>
+            <if test="f.target != null">AND (target_id LIKE CONCAT('%', #{f.target}, '%') OR detail LIKE CONCAT('%', #{f.target}, '%'))</if>
+        </where>
+    </sql>
+
+    <select id="logs" resultType="kr.medicode.audit.AuditViews$LogRow">
+        SELECT audit_id, occurred_at, actor_login, actor_role, action, target_type, target_id, detail, client_ip
+          FROM audit_log
+        <include refid="logWhere"/>
+         ORDER BY audit_id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countLogs" resultType="long">
+        SELECT COUNT(*) FROM audit_log <include refid="logWhere"/>
+    </select>
+
+    <select id="actions" resultType="string">
+        SELECT DISTINCT action FROM audit_log ORDER BY action
+    </select>
+
+    <!-- 표준코드 적재는 Spring Batch 실행 기록(BATCH_JOB_EXECUTION)에서, 판 정보는 versionId 매개변수로 찾는다 -->
+    <select id="jobs" resultType="kr.medicode.audit.AuditViews$JobRow">
+        SELECT * FROM (
+            SELECT 'STD_LOAD' AS kind,
+                   CONCAT('기준일 ', COALESCE(DATE_FORMAT(v.base_date, '%Y-%m-%d'), '?'), ' 판') AS detail,
+                   e.START_TIME AS started_at, e.END_TIME AS finished_at,
+                   CASE WHEN e.STATUS = 'COMPLETED' THEN TRUE
+                        WHEN e.STATUS IN ('FAILED', 'STOPPED', 'ABANDONED') THEN FALSE END AS ok,
+                   CASE WHEN e.STATUS = 'COMPLETED' THEN CONCAT(FORMAT(v.row_count, 0), '행 (건너뜀 ', v.skipped_count, ')')
+                        ELSE LEFT(e.EXIT_CODE, 200) END AS summary,
+                   u.login_id AS actor
+              FROM BATCH_JOB_EXECUTION e
+              JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID AND i.JOB_NAME = 'stdCodeLoadJob'
+              LEFT JOIN BATCH_JOB_EXECUTION_PARAMS p ON p.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID AND p.PARAMETER_NAME = 'versionId'
+              LEFT JOIN std_code_version v ON v.version_id = p.PARAMETER_VALUE
+              LEFT JOIN app_user u ON u.user_id = v.loaded_by
+            UNION ALL
+            SELECT 'CHECK_RUN',
+                   CONCAT(CASE r.trigger_type WHEN 'LOAD' THEN '판 적재 뒤' WHEN 'APPROVE' THEN '승인 뒤'
+                                              WHEN 'MFDS' THEN '식약처 대조' ELSE '화면에서 실행' END,
+                          ' · 기준일 ', DATE_FORMAT(v.base_date, '%Y-%m-%d'), ' 판'),
+                   r.started_at, r.finished_at,
+                   CASE WHEN r.finished_at IS NOT NULL THEN TRUE END,
+                   CONCAT('신규 ', r.new_cnt, ' · 유지 ', r.keep_cnt, ' · 재발 ', r.reopen_cnt, ' · 해소 ', r.resolved_cnt),
+                   NULL
+              FROM check_run r
+              JOIN std_code_version v ON v.version_id = r.version_id
+            UNION ALL
+            SELECT 'MFDS_FETCH',
+                   CASE f.trigger_type WHEN 'SCHEDULE' THEN '정한 시각' ELSE '지금 수집' END,
+                   f.started_at, f.finished_at,
+                   CASE WHEN f.finished_at IS NOT NULL THEN f.success END,
+                   CASE WHEN f.success THEN CONCAT('공급중단 ', f.supply_total, ' · 회수 ', f.recall_total, ' · 새 공지 ', f.inserted,
+                                                  ' · 걸린 품목 ', f.matched_items)
+                        ELSE f.message END,
+                   f.requested_by
+              FROM mfds_fetch f
+        ) j
+         ORDER BY started_at DESC
+         LIMIT #{limit}
+    </select>
+</mapper>

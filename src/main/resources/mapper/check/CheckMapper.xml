@@ -19,14 +19,14 @@
     </select>
 
     <sql id="effective">
-        SELECT h.item_id, h.hosp_code, h.spec, h.first_notice_id,
+        SELECT h.item_id, h.hosp_code, h.spec, h.bid_group, h.first_notice_id,
                CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS code
           FROM hospital_item h
           LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE
     </sql>
 
     <select id="subjects" resultType="kr.medicode.check.CheckRecords$Subject">
-        SELECT e.item_id, e.hosp_code, e.code, e.spec, n.posted_date AS notice_date, n.notice_no,
+        SELECT e.item_id, e.hosp_code, e.code, e.spec, e.bid_group, n.posted_date AS notice_date, n.notice_no,
                (SELECT b.ins_code_raw
                   FROM bid_item b JOIN bid_notice bn ON bn.notice_id = b.notice_id
                  WHERE b.hosp_code = e.hosp_code AND b.error_reason IS NULL
@@ -42,7 +42,7 @@
 
     <sql id="stdCols">
         s.std_code, s.rep_code, s.product_code, s.item_seq, s.company, s.company_norm, s.product_name, s.spec,
-        s.cancel_date, s.transfer_end_date
+        s.cancel_date, s.transfer_end_date, s.special_class
     </sql>
 
     <select id="linkedRows" resultType="kr.medicode.check.CheckRecords$StdRow">
@@ -64,6 +64,17 @@
           FROM std_code s
          WHERE s.version_id = #{versionId}
            AND s.item_seq IN <foreach collection="seqs" item="q" open="(" separator="," close=")">#{q}</foreach>
+    </select>
+
+    <!-- CHK-006(MDC-017): 공고 행마다 '표준코드' 열 값(9자리로 맞춘 값, 아니면 원본). 오류 행은 뺀다 -->
+    <select id="bidCodes" resultType="kr.medicode.check.CheckRecords$BidCode">
+        SELECT h.item_id, n.notice_no, n.posted_date,
+               COALESCE(b.ins_code, NULLIF(TRIM(b.ins_code_raw), '')) AS code
+          FROM bid_item b
+          JOIN bid_notice n ON n.notice_id = b.notice_id
+          JOIN hospital_item h ON h.hosp_code = b.hosp_code
+         WHERE b.error_reason IS NULL
+         ORDER BY h.item_id, n.posted_date, b.bid_item_id
     </select>
 
     <select id="existing" resultType="kr.medicode.check.CheckRecords$Existing">

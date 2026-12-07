@@ -18,13 +18,17 @@ public final class CheckRecords {
      * noticeDate·noticeNo 는 처음 나온 공고, insCodeRaw·candCodes 는 가장 늦게 올린 공고 행의 원본 값과 입찰 후보.
      */
     public record Subject(Long itemId, String hospCode, String code, String spec, LocalDate noticeDate, String noticeNo,
-                          String insCodeRaw, String candCodes) {
+                          String insCodeRaw, String candCodes, String bidGroup) {
+    }
+
+    /** 공고 행 하나의 '표준코드' 열 값(CHK-006). code 는 9자리로 맞춘 값, 아니면 원본 그대로(빈칸이면 null) */
+    public record BidCode(Long itemId, String noticeNo, LocalDate postedDate, String code) {
     }
 
     /** 표준코드 한 행. via 는 품목 코드와 맞은 자리(P 제품코드 / R 대표코드 가운데 / S 포장코드 가운데) */
     public record StdRow(Long itemId, String via, String stdCode, String repCode, String productCode, String itemSeq,
                          String company, String companyNorm, String productName, String spec, LocalDate cancelDate,
-                         LocalDate transferEndDate) {
+                         LocalDate transferEndDate, String specialClass) {
 
         String std9() {
             return stdCode != null && stdCode.length() == 13 ? stdCode.substring(3, 12) : "";

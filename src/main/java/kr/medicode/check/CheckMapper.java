@@ -30,6 +30,8 @@ public interface CheckMapper {
     /** 같은 품목기준코드의 행(후속 제품 후보) */
     List<StdRow> rowsBySeq(@Param("versionId") long versionId, @Param("seqs") Collection<String> seqs);
 
+    List<CheckRecords.BidCode> bidCodes();
+
     List<Existing> existing(@Param("rules") List<String> rules);
 
     int insertRun(@Param("trigger") String trigger, @Param("versionId") long versionId);

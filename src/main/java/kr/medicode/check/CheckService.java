@@ -63,15 +63,7 @@ public class CheckService {
                 ? new CheckException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요.")
                 : new CheckException(HttpStatus.NOT_FOUND, "그런 표준코드 판이 없습니다."));
         long vid = v.versionId();
-        List<Subject> subjects = mapper.subjects();
-        Map<Long, List<StdRow>> linked = CheckRules.cascade(mapper.linkedRows(vid));
-
-        List<Finding> findings = new ArrayList<>();
-        findings.addAll(CheckRules.chk001(subjects));
-        findings.addAll(CheckRules.chk002(subjects, linked));
-        findings.addAll(CheckRules.chk003(subjects, linked));
-        findings.addAll(chk004(subjects, linked, v));
-        findings.addAll(CheckRules.chk005(subjects));
+        List<Finding> findings = evaluate(v, mapper.subjects(), mapper.linkedRows(vid), mapper.bidCodes());
 
         mapper.insertRun(trigger, vid);
         long runId = mapper.lastInsertId();
@@ -172,6 +164,24 @@ public class CheckService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public CheckRunResult runAlone(String trigger, Long versionId) {
         return run(trigger, versionId);
+    }
+
+    /**
+     * 규칙 판정만(DB에 쓰지 않음). 점검 실행과 정확도 측정(MDC-025, 가상 품목)이 같은 판정을 쓴다.
+     * rows 는 품목마다 맞는 표준코드 행(via P/R/S), bidCodes 는 공고 행마다 '표준코드' 열 값.
+     */
+    List<Finding> evaluate(Version v, List<Subject> subjects, List<StdRow> rows, List<CheckRecords.BidCode> bidCodes) {
+        Map<Long, List<StdRow>> linked = CheckRules.cascade(rows);
+        List<Finding> findings = new ArrayList<>();
+        findings.addAll(CheckRules.chk001(subjects));
+        findings.addAll(CheckRules.chk002(subjects, linked));
+        findings.addAll(CheckRules.chk003(subjects, linked));
+        findings.addAll(chk004(subjects, linked, v));
+        findings.addAll(CheckRules.chk005(subjects));
+        findings.addAll(CheckRules.chk006(bidCodes));
+        findings.addAll(CheckRules.chk010(subjects, linked));
+        findings.addAll(CheckRules.chk012(subjects, linked));
+        return findings;
     }
 
     private List<Finding> chk004(List<Subject> subjects, Map<Long, List<StdRow>> linked, Version v) {
