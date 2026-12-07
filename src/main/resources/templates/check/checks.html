@@ -99,6 +99,10 @@
                     <span th:case="'CHK-004'"> · 맞는 포장이 모두 양도양수로 사용이 끝난 품목. 종료일이 공고일 이후면 공고 후, 앞인데 입찰 후보에 다른 코드가 있으면 전환 중, 없으면 우선 검토.
                         후속 코드는 같은 품목기준코드의 다른 업체 제품 중 규격·입찰 후보가 맞는 것으로 고르고, 근거를 함께 보여 줍니다.</span>
                     <span th:case="'CHK-005'"> · 같은 보험코드를 둘 이상의 원내코드가 씁니다. 보험코드별로 묶어 보여 주고, 그룹 하나를 한 건으로 셉니다. 처리도 그룹 단위입니다.</span>
+                    <span th:case="'EXT-001'"> · 식약처 공급중단 보고에 걸린 품목. 품목기준코드 → 표준코드 → 제품명·업체명 순서로 맞춥니다.
+                        가장 최근 공지가 1년 안이면 우선 검토, 아니면 참고. 수집·대조는 <a th:href="@{/external(tab='mfds')}">바깥 변경 확인 › 식약처 공지</a>에서.</span>
+                    <span th:case="'EXT-002'"> · 식약처 회수·판매중지에 걸린 품목. 표준코드 → 품목기준코드 순서로 맞춥니다. 회수는 제조번호(로트) 단위가 많으니 병원 재고 로트를 확인하세요.
+                        가장 최근 공지가 1년 안이면 우선 검토, 아니면 참고. 수집·대조는 <a th:href="@{/external(tab='mfds')}">바깥 변경 확인 › 식약처 공지</a>에서.</span>
                     <span th:case="*"> · 이 규칙은 아직 점검 엔진에 없습니다(다른 담당 기능에서 결과를 만듭니다).</span>
                 </th:block>
             </p>
@@ -121,7 +125,8 @@
                     <th th:if="${rule == 'CHK-003' or rule == 'CHK-004'}">처음 나온 공고</th>
                     <th th:if="${rule == 'CHK-004'}">후속 제품</th>
                     <th th:if="${rule == 'CHK-004'}">새 보험코드(근거)</th>
-                    <th th:if="${rule == 'CHK-003' or rule == 'CHK-004'}">구분</th>
+                    <th th:if="${rule == 'EXT-001' or rule == 'EXT-002'}">식약처 공지(최근 순)</th>
+                    <th th:if="${rule == 'CHK-003' or rule == 'CHK-004' or rule == 'EXT-001' or rule == 'EXT-002'}">구분</th>
                     <th>재점검</th><th>처리</th><th>기준일</th>
                 </tr>
                 </thead>
@@ -183,7 +188,16 @@
                                th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', newCode=${d['newCode']}, from=${r.resultId})}"
                                th:text="${d['newCode'] != null} ? '후속 코드로 제안' : '연결 변경 제안'">후속 코드로 제안</a>
                         </td>
-                        <td class="nowrap" th:if="${rule == 'CHK-003' or rule == 'CHK-004'}">
+                        <td th:if="${rule == 'EXT-001' or rule == 'EXT-002'}">
+                            <div th:each="n, ns : ${d['notices']}" th:if="${ns.index < 3}">
+                                <span class="nowrap" th:text="${n['date']}">2026-11-27</span>
+                                <span th:text="${n['productName']}">제품</span> <span class="muted" th:text="'(' + ${n['company']} + ')'">(업체)</span>
+                                <span class="note" th:text="${n['reason']}">사유</span>
+                                <span class="note muted" th:text="${n['basis'] == 'SEQ'} ? '품목기준코드로 맞음' : (${n['basis'] == 'CODE'} ? '표준코드로 맞음' : '제품명·업체명으로 맞음')">맞은 근거</span>
+                            </div>
+                            <span class="note" th:if="${d['count'] != null and d['count'] > 3}" th:text="'외 ' + (${d['count']} - 3) + '건'">외 1건</span>
+                        </td>
+                        <td class="nowrap" th:if="${rule == 'CHK-003' or rule == 'CHK-004' or rule == 'EXT-001' or rule == 'EXT-002'}">
                             <span class="tag" th:classappend="${r.priorityFlag == 'URGENT'} ? 'danger' : (${r.priorityFlag == 'SWITCHING'} ? 'ok' : 'ref')"
                                   th:text="${r.flagLabel()}">우선 검토</span>
                         </td>

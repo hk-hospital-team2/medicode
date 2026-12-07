@@ -134,11 +134,14 @@
 
     <select id="checks" resultType="kr.medicode.item.ItemViews$CheckInfo">
         SELECT c.result_id, c.rule_id, r.name AS rule_name, c.group_key, c.cause_value, c.priority_flag, c.run_state,
-               c.status, c.note, v.base_date
+               c.status, c.note, v.base_date, n.source AS notice_source, n.report_date AS notice_date,
+               n.product_name AS notice_product, n.company AS notice_company, n.reason AS notice_reason,
+               JSON_EXTRACT(c.detail_json, '$.count') AS notice_count
           FROM check_result c
           JOIN check_rule r ON r.rule_id = c.rule_id
           JOIN check_run cr ON cr.run_id = c.last_run_id
           JOIN std_code_version v ON v.version_id = cr.version_id
+          LEFT JOIN mfds_notice n ON n.notice_id = c.mfds_notice_id
          WHERE c.item_id = #{itemId}
          ORDER BY (c.run_state = 'RESOLVED'), c.rule_id
     </select>

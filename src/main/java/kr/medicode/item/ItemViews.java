@@ -117,9 +117,11 @@ public final class ItemViews {
         }
     }
 
-    /** 이 품목의 검토 대상(점검 결과) */
+    /** 이 품목의 검토 대상(점검 결과). notice* 는 식약처 규칙(EXT-001·002)일 때 가장 최근 공지, 그 밖은 null */
     public record CheckInfo(long resultId, String ruleId, String ruleName, String groupKey, String causeValue,
-                            String priorityFlag, String runState, String status, String note, LocalDate baseDate) {
+                            String priorityFlag, String runState, String status, String note, LocalDate baseDate,
+                            String noticeSource, LocalDate noticeDate, String noticeProduct, String noticeCompany,
+                            String noticeReason, Integer noticeCount) {
 
         public boolean resolved() {
             return "RESOLVED".equals(runState);

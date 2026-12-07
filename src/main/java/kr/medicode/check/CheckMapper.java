@@ -38,12 +38,12 @@ public interface CheckMapper {
 
     int insertResult(@Param("runId") long runId, @Param("ruleId") String ruleId, @Param("itemId") long itemId,
                      @Param("groupKey") String groupKey, @Param("cause") String cause, @Param("detail") String detailJson,
-                     @Param("flag") String flag);
+                     @Param("flag") String flag, @Param("mfdsNoticeId") Long mfdsNoticeId);
 
     /** 다시 나온 검토 대상. reopen 이면 미처리로 되돌린다(재발) */
     int updateResult(@Param("resultId") long resultId, @Param("runId") long runId, @Param("cause") String cause,
                      @Param("detail") String detailJson, @Param("flag") String flag, @Param("state") String runState,
-                     @Param("reopen") boolean reopen);
+                     @Param("reopen") boolean reopen, @Param("mfdsNoticeId") Long mfdsNoticeId);
 
     int resolve(@Param("ids") List<Long> resultIds, @Param("runId") long runId);
 

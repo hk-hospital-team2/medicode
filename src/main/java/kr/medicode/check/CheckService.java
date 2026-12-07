@@ -75,31 +75,8 @@ public class CheckService {
 
         mapper.insertRun(trigger, vid);
         long runId = mapper.lastInsertId();
-        Map<String, Existing> before = new HashMap<>();
-        for (Existing e : mapper.existing(CheckRules.RULES)) {
-            before.put(e.ruleId() + "|" + e.itemId() + "|" + e.groupKey(), e);
-        }
-        int newCnt = 0, keepCnt = 0, reopenCnt = 0;
-        for (Finding f : findings) {
-            Existing e = before.remove(f.key());
-            String detail = json.writeValueAsString(f.detail());
-            if (e == null) {
-                mapper.insertResult(runId, f.ruleId(), f.itemId(), f.groupKey(), f.causeValue(), detail, f.priorityFlag());
-                newCnt++;
-            } else if (!"RESOLVED".equals(e.runState()) && Objects.equals(e.causeValue(), f.causeValue())) {
-                mapper.updateResult(e.resultId(), runId, f.causeValue(), detail, f.priorityFlag(), "KEEP", false);
-                keepCnt++;
-            } else {
-                mapper.updateResult(e.resultId(), runId, f.causeValue(), detail, f.priorityFlag(), "REOPEN", true);
-                reopenCnt++;
-            }
-        }
-        List<Long> gone = before.values().stream().filter(e -> !"RESOLVED".equals(e.runState()))
-                .map(Existing::resultId).toList();
-        for (int i = 0; i < gone.size(); i += CHUNK) {
-            mapper.resolve(gone.subList(i, Math.min(i + CHUNK, gone.size())), runId);
-        }
-        mapper.finishRun(runId, newCnt, keepCnt, reopenCnt, gone.size());
+        int[] c = apply(runId, CheckRules.RULES, findings);
+        int newCnt = c[0], keepCnt = c[1], reopenCnt = c[2], resolvedCnt = c[3];
 
         Map<String, Integer> byRule = new TreeMap<>(), byFlag = new TreeMap<>(), basis = new TreeMap<>();
         Set<String> groups = new LinkedHashSet<>();
@@ -118,12 +95,77 @@ public class CheckService {
                 basis.merge(String.valueOf(f.detail().get("newCodeBasis")), 1, Integer::sum);
             }
         }
-        CheckRunResult r = new CheckRunResult(runId, trigger, vid, v.baseDate(), newCnt, keepCnt, reopenCnt, gone.size(),
+        CheckRunResult r = new CheckRunResult(runId, trigger, vid, v.baseDate(), newCnt, keepCnt, reopenCnt, resolvedCnt,
                 byRule, byFlag, groups.size(), basis);
         audit.record("CHECK_RUN", "CHECK_RUN", String.valueOf(runId), "기준일 " + v.baseDate() + " 판, " + trigger
                 + ": 규칙별 " + byRule + " (CHK-005 그룹 " + groups.size() + "), 우선 표시 " + byFlag
-                + " / 신규 " + newCnt + ", 유지 " + keepCnt + ", 재발 " + reopenCnt + ", 해소 " + gone.size());
+                + " / 신규 " + newCnt + ", 유지 " + keepCnt + ", 재발 " + reopenCnt + ", 해소 " + resolvedCnt);
         return r;
+    }
+
+    /**
+     * 다른 곳(식약처 대조 등)에서 판정한 결과를 같은 방식(신규·유지·재발·해소)으로 적는다. rules 에 든 규칙의 결과만 건드린다.
+     * 기준 판은 현재 판(MDC-029: 결과에 기준일을 남김). 현재 판이 없으면 409.
+     */
+    @Transactional
+    public CheckRunResult record(String trigger, List<String> rules, List<Finding> findings) {
+        Version v = mapper.findVersion(null).orElseThrow(() ->
+                new CheckException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요."));
+        for (Finding f : findings) {
+            if (!rules.contains(f.ruleId())) {
+                throw new IllegalArgumentException("규칙 " + f.ruleId() + " 은 " + rules + " 에 없습니다.");
+            }
+        }
+        mapper.insertRun(trigger, v.versionId());
+        long runId = mapper.lastInsertId();
+        int[] c = apply(runId, rules, findings);
+        Map<String, Integer> byRule = new TreeMap<>(), byFlag = new TreeMap<>();
+        rules.forEach(rule -> byRule.put(rule, 0));
+        for (Finding f : findings) {
+            byRule.merge(f.ruleId(), 1, Integer::sum);
+            if (f.priorityFlag() != null) {
+                byFlag.merge(f.ruleId() + " " + f.priorityFlag(), 1, Integer::sum);
+            }
+        }
+        CheckRunResult r = new CheckRunResult(runId, trigger, v.versionId(), v.baseDate(), c[0], c[1], c[2], c[3],
+                byRule, byFlag, 0, Map.of());
+        audit.record("CHECK_RUN", "CHECK_RUN", String.valueOf(runId), "기준일 " + v.baseDate() + " 판, " + trigger
+                + ": 규칙별 " + byRule + ", 우선 표시 " + byFlag
+                + " / 신규 " + c[0] + ", 유지 " + c[1] + ", 재발 " + c[2] + ", 해소 " + c[3]);
+        return r;
+    }
+
+    /** 이번 결과를 이전 결과와 맞춰 적고 실행을 마친다. {신규, 유지, 재발, 해소} */
+    private int[] apply(long runId, List<String> rules, List<Finding> findings) {
+        Map<String, Existing> before = new HashMap<>();
+        for (Existing e : mapper.existing(rules)) {
+            before.put(e.ruleId() + "|" + e.itemId() + "|" + e.groupKey(), e);
+        }
+        int newCnt = 0, keepCnt = 0, reopenCnt = 0;
+        for (Finding f : findings) {
+            Existing e = before.remove(f.key());
+            String detail = json.writeValueAsString(f.detail());
+            if (e == null) {
+                mapper.insertResult(runId, f.ruleId(), f.itemId(), f.groupKey(), f.causeValue(), detail, f.priorityFlag(),
+                        f.mfdsNoticeId());
+                newCnt++;
+            } else if (!"RESOLVED".equals(e.runState()) && Objects.equals(e.causeValue(), f.causeValue())) {
+                mapper.updateResult(e.resultId(), runId, f.causeValue(), detail, f.priorityFlag(), "KEEP", false,
+                        f.mfdsNoticeId());
+                keepCnt++;
+            } else {
+                mapper.updateResult(e.resultId(), runId, f.causeValue(), detail, f.priorityFlag(), "REOPEN", true,
+                        f.mfdsNoticeId());
+                reopenCnt++;
+            }
+        }
+        List<Long> gone = before.values().stream().filter(e -> !"RESOLVED".equals(e.runState()))
+                .map(Existing::resultId).toList();
+        for (int i = 0; i < gone.size(); i += CHUNK) {
+            mapper.resolve(gone.subList(i, Math.min(i + CHUNK, gone.size())), runId);
+        }
+        mapper.finishRun(runId, newCnt, keepCnt, reopenCnt, gone.size());
+        return new int[] {newCnt, keepCnt, reopenCnt, gone.size()};
     }
 
     /** 판이 바뀐 뒤(이벤트)처럼 다른 트랜잭션이 끝난 다음에 돌릴 때. 따로 커밋·롤백하므로 실패해도 부른 쪽은 그대로다. */

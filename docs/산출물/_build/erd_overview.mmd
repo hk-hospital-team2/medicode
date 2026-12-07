@@ -44,6 +44,9 @@ erDiagram
     mfds_notice {
         BIGINT notice_id PK "식약처 공급중단·회수 원문"
     }
+    mfds_fetch {
+        BIGINT fetch_id PK "식약처 수집 기록(실패 포함)"
+    }
     year_list {
         SMALLINT bid_year PK "연도별 정기입찰 목록 (Should)"
     }
@@ -69,6 +72,7 @@ erDiagram
     app_user ||--o{ check_result : "처리자"
     std_code_version ||--o{ check_run : "기준 판"
     app_user ||--o{ app_setting : "바꾼 사람"
+    check_run ||--o{ mfds_fetch : "대조 실행"
     style app_user fill:#DDEBF7,stroke:#7F7F7F
     style audit_log fill:#DDEBF7,stroke:#7F7F7F
     style std_code_version fill:#E2EFDA,stroke:#7F7F7F
@@ -84,5 +88,6 @@ erDiagram
     style check_result fill:#EDE7F6,stroke:#7F7F7F
     style maker_change fill:#E0F7FA,stroke:#7F7F7F
     style mfds_notice fill:#E0F7FA,stroke:#7F7F7F
+    style mfds_fetch fill:#E0F7FA,stroke:#7F7F7F
     style year_list fill:#FFF2CC,stroke:#7F7F7F
     style app_setting fill:#DDEBF7,stroke:#7F7F7F

@@ -262,6 +262,6 @@ class MakerChangeTests {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/external").param("tab", "mfds").with(user("approver1").roles("APPROVER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("MDC-027")));
+                .andExpect(content().string(containsString("마지막 성공")));
     }
 }

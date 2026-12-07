@@ -47,6 +47,10 @@ erDiagram
         BIGINT proposal_id PK "다른 영역: 연결"
     }
     style link_proposal fill:#F2F2F2,stroke:#BFBFBF
+    mfds_fetch {
+        BIGINT fetch_id PK "다른 영역: 바깥 변경"
+    }
+    style mfds_fetch fill:#F2F2F2,stroke:#BFBFBF
     mfds_notice {
         BIGINT notice_id PK "다른 영역: 바깥 변경"
     }
@@ -62,6 +66,7 @@ erDiagram
     mfds_notice ||--o{ check_result : "EXT 원문"
     app_user ||--o{ check_result : "처리자"
     std_code_version ||--o{ check_run : "기준 판"
+    check_run ||--o{ mfds_fetch : "대조 실행"
     style check_rule fill:#EDE7F6,stroke:#7F7F7F
     style check_run fill:#EDE7F6,stroke:#7F7F7F
     style check_result fill:#EDE7F6,stroke:#7F7F7F
