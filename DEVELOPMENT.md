@@ -100,6 +100,7 @@ V20261204_0915__add_item_maker_name.sql
 3. 되돌리기(rollback) 파일은 없다. 잘못 만든 것도 새 파일로 고친다.
 4. 테이블·컬럼 이름은 영어 소문자와 밑줄(`std_code`, `maker_name`). 문자 집합은 `utf8mb4`.
 5. 내 PC(local)에서는 날짜가 앞선 팀원 파일이 늦게 합쳐져도 적용된다(out-of-order). 자동 시험·CI는 순서를 엄격히 보므로, 합치기 전 develop을 받아 시험을 한 번 돌린다.
+6. 1번과 "버전 번호 겹침"은 GitHub Actions(`migration-guard`)가 **어느 브랜치든 push 할 때마다** 검사한다. 빨간 X가 뜨면 결과 화면 안내대로 고친다.
 
 > 기반 파일 2개(`V20261202_0900__core_user_audit.sql`, `V20261202_0910__spring_batch_schema.sql`)도 같은 규칙을 따른다. Spring Batch 기록 테이블도 앱 계정이 만들 수 없어서 Flyway가 만든다.
 
