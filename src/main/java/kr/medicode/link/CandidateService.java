@@ -70,6 +70,19 @@ public class CandidateService {
     /** 후보 하나. code 는 제품코드(없으면 표준코드 4~12자리) */
     public record Candidate(String code, String stdCode, String productName, String company, String spec,
                             boolean hasProductCode, int score, List<String> reasons) {
+
+        /**
+         * 후보의 세기를 말로(12-07 흐름 점검 U-15). 실데이터에서 원료(유당 25KG)에 당뇨약(…무수유당혼합물, 50점)처럼
+         * 성분 이름만 같은 다른 제품이 "가장 높은 후보"로 보여 믿기 어려웠다.
+         * 90점 이상 = 성분 + 규격까지 맞음, 65점 이상 = 성분 + 규격 비슷·농도 등, 그 아래 = 성분 이름만 맞음.
+         */
+        public String strength() {
+            return score >= 90 ? "유력" : score >= 65 ? "참고" : "이름만 비슷";
+        }
+
+        public boolean weak() {
+            return score < 65;
+        }
     }
 
     /** 미연결 품목 한 줄: 품목, 찾아 본 한글 성분명, 상위 후보 */

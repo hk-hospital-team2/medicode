@@ -225,7 +225,8 @@
                         </th:block>
                         <!-- 미연결 품목 후보(MDC-011): 보여 주기만 하고, 고르면 아래 제안 폼에 코드와 근거를 채운다 -->
                         <th:block th:if="${candidates != null}">
-                            <h3>후보 <span class="note">성분명·규격으로 점수를 매긴 상위 5개, 자동으로 연결하지 않음</span></h3>
+                            <h3>후보 <span class="note">성분명·규격으로 점수를 매긴 상위 5개, 자동으로 연결하지 않음.
+                                "이름만 비슷"은 성분 이름만 같은 다른 제품일 수 있음</span></h3>
                             <p class="note" th:if="${candidates.candidates.isEmpty()}"
                                th:text="${candidates.terms.isEmpty()} ? '병원 성분명을 한글 성분명으로 바꾸지 못해 후보를 찾지 못했습니다. 표준코드 검색에서 직접 찾아 보세요.' : '한글 성분명 ' + ${candidates.terms} + '(으)로 찾았지만 맞는 제품이 없습니다.'">후보 없음</p>
                             <table class="grid" th:unless="${candidates.candidates.isEmpty()}">
@@ -237,6 +238,7 @@
                                     <td><span th:text="${@text.name(k.productName)}">제품</span>
                                         <span class="note" th:text="(${k.company} ?: '-') + ' · ' + (${k.spec} ?: '-')">업체 · 규격</span></td>
                                     <td><strong th:text="${k.score}">90</strong>
+                                        <span class="tag" th:classappend="${k.score >= 90} ? 'ok' : 'ref'" th:text="${k.strength()}">유력</span>
                                         <span class="note" th:text="${#strings.listJoin(k.reasons, ', ')}">근거</span></td>
                                     <td><a sec:authorize="hasAnyRole('STAFF','ADMIN')"
                                            th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${@text.name(k.productName)} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>

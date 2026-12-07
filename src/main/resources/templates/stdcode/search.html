@@ -37,6 +37,10 @@
                 <p class="empty" th:if="${result.searched and result.total == 0}">
                     "<span th:text="${result.q}">검색어</span>"에 맞는 표준코드가 이 판에 없습니다.
                     코드 자릿수나 이름 철자를 확인하고, 업체명은 (주)·주식회사 없이 넣어 보세요.
+                    <!-- 병원 목록은 영문 성분명이라 담당자가 영문으로 먼저 찾는다(12-07 흐름 점검 U-16) -->
+                    <th:block th:if="${result.q != null and result.q.matches('.*[A-Za-z]{3,}.*')}"><br>
+                        심평원 표준코드에는 <strong>영문 성분명이 없습니다</strong>. 한글 성분명(예: Filgrastim → 필그라스팀)이나
+                        제품명·보험코드로 찾아 보세요.</th:block>
                 </p>
 
                 <th:block th:if="${result.total > 0}">
