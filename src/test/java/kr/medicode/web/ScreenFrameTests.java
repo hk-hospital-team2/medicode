@@ -23,7 +23,7 @@ import kr.medicode.MedicodeTest;
 import kr.medicode.link.LinkAutoService;
 
 /**
- * 화면 공통 틀(MDC-030, T-32)과 표기(MDC-028, T-31). 모든 화면이 같은 위 띠(가상 병원 표기·표준코드 기준일·사용자),
+ * 화면 공통 틀(MDC-030, T-32)과 표기(MDC-028, T-31). 모든 화면이 같은 위 띠(표준코드 기준일·사용자; 가상 병원 표기는 ImJongSeo 브랜치에서 뺐다),
  * 왼쪽 메뉴, 아래 띠를 쓰고, 탭·거르기·상태 색을 화면마다 따로 정의하지 않는다. 시연용 품목에는 "시연용 데이터"가 붙는다.
  */
 @MedicodeTest
@@ -56,7 +56,6 @@ class ScreenFrameTests {
         for (String url : SCREENS) {
             String html = page(url);
             assertThat(html).as(url)
-                    .contains("일산병원 공개 자료를 모델로 한 가상 병원")     // 위 띠·아래 띠(MDC-028)
                     .contains("class=\"base-date\"")                         // 위 띠의 표준코드 기준일(FN-30)
                     .contains("aria-label=\"주 메뉴\"")
                     .contains("/css/app.css")

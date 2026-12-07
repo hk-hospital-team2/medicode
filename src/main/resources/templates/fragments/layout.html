@@ -8,10 +8,8 @@
 </head>
 <body>
 
-<!-- 위쪽 띠(FN-30): 시스템 이름, 가상 병원 표기, 지금 표준코드 판 기준일, 로그인한 사람 -->
+<!-- 위쪽 띠(FN-30): 지금 표준코드 판 기준일, 로그인한 사람(시스템 이름·가상 병원 표기는 뺐다) -->
 <header th:fragment="topbar" class="topbar">
-    <a class="brand" th:href="@{/}">MediCode</a>
-    <span class="hospital" th:text="${hospitalLabel}">가상 병원</span>
     <span sec:authorize="isAuthenticated()" class="base-date"
           th:text="${stdBaseDate != null} ? '표준코드 ' + ${stdBaseDate} + ' 판' : '표준코드 판 없음'">표준코드 2026-08-31 판</span>
     <span class="spacer"></span>
@@ -44,8 +42,19 @@
 </nav>
 
 <!-- 아래쪽 띠 -->
-<footer th:fragment="footer" class="footer">
-    일산병원 공개 자료를 모델로 한 가상 병원입니다. 공개 자료의 저작권은 병원에 있으며 팀 내부 학습용으로만 사용합니다.
+<footer th:fragment="footer" class="footer" sec:authorize="isAuthenticated()">
+    <div>준비</div>
+    <div>사용자 : <span sec:authentication="name">user</span></div>
+    <div th:text="${stdBaseDate != null} ? '기준판 : ' + ${stdBaseDate} : '기준판 없음'">기준판 : 2026-08-31</div>
+    <div id="status-clock"></div>
+    <script>
+        (function () {
+            var el = document.getElementById('status-clock');
+            function tick() { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+                el.textContent = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+            tick(); setInterval(tick, 30000);
+        })();
+    </script>
 </footer>
 
 </body>
