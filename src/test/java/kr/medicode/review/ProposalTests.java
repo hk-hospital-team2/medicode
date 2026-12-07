@@ -114,6 +114,16 @@ class ProposalTests {
         return HttpStatus.OK;
     }
 
+    String changesCsv(String status) {
+        try {
+            return mvc.perform(get("/export/changes.csv").param("status", status).with(user("staff1").roles("STAFF")))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     int audits(String action, long proposalId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = ? AND target_id = ?", Integer.class,
                 action, String.valueOf(proposalId));
@@ -178,6 +188,13 @@ class ProposalTests {
         assertThat(jdbc.queryForObject("SELECT run_state FROM check_result WHERE result_id = ?", String.class, src))
                 .isEqualTo("RESOLVED");
         assertThat(audits("PROPOSAL_APPROVE", id)).isEqualTo(1);
+
+        // 승인된 연결 변경 CSV(MDC-023): 이전 → 새 코드, 앞자리 0 보존 형식, 근거 규칙, 승인 때 확인한 기준 판(MDC-029)
+        String csv = changesCsv("APPROVED");
+        assertThat(csv).startsWith("﻿제안 번호,상태,원내코드,");
+        assertThat(csv).contains("\"=\"\"DEMO16\"\"\"", "\"=\"\"990000616\"\"\"", "\"=\"\"990000669\"\"\"", "CHK-004",
+                "2023-08-31", "승인");
+        assertThat(changesCsv("PENDING")).doesNotContain("990000669");
 
         // 이미 결재한 제안은 409, 자동 연결을 다시 돌려도 승인한 연결은 그대로
         assertThat(failure(() -> service.approve(id))).isEqualTo(HttpStatus.CONFLICT);

@@ -12,6 +12,7 @@
             .filters { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 12px; }
             .filters a { padding: 6px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
             .filters a[aria-current] { color: var(--brand); font-weight: 700; border-bottom-color: var(--brand); }
+            .filters a.filters-end { margin-left: auto; color: var(--brand); }
             table.grid tr[aria-current] td { background: #eef4fb; }
             .detail h3 { font-size: 14px; margin: 14px 0 6px; }
             .detail table.grid { font-size: 13px; margin-bottom: 8px; }
@@ -45,6 +46,9 @@
             <a th:each="f : ${ {'PENDING','APPROVED','REJECTED','ALL'} }" th:href="@{/approvals(status=${f})}"
                th:attr="aria-current=${f == status} ? 'page' : null"
                th:text="${f == 'PENDING'} ? '승인 대기 ' + ${pendingCount} : (${f == 'APPROVED'} ? '승인' : (${f == 'REJECTED'} ? '반려' : '모두'))">승인 대기</a>
+            <!-- MDC-023: 이 탭 그대로 CSV. 승인 탭이면 병원 시스템에 옮겨 적을 '연결 변경 목록'이 된다 -->
+            <a class="filters-end" th:href="@{/export/changes.csv(status=${status})}"
+               th:text="${status == 'APPROVED'} ? '승인된 변경 CSV 내려받기' : '이 목록 CSV 내려받기'">CSV 내려받기</a>
         </nav>
 
         <div class="split approval-split">

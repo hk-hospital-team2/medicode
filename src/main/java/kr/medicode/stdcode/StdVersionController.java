@@ -119,6 +119,42 @@ public class StdVersionController {
         return "redirect:/std/versions";
     }
 
+    /**
+     * [다시 실행](HIST-004): 실패·중단된 적재를 이어서 돌린다. 판 관리 화면과 이력 화면의 작업 기록에서 부른다.
+     * from=history 이면 이력 화면으로 돌아간다.
+     */
+    @PostMapping("/std/versions/{id}/rerun")
+    public String rerun(@PathVariable long id, @RequestParam(required = false) String from, Authentication auth,
+                        RedirectAttributes ra) {
+        try {
+            StdLoadService.Ticket t = startRerun(id, auth);
+            ra.addFlashAttribute("info", "기준일 " + t.baseDate() + " 판 적재를 다시 시작했습니다. 실패한 곳 다음 줄부터 이어서 넣습니다. "
+                    + "화면을 새로 고치면 상태가 바뀝니다.");
+        } catch (StdLoadException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "history".equals(from) ? "redirect:/history#jobs" : "redirect:/std/versions";
+    }
+
+    /** HIST-004 적재 다시 실행: 202 {versionId} / 404 없는 판 / 409 이미 끝남·다른 적재 중·파일 없음 */
+    @PostMapping("/api/std/versions/{id}/rerun")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> rerunApi(@PathVariable long id, Authentication auth) {
+        try {
+            StdLoadService.Ticket t = startRerun(id, auth);
+            return ResponseEntity.accepted().body(Map.of("versionId", t.versionId(), "baseDate", t.baseDate().toString()));
+        } catch (StdLoadException e) {
+            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    private StdLoadService.Ticket startRerun(long id, Authentication auth) {
+        StdLoadService.Ticket ticket = service.prepareRerun(id);
+        String actor = auth.getName();
+        executor.execute(() -> service.run(ticket, actor));
+        return ticket;
+    }
+
     /** STD-003 판 목록 */
     @GetMapping("/api/std/versions")
     @ResponseBody

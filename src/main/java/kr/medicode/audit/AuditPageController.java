@@ -9,6 +9,8 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import kr.medicode.stdcode.StdLoadService;
+
 /**
  * 이력·작업 기록 화면(SCR-10, HIST-001). 모든 역할이 감사 이력을 조회하고, 작업 기록은 관리자에게만 보인다.
  */
@@ -16,9 +18,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class AuditPageController {
 
     private final AuditQueryService service;
+    private final StdLoadService stdLoad;
 
-    public AuditPageController(AuditQueryService service) {
+    public AuditPageController(AuditQueryService service, StdLoadService stdLoad) {
         this.service = service;
+        this.stdLoad = stdLoad;
     }
 
     @GetMapping("/history")
@@ -36,7 +40,10 @@ public class AuditPageController {
         model.addAttribute("actionLabels", AuditViews.ACTIONS);
         boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
         if (admin) {
-            model.addAttribute("jobs", service.jobs());
+            model.addAttribute("jobs", service.jobs().stream()
+                    .map(j -> "STD_LOAD".equals(j.kind()) && j.ok() == null && j.rerunRef() != null
+                            && !stdLoad.isLoading(j.rerunRef()) ? j.interrupted() : j)
+                    .toList());
         }
         return "audit/history";
     }
