@@ -45,7 +45,7 @@ class AccuracyTests {
         jdbc.update("INSERT INTO std_code_version (base_date, file_name, row_count, is_current) VALUES ('2094-08-31', 'fake.csv', 13, TRUE)");
         v = jdbc.queryForObject("SELECT version_id FROM std_code_version WHERE base_date = '2094-08-31'", Long.class);
         for (int i = 1; i <= 7; i++) {
-            std("94000000" + i, "가짜정", (10 * i) + "mg", null, null, null);
+            std("94000000" + i, "가짜정", (10 * i) + "mg", i % 2 == 0 ? "해당사항없음" : null, null, null); // 실제 판의 일반 제품 표시
         }
         std("940000011", "마약정", "5mg", "마약", null, null);
         std("940000012", "마약정", "5mg", "마약", null, null);

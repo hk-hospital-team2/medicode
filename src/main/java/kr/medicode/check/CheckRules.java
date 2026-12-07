@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -288,30 +289,124 @@ final class CheckRules {
         return out;
     }
 
+    /**
+     * CHK-012: 병원 규격과 공식 규격·제품명의 함량이 단위를 맞춰도 하나도 겹치지 않음. 무게(mg), 부피(ml), 역가(IU),
+     * 농도(mg/ml·IU/ml)로 바꿔 비교하고, 양쪽에 같은 종류의 값이 없으면(예: 병원은 농도, 공식은 포장 부피) 판단하지 않는다.
+     */
     static List<Finding> chk012(List<Subject> subjects, Map<Long, List<StdRow>> linked) {
         List<Finding> out = new ArrayList<>();
         for (Subject s : subjects) {
             List<StdRow> rows = linked.get(s.itemId());
-            Set<String> hosp = numbers(s.spec());
+            Map<String, Set<Double>> hosp = amounts(s.spec());
             if (rows == null || hosp.isEmpty()) {
                 continue;
             }
-            Set<String> official = new HashSet<>();
+            Map<String, Set<Double>> official = new TreeMap<>();
             for (StdRow r : rows) {
-                official.addAll(numbers(r.spec()));
-                official.addAll(numbers(r.productName()));
+                amounts(r.spec()).forEach((k, v) -> official.computeIfAbsent(k, x -> new HashSet<>()).addAll(v));
+                amounts(r.productName()).forEach((k, v) -> official.computeIfAbsent(k, x -> new HashSet<>()).addAll(v));
             }
-            if (official.isEmpty() || !Collections.disjoint(hosp, official)) {
+            addTotals(official);
+            Set<String> shared = new HashSet<>(hosp.keySet());
+            shared.retainAll(official.keySet());
+            if (shared.isEmpty() || shared.stream().anyMatch(k -> overlaps(hosp.get(k), official.get(k)))) {
                 continue;
             }
             Map<String, Object> d = detail("code", s.code());
             d.put("hospSpec", s.spec());
             d.put("officialSpec", rows.get(0).spec());
             d.put("productName", rows.get(0).productName());
+            d.put("compared", String.join(",", new TreeSet<>(shared)));
             String cause = s.code() + "|" + s.spec();
             out.add(new Finding("CHK-012", s.itemId(), "", cause.length() > 500 ? cause.substring(0, 500) : cause, d, null));
         }
         return out;
+    }
+
+    private static final String MASS = "마이크로그램|마이크로그람|밀리그램|밀리그람|그램|그람|mcg|μg|µg|㎍|ug|mg|㎎|g";
+    private static final String VOLUME = "밀리리터|리터|ml|㎖|ℓ|l";
+    private static final String UNITS = "iu|units?|단위";
+    private static final Pattern AMOUNT = Pattern.compile(
+            "(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*(" + MASS + "|" + VOLUME + "|" + UNITS + ")(?![a-z])", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CONC = Pattern.compile(
+            "(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*(" + MASS + "|" + UNITS + ")\\s*/\\s*(\\d+(?:\\.\\d+)?)?\\s*(" + VOLUME
+                    + ")(?![a-z])", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COMBO = Pattern.compile(
+            "(?<![\\d.])(\\d+(?:\\.\\d+)?)/(?=(\\d+(?:\\.\\d+)?)\\s*(" + MASS + ")(?![a-z]))", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 글에서 함량을 꺼내 종류별(mg, ml, iu, mg/ml, iu/ml)로 같은 단위로 바꾼다. 쉼표는 지운다(1,000mg = 1000mg).
+     * '/' 뒤의 부피(6MG/1ML 의 1ML)는 농도의 분모라 부피로 세지 않는다.
+     */
+    static Map<String, Set<Double>> amounts(String text) {
+        Map<String, Set<Double>> out = new TreeMap<>();
+        if (text == null) {
+            return out;
+        }
+        String t = text.replace(",", "");
+        // 복합제 "250/100MG" 는 앞 숫자에도 같은 단위를 붙인다 → "250MG/100MG"
+        for (String before = null; !t.equals(before); ) {
+            before = t;
+            t = COMBO.matcher(t).replaceAll("$1$3/");
+        }
+        Matcher m = AMOUNT.matcher(t);
+        while (m.find()) {
+            String u = m.group(2).toLowerCase();
+            String kind = kind(u);
+            if (kind.equals("ml") && t.substring(0, m.start()).stripTrailing().endsWith("/")) {
+                continue;
+            }
+            out.computeIfAbsent(kind, k -> new HashSet<>()).add(Double.parseDouble(m.group(1)) * scale(u));
+        }
+        Matcher c = CONC.matcher(t);
+        while (c.find()) {
+            String u = c.group(2).toLowerCase();
+            double amount = Double.parseDouble(c.group(1)) * scale(u);
+            double vol = (c.group(3) == null ? 1 : Double.parseDouble(c.group(3))) * scale(c.group(4).toLowerCase());
+            if (vol > 0) {
+                out.computeIfAbsent(kind(u) + "/ml", k -> new HashSet<>()).add(amount / vol);
+            }
+        }
+        return out;
+    }
+
+    /** 공식 쪽은 제품명의 농도 × 규격의 부피도 함량으로 본다(50mg/mL 제품의 0.3밀리리터 = 15mg) */
+    private static void addTotals(Map<String, Set<Double>> official) {
+        Set<Double> vols = official.getOrDefault("ml", Set.of());
+        for (String kind : List.of("mg", "iu")) {
+            Set<Double> conc = official.getOrDefault(kind + "/ml", Set.of());
+            Set<Double> totals = new HashSet<>();
+            conc.forEach(cv -> vols.forEach(v -> totals.add(cv * v)));
+            if (!totals.isEmpty()) {
+                official.computeIfAbsent(kind, k -> new HashSet<>()).addAll(totals);
+            }
+        }
+    }
+
+    private static String kind(String unit) {
+        if (unit.matches(MASS.toLowerCase())) {
+            return "mg";
+        }
+        return unit.matches(VOLUME.toLowerCase()) ? "ml" : "iu";
+    }
+
+    private static double scale(String unit) {
+        return switch (unit) {
+            case "마이크로그램", "마이크로그람", "mcg", "μg", "µg", "㎍", "ug" -> 0.001;
+            case "그램", "그람", "g", "리터", "l", "ℓ" -> 1000;
+            default -> 1;
+        };
+    }
+
+    private static boolean overlaps(Set<Double> a, Set<Double> b) {
+        for (double x : a) {
+            for (double y : b) {
+                if (Math.abs(x - y) <= 1e-6 * Math.max(Math.abs(x), Math.abs(y))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static List<String> cands(String candCodes) {
