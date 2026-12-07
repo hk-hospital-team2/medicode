@@ -178,7 +178,7 @@ function renderDetail(){
         <tr><th>처리 상태</th><td>${esc(ST[r.status]||r.status)}${done?' · '+esc(r.handledByName||'')+' '+esc((r.handledAt||'').slice(0,16).replace('T',' ')):''}</td></tr>
         ${done?`<tr><th>근거 메모</th><td>${esc(r.note||'')}</td></tr>`:
         `<tr><th>처리</th><td class="ed"><select id="h-st"><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></td></tr>
-         <tr><th>근거 메모</th><td class="ed"><textarea id="h-note" rows="3" style="width:100%" placeholder="근거를 꼭 적어 주세요."></textarea></td></tr>`}</table>
+         <tr><th>근거 메모</th><td class="ed"><input id="h-note" type="text" maxlength="500" style="width:100%" placeholder="근거를 꼭 적어 주세요."></td></tr>`}</table>
         ${done?'':'<div class="btns" style="margin-top:6px"><button class="b" id="h-save">처리 저장</button></div>'}`}
   };
   $('#d-body').innerHTML=B[DET.tab]();
