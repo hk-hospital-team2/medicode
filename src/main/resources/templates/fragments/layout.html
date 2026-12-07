@@ -23,6 +23,19 @@
     <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post" class="inline">
         <button type="submit" class="link">로그아웃</button>
     </form>
+    <!-- 인쇄할 때만 보이는 머리(결재용 출력): 출력 일시·출력자·기준 판 + 병원 결재란(담당 → 검토 → 승인) -->
+    <div class="print-head" sec:authorize="isAuthenticated()" aria-hidden="true">
+        <div class="print-meta">
+            <strong>MediCode 약품 품목 마스터 점검</strong> · <span th:text="${hospitalLabel}">가상 병원</span><br>
+            출력 <span th:text="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd HH:mm')}">2026-12-08 09:00</span>
+            · 출력자 <span sec:authentication="name">user</span>
+            · <span th:text="${stdBaseDate != null} ? '표준코드 ' + ${stdBaseDate} + ' 판' : '표준코드 판 없음'">표준코드 판</span>
+        </div>
+        <table class="sign-box">
+            <tr><th>담당</th><th>검토</th><th>승인</th></tr>
+            <tr><td></td><td></td><td></td></tr>
+        </table>
+    </div>
 </header>
 
 <!-- 왼쪽 메뉴(화면설계서 메뉴 구성): 역할별로 보이는 메뉴가 다르다. 권한 검사는 서버에서 따로 한다.

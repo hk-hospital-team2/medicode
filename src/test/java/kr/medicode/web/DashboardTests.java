@@ -218,4 +218,13 @@ class DashboardTests {
                 .andExpect(content().string(containsString("다른 승인자가 결재합니다")))
                 .andExpect(content().string(containsString("식약처 공지에 걸린 원내 품목")));
     }
+
+    /** 결재용 출력 머리: 모든 화면에 출력자·기준 판·결재란(담당·검토·승인)이 들어 있고, 화면에서는 숨긴다(app.css @media print) */
+    @Test
+    void everyScreenCarriesPrintOnlyApprovalHeader() throws Exception {
+        mvc.perform(get("/").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(containsString("class=\"print-head\"")))
+                .andExpect(content().string(containsString("<th>담당</th><th>검토</th><th>승인</th>")))
+                .andExpect(content().string(containsString("출력자 <span>staff1</span>")));
+    }
 }

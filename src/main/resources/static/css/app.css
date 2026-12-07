@@ -186,11 +186,22 @@ table.grid td.detail-text { max-width: 36rem; word-break: break-all; }
 .todo strong { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--brand); }
 .todo strong.danger { color: var(--danger); }
 
+/* 결재용 출력 머리: 화면에서는 숨기고 인쇄할 때만 */
+.print-head { display: none; }
+.print-meta { font-size: 11px; line-height: 1.5; }
+.sign-box { border-collapse: collapse; }
+.sign-box th, .sign-box td { border: 1px solid #000; width: 64px; text-align: center; font-size: 11px; padding: 2px; }
+.sign-box td { height: 44px; }
+
 /* 인쇄(결재용 출력): 메뉴·위쪽 띠·버튼·거르기 줄은 빼고 제목과 표만. 표 머리는 쪽마다 반복 */
 @media print {
     body { background: #fff; font-size: 11px; }
-    .topbar, .menu, .footer, .filters, .upload, .tabs, .rule-tabs, .btn, button, form.upload, .handle-panel, .pager,
+    .menu, .footer, .filters, .upload, .tabs, .rule-tabs, .btn, button, form.upload, .handle-panel, .pager,
     table.grid .pick, a.propose, input[type=checkbox] { display: none !important; }
+    /* 위쪽 띠는 결재용 머리만 남긴다 */
+    .topbar { display: block; height: auto; padding: 0 0 6px; background: none; color: #000; border-bottom: 2px solid #000; margin-bottom: 8px; }
+    .topbar > :not(.print-head) { display: none !important; }
+    .print-head { display: flex !important; justify-content: space-between; align-items: flex-end; gap: 16px; }
     .shell { display: block; min-height: 0; }
     .content { padding: 0; }
     .split { display: block; }
