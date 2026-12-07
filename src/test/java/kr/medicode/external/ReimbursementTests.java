@@ -43,6 +43,31 @@ class ReimbursementTests {
         assertThat(rows.get(0).maxPrice()).isEqualTo("120");
     }
 
+    /** 실제 응답은 코드·금액·날짜를 숫자로 준다(12-07 실측 모양). 바뀐 코드는 앞자리 0을 되살리고, 화면 글은 읽기 좋게 */
+    @Test
+    void readsNumbersAsRealResponse() {
+        String body = "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":{\"adtStaDd\":20260601,"
+                + "\"chgBfMdsCd\":50400010,\"mdsCd\":50400011,\"mxCprc\":1117646,\"payTpNm\":\"급여\"}},\"totalCount\":1}}}";
+        var row = HiraClient.parse(body, json).get(0);
+        assertThat(row.changedFrom()).isEqualTo("050400010");
+        assertThat(row.maxPriceText()).isEqualTo("1,117,646");
+        assertThat(row.startDateText()).isEqualTo("2026-06-01");
+    }
+
+    @Test
+    void displayTextKeepsOddValues() {
+        var odd = new HiraClient.PayRow("2026-06", "급여", "약 120", null, null, null, null, null, null, null, null);
+        assertThat(odd.startDateText()).isEqualTo("2026-06");
+        assertThat(odd.maxPriceText()).isEqualTo("약 120");
+        var empty = new HiraClient.PayRow(null, null, " ", null, null, null, null, null, null, null, null);
+        assertThat(empty.startDateText()).isEqualTo("-");
+        assertThat(empty.maxPriceText()).isEqualTo("-");
+        assertThat(new HiraClient.PayRow(null, null, "120.5", null, null, null, null, null, null, null, null).maxPriceText())
+                .isEqualTo("120.5");
+        assertThat(HiraClient.code9("653102470")).isEqualTo("653102470");
+        assertThat(HiraClient.code9(null)).isNull();
+    }
+
     @Test
     void readsXmlManyLatestFirst() {
         String body = "<response><header><resultCode>00</resultCode></header><body><items>"
