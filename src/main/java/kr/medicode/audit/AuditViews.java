@@ -160,6 +160,12 @@ public final class AuditViews {
     /** 감사 이력 한 쪽 */
     public record LogPage(LogFilter filter, List<LogRow> rows, long total, int page, int size) {
 
+        /** 접속 IP는 관리자만 본다(개인 식별 정보). 다른 역할에는 IP를 비운 사본을 준다 */
+        public LogPage withoutIp() {
+            return new LogPage(filter, rows.stream().map(r -> new LogRow(r.auditId(), r.occurredAt(), r.actorLogin(),
+                    r.actorRole(), r.action(), r.targetType(), r.targetId(), r.detail(), null)).toList(), total, page, size);
+        }
+
         public int totalPages() {
             return (int) Math.max(1, (total + size - 1) / size);
         }

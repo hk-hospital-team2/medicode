@@ -5,6 +5,7 @@ import java.io.IOException;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.csv.CSVPrinter;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,7 +16,7 @@ import kr.medicode.check.CheckViews;
 import kr.medicode.item.ItemService;
 import kr.medicode.item.ItemViews;
 
-/** CSV 내보내기(MDC-023, FN-23): 품목 마스터·점검 결과를 화면과 같은 조건으로. 모든 역할이 받을 수 있고 감사 이력에 남긴다 */
+/** CSV 내보내기(MDC-023, FN-23): 품목 마스터·점검 결과를 화면과 같은 조건으로. 연결 변경 목록은 승인자·관리자만, 나머지는 모든 역할이 받을 수 있고 감사 이력에 남긴다 */
 @Controller
 public class ExportController {
 
@@ -55,6 +56,7 @@ public class ExportController {
      * 기준 판은 승인할 때 확인한 표준코드 판의 기준일(MDC-029).
      */
     @GetMapping("/export/changes.csv")
+    @PreAuthorize("hasAnyRole('APPROVER','ADMIN')")   // 승인함과 같은 권한: 다른 사람의 제안·반려 사유가 들어 있다
     public void changes(@RequestParam(defaultValue = "APPROVED") String status, HttpServletResponse res) throws IOException {
         var rows = proposals.exportRows("ALL".equals(status) ? null : status);
         audit.record("CSV_EXPORT", "LINK_PROPOSAL", null, "연결 변경 " + rows.size() + "행 · 상태 " + status);

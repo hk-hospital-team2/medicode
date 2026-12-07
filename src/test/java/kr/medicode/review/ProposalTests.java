@@ -116,7 +116,7 @@ class ProposalTests {
 
     String changesCsv(String status) {
         try {
-            return mvc.perform(get("/export/changes.csv").param("status", status).with(user("staff1").roles("STAFF")))
+            return mvc.perform(get("/export/changes.csv").param("status", status).with(user("approver1").roles("APPROVER")))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {

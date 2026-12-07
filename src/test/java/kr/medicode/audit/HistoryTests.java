@@ -48,11 +48,18 @@ class HistoryTests {
         }
 
         mvc.perform(get("/api/audit").param("user", "hist-tester").param("action", "LOGIN_FAIL")
-                        .with(user("staff1").roles("STAFF")))
+                        .with(user("admin1").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.rows[0].detail").value("이력 시험 HIST-MARK"))
                 .andExpect(jsonPath("$.rows[0].clientIp").value("10.0.0.9"));
+        // 접속 IP는 관리자만: 담당자에게는 API·화면 모두 IP가 비어 나간다
+        mvc.perform(get("/api/audit").param("user", "hist-tester").param("action", "LOGIN_FAIL")
+                        .with(user("staff1").roles("STAFF")))
+                .andExpect(jsonPath("$.rows[0].detail").value("이력 시험 HIST-MARK"))
+                .andExpect(jsonPath("$.rows[0].clientIp").doesNotExist());
+        mvc.perform(get("/history").param("target", "HIST-MARK").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(not(containsString("10.0.0.9"))));
 
         // 기간 밖이면 안 나온다. 끝일이 시작일보다 앞이어도 바꿔서 본다
         LocalDate today = LocalDate.now();
@@ -97,8 +104,13 @@ class HistoryTests {
         String approver = mvc.perform(get("/history").param("user", "hist-reader").with(user("approver1").roles("APPROVER")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(approver).contains("제안 #987654", "/approvals?status=ALL&amp;id=987654", "규칙별 CHK-001 18 · CHK-002 3",
-                        "이 PC (localhost)", "사용자 hist-reader")
+                        "사용자 hist-reader")
                 .doesNotContain("{CHK-001=18", ">LINK_PROPOSAL<");
+
+        // 접속 IP는 관리자 화면에만(이 PC 접속은 읽기 좋게)
+        assertThat(approver).doesNotContain("이 PC (localhost)", "<th>IP</th>");
+        assertThat(mvc.perform(get("/history").param("user", "hist-reader").with(user("admin1").roles("ADMIN")))
+                .andReturn().getResponse().getContentAsString()).contains("이 PC (localhost)", "<th>IP</th>");
 
         // 담당자는 승인함을 못 보므로 링크 없이 글자만
         String staff = mvc.perform(get("/history").param("user", "hist-reader").with(user("staff1").roles("STAFF")))

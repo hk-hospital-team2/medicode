@@ -49,7 +49,9 @@ class LoginTests {
 
     @Test
     void staffCannotOpenAdminPages() throws Exception {
-        mvc.perform(get("/admin/audit").with(user("staff1").roles("STAFF")))
-                .andExpect(status().isForbidden());
+        // 실제로 있는 관리자·승인자 전용 주소로 확인한다(없는 주소는 404라 시험이 의미 없음)
+        for (String url : new String[] {"/settings", "/std/versions", "/api/jobs", "/approvals", "/export/changes.csv"}) {
+            mvc.perform(get(url).with(user("staff1").roles("STAFF"))).andExpect(status().isForbidden());
+        }
     }
 }
