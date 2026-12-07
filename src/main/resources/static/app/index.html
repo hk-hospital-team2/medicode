@@ -56,9 +56,76 @@
       <div class="grid" id="g-items" tabindex="0"></div>
     </section>
 
-    <!-- 아직 이 화면에 옮기지 않은 탭: 기존 화면으로 안내 -->
-    <section class="scr" id="s-todo">
-      <div class="todo" id="todo-body"></div>
+    <!-- 점검대상 관리 -->
+    <section class="scr" id="s-review">
+      <div class="cond">
+        <span class="fi"><span class="lb">점검항목</span><select id="r-rule"></select></span>
+        <span class="fi"><span class="lb">처리상태</span><select id="r-st"><option value="">전체</option><option value="OPEN">미처리</option><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></span>
+        <span class="fi"><span class="lb">우선검토</span><select id="r-urg"><option value="">전체</option><option value="1">우선 검토만</option></select></span>
+        <span class="fi"><span class="lb">검색어</span><input id="r-q" style="width:200px" title="원내코드·성분명"></span>
+      </div>
+      <div class="gh"><b>점검대상 목록</b><i class="sp"></i><span class="cnt">총 <em id="r-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-review" tabindex="0"></div>
+    </section>
+
+    <!-- 판갱신 비교 -->
+    <section class="scr" id="s-impact">
+      <div class="cond">
+        <span class="fi"><span class="lb">이전판</span><select id="m-a"></select></span>
+        <span class="fi"><span class="lb">신규판</span><select id="m-b"></select></span>
+        <button class="b" id="m-go">비교</button>
+        <span id="m-note" style="color:#6B7B8F"></span>
+      </div>
+      <div class="gh"><b>비교 결과</b></div>
+      <div class="pn" style="flex:none"><div class="pb"><table class="fm" id="m-res"></table></div></div>
+      <div class="gh"><b>지금까지 비교한 기록</b></div>
+      <div class="grid" id="g-impact" tabindex="0"></div>
+    </section>
+
+    <!-- 처리이력 조회 -->
+    <section class="scr" id="s-log">
+      <div class="cond">
+        <span class="fi"><span class="lb">구분</span><select id="l-kind"><option value="proc">처리 이력</option><option value="job">작업 기록</option></select></span>
+        <span class="fi" data-proc><span class="lb">처리일자</span><input type="date" id="l-from"></span><span data-proc>~</span><input type="date" id="l-to" data-proc>
+        <span class="fi" data-proc><span class="lb">처리자</span><input id="l-who" style="width:100px"></span>
+        <span class="fi" data-proc><span class="lb">작업</span><input id="l-act" style="width:130px" title="예: LOGIN, CSV_EXPORT"></span>
+      </div>
+      <div class="gh"><b id="l-title">처리이력</b><i class="sp"></i>
+        <span class="pager" data-proc><button class="b sm" id="l-prev">이전</button><button class="b sm" id="l-next">다음</button></span>
+        <span class="cnt"><em id="l-page">1</em> 쪽 · 총 <em id="l-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-log" tabindex="0"></div>
+    </section>
+
+    <!-- 기준판 관리 -->
+    <section class="scr" id="s-base">
+      <div class="cond">
+        <span class="fi"><span class="lb">표준코드 CSV</span><input type="file" id="b-file" accept=".csv" style="width:260px"></span>
+        <span class="fi"><span class="lb">기준일</span><input type="date" id="b-date"></span>
+        <button class="b" id="b-up">올리기</button>
+        <span style="color:#6B7B8F">관리자만 올립니다. 기준일을 비우면 파일 이름에서 읽습니다.</span>
+      </div>
+      <div class="gh"><b>심평원 의약품 표준코드 판</b></div>
+      <div class="grid" id="g-base" tabindex="0"></div>
+    </section>
+
+    <!-- 설정·계정 -->
+    <section class="scr" id="s-set">
+      <div class="gh"><b>로그인 잠금</b><i class="sp"></i><span style="color:#6B7B8F">관리자만 바꿉니다. 바꾼 내용은 처리이력에 남습니다.</span></div>
+      <div class="grid" id="g-set" style="flex:none;min-height:0"></div>
+      <div class="gh"><b>식약처 수집</b><i class="sp"></i><button class="b sm" id="mf-go">지금 수집</button></div>
+      <div class="pn" style="flex:none"><div class="pb"><table class="fm" id="g-mf"></table></div></div>
+      <div class="gh"><b>점검 규칙</b></div>
+      <div class="grid" id="g-rules" tabindex="0"></div>
+    </section>
+
+    <!-- 점검 정확도 -->
+    <section class="scr" id="s-acc">
+      <div class="cond"><span id="acc-sum"></span></div>
+      <div style="color:#6B7B8F">정답을 심어 둔 가상 품목(시연용 데이터)을 지금 점검 규칙에 넣어 규칙마다 맞힌 것·잘못 걸린 것·놓친 것을 셉니다. 병원 품목의 점검 결과는 바꾸지 않습니다.</div>
+      <div class="gh"><b>규칙별</b></div>
+      <div class="grid" id="g-accr" style="flex:none;min-height:0"></div>
+      <div class="gh"><b>가상 품목별</b></div>
+      <div class="grid" id="g-acci" tabindex="0"></div>
     </section>
 
     <!-- 하단 상세 -->

@@ -32,6 +32,7 @@ public class AppShellController {
         m.put("name", auth.getName());
         m.put("roles", roles);
         m.put("csrfParam", csrf.getParameterName());
+        m.put("csrfHeader", csrf.getHeaderName());
         m.put("csrfToken", csrf.getToken());
         return m;
     }
