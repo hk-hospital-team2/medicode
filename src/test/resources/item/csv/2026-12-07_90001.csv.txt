@@ -1,0 +1,11 @@
+﻿원내코드,보험코드,성분명,규격,제형,업체명,입찰그룹,퇴장방지
+T0001,998800011,Test Ingredient A 10mg,10MG,정제,테스트제약(주),일반,N
+T0002,998800028,Test Ingredient B 20mg,20MG,정제,테스트제약(주),일반,N
+T0003,998800035,"Test Ingredient C 5mg, 10ml",5MG/10ML,주사약품,테스트제약B(주),주사,Y
+T0004,012345678,Test Ingredient D,100MG,캡슐,테스트제약(주),일반,N
+T0005,12345670,Test Ingredient E,50MG,정제,테스트제약(주),일반,N
+T0006,없음,Test Ingredient F,1G,산제,테스트제약(주),일반,N
+T0007,,Test Ingredient G,2G,산제,테스트제약(주),일반,
+T0008,998800042,Test Ingredient H,30MG,정제,,일반,Y
+T0009,998800059,,40MG,정제,테스트제약(주),,N
+T0010,998800066,Test Ingredient J,60MG,정제,테스트제약(주),마약,N
