@@ -23,6 +23,8 @@
     <button role="tab" data-s="home">점검현황</button>
     <button role="tab" data-s="items">약품마스터 조회</button>
     <button role="tab" data-s="review">점검대상 관리</button>
+    <button role="tab" data-s="prop">승인함</button>
+    <button role="tab" data-s="bids">입찰 공고 관리</button>
     <button role="tab" data-s="impact">판갱신 비교</button>
     <button role="tab" data-s="log">처리이력 조회</button>
     <button role="tab" data-s="base">기준판 관리</button>
@@ -66,6 +68,36 @@
       </div>
       <div class="gh"><b>점검대상 목록</b><i class="sp"></i><span class="cnt">총 <em id="r-cnt">0</em> 건</span></div>
       <div class="grid" id="g-review" tabindex="0"></div>
+    </section>
+
+    <!-- 승인함 -->
+    <section class="scr" id="s-prop">
+      <div class="cond">
+        <span class="fi"><span class="lb">상태</span><select id="p-st"><option value="PENDING">승인 대기</option><option value="APPROVED">승인</option><option value="REJECTED">반려</option><option value="">전체</option></select></span>
+        <span class="fi"><span class="lb">검색어</span><input id="p-q" style="width:200px" title="원내코드·성분명"></span>
+        <span style="color:#6B7B8F">본인이 낸 제안은 결재할 수 없습니다.</span>
+      </div>
+      <div class="gh"><b>연결 변경 제안 목록</b><i class="sp"></i><span class="cnt">총 <em id="p-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-prop" tabindex="0"></div>
+    </section>
+
+    <!-- 입찰 공고 관리 -->
+    <section class="scr" id="s-bids">
+      <div class="cond">
+        <span class="fi"><span class="lb">파일</span><input type="file" id="bd-file" accept=".xlsx,.csv" style="width:260px" title="입찰 내역서(xlsx) 또는 병원 약 목록(csv)"></span>
+        <span class="fi"><span class="lb">공고번호</span><input id="bd-no" style="width:90px" title="비우면 파일 이름에서 읽습니다"></span>
+        <span class="fi"><span class="lb">게시일</span><input type="date" id="bd-date"></span>
+        <span class="fi"><span class="lb">공고 종류</span><select id="bd-kind"><option value="">파일 이름으로 짐작</option><option value="REGULAR">정기 본공고</option><option value="EXIT">정기 퇴장방지</option><option value="REBID">재입찰</option><option value="ADD">추가 공고</option></select></span>
+        <button class="b" id="bd-up">올리기</button>
+      </div>
+      <div style="color:#6B7B8F">xlsx는 입찰 내역서 그대로, csv는 병원 약 목록입니다(열: 원내코드 필수, 보험코드·성분명·규격·제형·업체명·입찰그룹·퇴장방지 Y/N). csv 파일 이름은 <b>YYYY-MM-DD_공고번호.csv</b> 형식을 권합니다.</div>
+      <div class="pn" style="flex:none;display:none" id="bd-resbox"><div class="ph">올리기 결과<i class="sp"></i><span id="bd-ressum"></span></div><div class="pb" id="bd-reserr" style="max-height:140px"></div></div>
+      <div class="gh"><b>공고 목록</b><i class="sp"></i>
+        <span class="fi"><span class="lb">해</span><select id="bd-year"><option value="">전체</option></select></span>
+        <span class="fi"><span class="lb">병합할 해</span><input type="number" id="bd-my" style="width:80px"></span>
+        <button class="b" id="bd-merge" title="그 해 공고를 모아 원내 품목(품목 마스터)에 반영하고 자동 연결·점검을 돌립니다">병합</button>
+        <span class="cnt">총 <em id="bd-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-bids" tabindex="0"></div>
     </section>
 
     <!-- 판갱신 비교 -->

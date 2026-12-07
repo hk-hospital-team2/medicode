@@ -47,4 +47,21 @@ class AppShellTests {
         mvc.perform(get("/app/index.html").with(user("admin1").roles("ADMIN")))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void scriptAndStyleAreServedOnlyToLoggedInUser() throws Exception {
+        mvc.perform(get("/app/js/app.js").with(user("admin1").roles("ADMIN"))).andExpect(status().isOk());
+        mvc.perform(get("/app/css/app.css").with(user("admin1").roles("ADMIN"))).andExpect(status().isOk());
+        mvc.perform(get("/app/js/app.js")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/app/css/app.css")).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void meListsEveryRoleOfTheUser() throws Exception {
+        mvc.perform(get("/app/me").with(user("approver1").roles("APPROVER", "STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles.length()").value(2))
+                .andExpect(jsonPath("$.roles[?(@ == 'APPROVER')]").exists())
+                .andExpect(jsonPath("$.roles[?(@ == 'STAFF')]").exists());
+    }
 }
