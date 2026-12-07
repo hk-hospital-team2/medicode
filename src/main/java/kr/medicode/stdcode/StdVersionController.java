@@ -158,7 +158,7 @@ public class StdVersionController {
     private StdLoadService.Ticket startRerun(long id, Authentication auth) {
         StdLoadService.Ticket ticket = service.prepareRerun(id);
         String actor = auth.getName();
-        executor.execute(() -> service.run(ticket, actor));
+        service.submit(executor, ticket, actor);
         return ticket;
     }
 
@@ -204,7 +204,7 @@ public class StdVersionController {
         }
         StdLoadService.Ticket ticket = service.prepare(file.getInputStream(), file.getOriginalFilename(), baseDate);
         String actor = auth.getName();
-        executor.execute(() -> service.run(ticket, actor));   // prepare 가 커밋된 뒤 배경에서 적재
+        service.submit(executor, ticket, actor);   // prepare 가 커밋된 뒤 배경에서 적재
         return ticket;
     }
 }

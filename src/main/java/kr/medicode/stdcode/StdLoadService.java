@@ -196,6 +196,19 @@ public class StdLoadService {
         return uploadDir.resolve("std_code_" + baseDate.format(DateTimeFormatter.BASIC_ISO_DATE) + ".csv");
     }
 
+    /**
+     * 배경에서 {@link #run} 을 돌린다. 실행기가 일을 받지 못하면(RejectedExecutionException 등) run 의 finally 가
+     * 돌지 않아 '적재 중' 잠금이 앱을 다시 켤 때까지 남으므로 여기서 푼다.
+     */
+    public void submit(java.util.concurrent.Executor executor, Ticket ticket, String actor) {
+        try {
+            executor.execute(() -> run(ticket, actor));
+        } catch (RuntimeException e) {
+            running.set(false);
+            throw e;
+        }
+    }
+
     /** 적재 작업을 돌린다. prepare 가 끝난(커밋된) 뒤에 부른다. 트랜잭션 안에서 부르지 않는다. */
     public Result run(Ticket ticket, String actor) {
         long versionId = ticket.versionId();

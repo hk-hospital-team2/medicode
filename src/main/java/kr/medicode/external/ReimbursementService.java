@@ -66,6 +66,7 @@ public class ReimbursementService {
             Result r = new Result(item.itemId(), item.hospCode(), code, true,
                     rows.isEmpty() ? "심평원 약가 목록에서 이 코드를 찾지 못했습니다(급여 목록에 없거나 삭제된 코드일 수 있음)." : "",
                     List.copyOf(rows), LocalDateTime.now(), false);
+            cache.values().removeIf(c -> !c.checkedAt().plus(ttl).isAfter(LocalDateTime.now()));   // 지난 것은 버려 크기를 묶는다
             cache.put(code, r);
             return r;
         } catch (MfdsException e) {
