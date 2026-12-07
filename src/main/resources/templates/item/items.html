@@ -9,7 +9,6 @@
         <style>
             /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
             .proposal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-bottom: 8px; }
-            .proposal-form input, .proposal-form textarea { padding: 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
             .proposal-form input { width: 160px; font-family: inherit; }
             .filters input[type=search] { width: 320px; }
             .detail .pair td:first-child, .detail .pair th:first-child { color: var(--muted); white-space: nowrap; }
@@ -92,7 +91,7 @@
                                 <span class="tag ref" th:if="${r.exitPrevent}">퇴장방지</span>
                                 <br th:if="${r.productName != null}"><span class="note" th:text="${@text.name(r.productName)}">제품명</span>
                             </td>
-                            <td th:text="${r.spec}">규격</td>
+                            <td class="nowrap" th:text="${r.spec}">규격</td>
                             <td class="nowrap" th:text="${r.linkLabel()}">① 제품코드</td>
                             <td>
                                 <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c})}"
