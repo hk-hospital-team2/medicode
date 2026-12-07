@@ -75,7 +75,7 @@ class AppPageConsistencyTests {
         while (t.find()) {
             tabs.add(t.group(1));
         }
-        assertThat(screens).as("화면 목록").hasSize(10);
+        assertThat(screens).as("화면 목록").hasSize(12);
         assertThat(tabs).as("탭").containsAll(screens);
         for (String s : screens) {
             assertThat(html).as("섹션 s-" + s).contains("id=\"s-" + s + "\"");

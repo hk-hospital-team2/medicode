@@ -174,3 +174,5 @@ table.fm th,table.fm td{height:29px}
 .todo{padding:40px;text-align:center;color:#444;line-height:1.9;background:#fff;border:1px solid #8A8A8A}
 .todo .b{margin-top:10px}
 .sbody{overflow:auto}
+.mdi{overflow-x:auto;overflow-y:hidden}
+.mdi button{white-space:nowrap;flex:none;padding-left:11px;padding-right:11px}

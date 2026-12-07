@@ -22,9 +22,11 @@
   <div class="mdi" id="mdi" role="tablist">
     <button role="tab" data-s="home">점검현황</button>
     <button role="tab" data-s="items">약품마스터 조회</button>
+    <button role="tab" data-s="std">표준코드 검색</button>
     <button role="tab" data-s="review">점검대상 관리</button>
     <button role="tab" data-s="prop">승인함</button>
     <button role="tab" data-s="bids">입찰 공고 관리</button>
+    <button role="tab" data-s="ext">바깥 변경 확인</button>
     <button role="tab" data-s="impact">판갱신 비교</button>
     <button role="tab" data-s="log">처리이력 조회</button>
     <button role="tab" data-s="base">기준판 관리</button>
@@ -44,6 +46,18 @@
     </section>
 
     <!-- 약품마스터 조회 -->
+    <section class="scr" id="s-std">
+      <div class="cond">
+        <span class="fi"><span class="lb">검색어</span><input id="sd-q" style="width:320px" title="제품명·성분명 일부, 표준코드(13자리)·보험코드(9자리) 앞자리"></span>
+        <button class="b" id="sd-go">검색</button>
+        <span style="color:#6B7B8F">현재 판에서 찾습니다. 취소·양도양수로 끝난 코드는 흐리게 나옵니다.</span>
+      </div>
+      <div class="gh"><b>표준코드 목록</b><i class="sp"></i>
+        <span class="pager"><button class="b sm" id="sd-prev">이전</button><button class="b sm" id="sd-next">다음</button></span>
+        <span class="cnt"><em id="sd-page">1</em> 쪽 · 총 <em id="sd-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-std" tabindex="0"></div>
+    </section>
+
     <section class="scr" id="s-items">
       <div class="cond">
         <span class="fi"><span class="lb">입찰그룹</span><input id="i-g" style="width:110px"></span>
@@ -101,6 +115,22 @@
     </section>
 
     <!-- 판갱신 비교 -->
+    <section class="scr" id="s-ext">
+      <div class="cond">
+        <span class="fi"><span class="lb">구분</span><select id="x-kind"><option value="maker">제조사 변경</option><option value="mfds">식약처 공지</option></select></span>
+        <span class="fi" data-x="maker"><span class="lb">안내 파일</span><select id="x-file"><option value="">전체</option></select></span>
+        <span class="fi" data-x="maker"><span class="lb">현재 상태</span><select id="x-st"><option value="">전체</option><option value="TODO">연결 변경 필요</option><option value="PENDING">제안 대기</option><option value="APPLIED">새 코드로 연결됨</option><option value="NOT_IN_LIST">병원 목록에 없음</option></select></span>
+        <span class="fi" data-x="maker" data-role="staff"><span class="lb">새 안내 파일</span><input type="file" id="x-up-file" accept=".xlsx" style="width:240px" title="병원 게시판에서 받은 제조사 변경 안내(xlsx)"></span>
+        <button class="b" id="x-up" data-x="maker" data-role="staff">올리기</button>
+        <button class="b" id="x-collect" data-x="mfds" data-role="admin">지금 수집</button>
+        <a id="x-old" href="/external" target="_blank" style="color:#1F3F73">다시 판정·대조는 기존 화면에서 →</a>
+      </div>
+      <div id="x-sum" style="color:#6B7B8F"></div>
+      <div data-x="mfds"><table class="fm" id="x-mf"></table></div>
+      <div class="gh"><b id="x-title">제조사 변경 목록</b><i class="sp"></i><span class="cnt">총 <em id="x-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-ext" tabindex="0"></div>
+    </section>
+
     <section class="scr" id="s-impact">
       <div class="cond">
         <span class="fi"><span class="lb">이전판</span><select id="m-a"></select></span>
