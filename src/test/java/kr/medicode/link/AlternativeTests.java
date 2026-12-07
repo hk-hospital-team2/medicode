@@ -56,6 +56,17 @@ class AlternativeTests {
         assertThat(AlternativeService.sameIngredientForm("999801ATB", "999901ATB")).isFalse();  // 성분 다름
     }
 
+    /** DB 계산 열 gnl_code(색인용)가 Java gnl() 과 같은 값: 따옴표 안 쉼표는 칸을 나누지 않고, 9자리가 아니면 NULL */
+    @Test
+    void dbGnlColumnMatchesJavaParser() {
+        jdbc.update("INSERT INTO std_code_version (base_date, file_name, is_current) VALUES ('2093-01-31', 'g.csv', FALSE)");
+        long v = jdbc.queryForObject("SELECT version_id FROM std_code_version WHERE base_date = '2093-01-31'", Long.class);
+        std(v, "8800000000901", null, null, "\"가짜정, 10mg\"", "가짜", "999901ATB", null);
+        std(v, "8800000000902", null, null, "가짜정", "가짜", "", null);
+        assertThat(jdbc.queryForList("SELECT gnl_code FROM std_code WHERE version_id = ? ORDER BY std_code", String.class, v))
+                .containsExactly("999901ATB", null);
+    }
+
     void std(long v, String stdCode, String productCode, String seq, String name, String company, String gnl,
              String cancel) {
         jdbc.update("""

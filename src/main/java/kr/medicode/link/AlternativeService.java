@@ -81,10 +81,10 @@ public class AlternativeService {
         own.forEach(r -> ownSeqs.add(r.itemSeq() != null ? r.itemSeq() : r.stdCode()));
 
         // 함량 두 자리는 아무 글자(_)로: 1순위·2순위를 한 번에 가져온다
-        String pattern = "%" + gnl.substring(0, 4) + "__" + gnl.substring(6) + "%";
+        String pattern = gnl.substring(0, 4) + "__" + gnl.substring(6);
         Map<String, AlternativeMapper.Row> byProduct = new LinkedHashMap<>();
         Map<String, String> gnlOf = new LinkedHashMap<>();
-        for (AlternativeMapper.Row r : mapper.byRawPattern(v, pattern)) {
+        for (AlternativeMapper.Row r : mapper.byGnlPattern(v, pattern)) {
             String g = gnl(r.rawLine());
             String key = r.itemSeq() != null ? r.itemSeq() : r.stdCode();
             if (g == null || !sameIngredientForm(g, gnl) || ownSeqs.contains(key)) {

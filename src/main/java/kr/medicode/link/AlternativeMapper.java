@@ -42,17 +42,17 @@ public interface AlternativeMapper {
     List<Row> ownRows(@Param("versionId") long versionId, @Param("code") String code);
 
     /**
-     * 원본 줄에 일반명코드 모양(pattern, LIKE)이 든 현재 판 행 중 취소·양도양수 종료 안 된 것. 정확한 칸 비교는 Java가 한다.
-     * ponytail: 일반명코드 열이 없어 원본 줄을 훑는다(현재 판 전체 스캔, 품목 하나를 열 때만). 자주 쓰게 되면 열·색인을 더한다.
+     * 일반명코드가 모양(pattern, LIKE)에 맞는 현재 판 행 중 취소·양도양수 종료 안 된 것. 정확한 칸 비교는 Java가 한다.
+     * gnl_code(계산 열, ix_std_gnl)의 앞 네 자리로 색인을 탄다(V20261208_0410).
      */
     @Select("""
             SELECT std_code, product_code, item_seq, product_name, company, company_norm, spec, raw_line
               FROM std_code
              WHERE version_id = #{versionId} AND cancel_date IS NULL
                AND (transfer_end_date IS NULL OR transfer_end_date > (SELECT base_date FROM std_code_version WHERE version_id = #{versionId}))
-               AND raw_line LIKE #{pattern}
+               AND gnl_code LIKE #{pattern}
             """)
-    List<Row> byRawPattern(@Param("versionId") long versionId, @Param("pattern") String pattern);
+    List<Row> byGnlPattern(@Param("versionId") long versionId, @Param("pattern") String pattern);
 
     /** 그중 지금 원내 품목이 연결해 쓰는 품목기준코드 */
     @Select("""
