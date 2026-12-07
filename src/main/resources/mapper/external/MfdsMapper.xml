@@ -2,8 +2,9 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!--
   식약처 공급중단 수집(MDC-027). 받은 원문은 mfds_notice 에 그대로 두고, 원내 품목과 걸린 것만 EXT-001 검토 대상으로 만든다.
-  걸리는 기준: 보고의 표준코드(13자리)의 4~12번째 자리가 품목의 9자리 보험코드와 같거나,
-  그 표준코드의 현재 판 행이 품목 코드와 제품코드·대표코드로 맞는 경우.
+  걸리는 기준(대조는 MfdsService 가 Java 로 한다): 보고의 표준코드 칸에서 푼 13자리 코드마다 4~12번째 자리가 품목의 9자리 보험코드와 같거나,
+  그 표준코드의 현재 판 행이 제품코드·대표코드로 품목과 맞는 경우(STD). 13자리 코드가 하나도 없고 9자리 값(품목기준코드 모양)만 있으면
+  현재 판에서 그 품목기준코드를 가진 행의 제품코드·대표코드로 맞춘다(SEQ).
   품목의 보험코드 = 지금 연결이 있으면(연결 없음 제외) 그 코드, 없으면 병원 내역서 값(CheckMapper 와 같은 기준).
 -->
 <mapper namespace="kr.medicode.external.MfdsMapper">
@@ -14,21 +15,31 @@
                 #{n.rawJson})
     </insert>
 
-    <select id="supplyMatches" resultType="kr.medicode.external.MfdsRecords$Match">
-        SELECT e.item_id, n.notice_id, n.notice_key, n.raw_json
-          FROM (SELECT h.item_id,
-                       CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS code
-                  FROM hospital_item h
-                  LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE) e
-          JOIN mfds_notice n
-            ON n.source = 'SUPPLY' AND n.std_code IS NOT NULL
-           AND (SUBSTRING(n.std_code, 4, 9) = e.code
-                OR EXISTS (SELECT 1
-                             FROM std_code s
-                             JOIN std_code_version v ON v.version_id = s.version_id AND v.is_current = TRUE
-                            WHERE s.std_code = n.std_code AND (s.product_code = e.code OR s.rep9 = e.code)))
-         WHERE e.code IS NOT NULL
-         ORDER BY e.item_id, n.notice_key
+    <select id="itemCodes" resultType="kr.medicode.external.MfdsRecords$ItemCode">
+        SELECT h.item_id,
+               CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS code
+          FROM hospital_item h
+          LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE
+         ORDER BY h.item_id
+    </select>
+
+    <select id="supplyNotices" resultType="kr.medicode.external.MfdsRecords$NoticeRaw">
+        SELECT notice_id, notice_key, raw_json FROM mfds_notice WHERE source = 'SUPPLY' ORDER BY notice_key
+    </select>
+
+    <sql id="stdRef">
+        SELECT s.std_code, s.product_code, s.rep9, s.item_seq
+          FROM std_code s JOIN std_code_version v ON v.version_id = s.version_id AND v.is_current = TRUE
+    </sql>
+
+    <select id="stdByCodes" resultType="kr.medicode.external.MfdsRecords$StdRef">
+        <include refid="stdRef"/>
+         WHERE s.std_code IN <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </select>
+
+    <select id="stdBySeq" resultType="kr.medicode.external.MfdsRecords$StdRef">
+        <include refid="stdRef"/>
+         WHERE s.item_seq IN <foreach collection="seqs" item="q" open="(" separator="," close=")">#{q}</foreach>
     </select>
 
     <insert id="insertExt">

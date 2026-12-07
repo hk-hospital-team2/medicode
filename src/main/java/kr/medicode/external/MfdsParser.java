@@ -9,6 +9,7 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 
+import kr.medicode.external.MfdsRecords.Codes;
 import kr.medicode.external.MfdsRecords.Notice;
 import kr.medicode.external.MfdsRecords.Page;
 import tools.jackson.databind.JsonNode;
@@ -16,8 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 공급중단 API(15057899) JSON 응답 읽기. 필드 이름은 포털 문서의 출력결과 표(SUSPEND_REPORT_SEQ, EDI_CODE, ITEM_SEQ …)를 따른다.
- * 문서에 없는 부분(items 가 배열인지, 항목마다 item 으로 한 번 더 싸는지)은 둘 다 받아 준다.
- * 아직 실제 키로 받아 본 응답으로는 확인하지 못했다(이슈 I-06).
+ * 실제 응답을 한 번 받아 확인했다(2026-12-07): items 는 배열, 표준코드 칸에는 코드가 여러 개 들어 있다. 다른 모양(item 으로 한 번 더 싸는 경우)도 받아 준다.
  */
 final class MfdsParser {
 
@@ -56,11 +56,12 @@ final class MfdsParser {
                 skipped++;
                 continue;
             }
-            String std = text(item, "EDI_CODE");
+            Codes codes = codes(text(item, "EDI_CODE"));
+            String std = codes.std13().isEmpty() ? null : codes.std13().get(0);
             String seq = text(item, "ITEM_SEQ");
             notices.add(new Notice(key,
                     seq != null && seq.length() <= 9 ? seq : null,
-                    std != null && std.matches("\\d{13}") ? std : null,
+                    std,
                     cut(text(item, "ITEM_NAME"), 300), cut(text(item, "ENTP_NAME"), 100),
                     cut(text(item, "SUSPEND_REASON"), 500), date(text(item, "REPORT_DATE")), item.toString()));
         }
@@ -82,6 +83,27 @@ final class MfdsParser {
             out.add(list);
         }
         return out;
+    }
+
+    /**
+     * 표준코드 칸(EDI_CODE) 하나에서 코드를 모두 풀어낸다. 실제 응답에는 한 칸에 코드가 줄바꿈·쉼표로 여러 개 들어 있고(최대 50개)
+     * 9자리 값(품목기준코드 모양)만 있거나 앞에 0이 붙은 14자리도 있다. 그 밖의 모양은 버린다.
+     */
+    static Codes codes(String edi) {
+        Set<String> std = new java.util.LinkedHashSet<>();
+        Set<String> seq = new java.util.LinkedHashSet<>();
+        if (edi != null) {
+            for (String t : edi.split("[\\s,;]+")) {
+                if (t.matches("\\d{13}")) {
+                    std.add(t);
+                } else if (t.matches("0\\d{13}")) {
+                    std.add(t.substring(1));
+                } else if (t.matches("\\d{9}")) {
+                    seq.add(t);
+                }
+            }
+        }
+        return new Codes(List.copyOf(std), List.copyOf(seq));
     }
 
     static String text(JsonNode node, String field) {

@@ -214,4 +214,24 @@ class MfdsTests {
         mvc.perform(get("/external").param("tab", "mfds").with(user("staff1").roles("STAFF")))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void 한_칸에_코드가_여러_개이거나_품목기준코드만_있어도_걸린다() {
+        // M1: 앞 코드는 안 걸리고 뒤 코드(DEMO02)가 걸림. M2: 13자리 없이 품목기준코드 202390003(DEMO03)만 있음.
+        // M3: 어느 원내 품목과도 안 걸림. M4: 13자리 코드가 있으면 9자리 값은 쓰지 않음(202390004 = DEMO04 는 안 걸림)
+        response = MfdsParserTests.page(4, "[" + MfdsParserTests.item("M1", "8800000000001\\r\\n8809900001021\\r\\n", "처리완료") + ","
+                + MfdsParserTests.item("M2", "202390003", "처리완료") + ","
+                + MfdsParserTests.item("M3", "8800000000002\\r\\n199999999", "처리완료") + ","
+                + MfdsParserTests.item("M4", "8800000000003 202390004", "처리완료") + "]");
+
+        CollectResult r = service.collect();
+
+        assertThat(r.inserted()).isEqualTo(4);
+        assertThat(r.matched()).isEqualTo(2);
+        List<Map<String, Object>> rows = ext();
+        assertThat(rows).extracting(m -> m.get("hosp_code")).containsExactly("DEMO02", "DEMO03");
+        assertThat(rows).extracting(m -> m.get("group_key")).containsExactly("M1", "M2");
+        assertThat((String) rows.get(1).get("detail_json")).contains("SEQ");
+        assertThat((String) rows.get(0).get("detail_json")).contains("STD");
+    }
 }

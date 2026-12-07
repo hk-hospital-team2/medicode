@@ -83,4 +83,22 @@ class MfdsParserTests {
                 .isInstanceOf(MfdsException.class).hasMessageContaining("30");
         assertThatThrownBy(() -> MfdsParser.parse(JSON, "<html>점검 중</html>")).isInstanceOf(MfdsException.class);
     }
+
+    @Test
+    void 한_칸에_든_여러_코드를_모두_푼다() {
+        // 줄바꿈·쉼표·공백으로 구분, 9자리(품목기준코드 모양), 앞에 0이 붙은 14자리, 그 밖의 모양(버림)
+        var c = MfdsParser.codes("8800000000001\r\n8809900001021\r\n,8809900001031 8800000000001; 202390003\n"
+                + "08809900001041 12345 ABC 88099000010");
+        assertThat(c.std13()).containsExactly("8800000000001", "8809900001021", "8809900001031", "8809900001041");
+        assertThat(c.seq9()).containsExactly("202390003");
+        assertThat(MfdsParser.codes(null).std13()).isEmpty();
+        assertThat(MfdsParser.codes("  ").seq9()).isEmpty();
+    }
+
+    @Test
+    void 여러_코드가_든_보고도_첫_표준코드를_저장한다() {
+        var p = MfdsParser.parse(JSON, page(1, "[" + item("T1", "8800000000001\\r\\n8809900001021\\r\\n", "처리완료") + "]"));
+        assertThat(p.notices().get(0).stdCode()).isEqualTo("8800000000001");
+        assertThat(p.notices().get(0).rawJson()).contains("8809900001021");
+    }
 }

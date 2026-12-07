@@ -19,8 +19,24 @@ public final class MfdsRecords {
     public record Page(int totalCount, List<Notice> notices, int skipped) {
     }
 
-    /** 원내 품목과 걸린 공급중단 보고 */
-    public record Match(Long itemId, Long noticeId, String noticeKey, String rawJson) {
+    /** 원내 품목과 걸린 공급중단 보고. basis 는 STD(표준코드로 맞음) / SEQ(품목기준코드로 맞음) */
+    public record Match(Long itemId, Long noticeId, String noticeKey, String rawJson, String basis) {
+    }
+
+    /** 보고 한 칸(EDI_CODE)에서 풀어낸 코드: 13자리 표준코드, 9자리 품목기준코드 모양 값 */
+    public record Codes(java.util.List<String> std13, java.util.List<String> seq9) {
+    }
+
+    /** 원내 품목의 지금 9자리 보험코드 */
+    public record ItemCode(Long itemId, String code) {
+    }
+
+    /** 대조할 저장된 보고 */
+    public record NoticeRaw(Long noticeId, String noticeKey, String rawJson) {
+    }
+
+    /** 현재 판의 표준코드 행에서 대조에 쓰는 값 */
+    public record StdRef(String stdCode, String productCode, String rep9, String itemSeq) {
     }
 
     /** 수집 한 번의 결과 */
