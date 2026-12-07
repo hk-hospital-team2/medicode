@@ -210,4 +210,34 @@ class StdCompareTests {
                 .andExpect(content().string(containsString(OLD + " → " + NEW)))
                 .andExpect(content().string(containsString("66.67%")));
     }
+
+    /**
+     * 판 관리 화면에서 "병원 영향 품목" 숫자를 누르면 어떤 품목이 무엇 때문에 걸렸는지 보인다(12-07 U-07).
+     * 실제처럼 지금 연결은 새 판 기준으로 있고, 지난 판과 비교한다.
+     */
+    @Test
+    @WithMockUser(username = "admin1", roles = "ADMIN")
+    void affectedCountOpensTheItemList() throws Exception {
+        long oldId = load(OLD, OLD_ROWS);
+        long newId = load(NEW, NEW_ROWS);
+        linkedItem("TCMP01", newId, "010000002", null, "PRODUCT");          // B 취소
+        linkedItem("TCMP02", newId, "010000006", null, "PRODUCT");          // F 그대로 → 목록에 없음
+        linkedItem("TCMP03", newId, null, "8800400000000", "REP");          // D 제거
+        linkedItem("TCMP04", newId, "010000002", null, "NONE");             // 연결 안 됨 → 목록에 없음
+        linkedItem("TCMP05", newId, "010000001", null, "PRODUCT");          // A 업체명 표기만 → 흐리게 맨 뒤
+        StdCompare c = service.compare(oldId, newId, "admin1");
+        assertThat(c.hospitalAffected()).isEqualTo(3);
+
+        String page = mvc.perform(get("/std/versions").with(user("admin1").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("/std/versions?affected=" + c.compareId() + "#affected");
+
+        String list = mvc.perform(get("/std/versions").param("affected", String.valueOf(c.compareId()))
+                        .with(user("admin1").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(list).contains("병원 영향 품목", "TCMP01", "TCMP03", "TCMP05", "새 판에서 빠짐", "업체명 표기만 바뀜",
+                        "먼저 볼 품목 2개", "지금 연결 기준 3개")
+                .doesNotContain("TCMP02", "TCMP04", "집계할 때는");
+        assertThat(list.indexOf("TCMP05")).isGreaterThan(list.indexOf("TCMP03"));   // 표기만 바뀐 것은 뒤로
+    }
 }

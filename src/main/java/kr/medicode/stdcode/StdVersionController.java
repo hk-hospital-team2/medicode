@@ -51,13 +51,17 @@ public class StdVersionController {
     }
 
     @GetMapping("/std/versions")
-    public String page(Model model) {
+    public String page(@RequestParam(required = false) Long affected, Model model) {
         List<StdVersionView> versions = service.versions();
         List<StdVersionView> done = versions.stream().filter(v -> "COMPLETED".equals(v.jobStatus())).toList();
         model.addAttribute("versions", versions);
         model.addAttribute("comparable", done);
         model.addAttribute("compares", compareService.list());
         model.addAttribute("yearSteps", compareService.yearSteps(versions));
+        // 비교 표의 "병원 영향 품목" 숫자를 누르면 그 품목 목록을 아래에 보여 준다(12-07 U-07)
+        if (affected != null) {
+            compareService.affected(affected).ifPresent(x -> model.addAttribute("affected", x));
+        }
         model.addAttribute("loading", service.isRunning() || versions.stream().anyMatch(StdVersionView::loading));
         return "stdcode/versions";
     }
