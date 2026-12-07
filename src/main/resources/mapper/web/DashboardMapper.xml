@@ -91,4 +91,27 @@
          WHERE c.rule_id IN ('EXT-001', 'EXT-002')
            AND c.run_state &lt;&gt; 'RESOLVED'
     </select>
+
+    <!-- 부서 보고용 요약: 이번 주 처리·제안·승인·반려. 감사 이력은 건마다 남고 지워지지 않아 다시 처리한 건도 빠짐없이 센다 -->
+    <select id="weekCounts" resultType="kr.medicode.web.ReportViews$WeekCounts">
+        SELECT COALESCE(SUM(action = 'CHECK_HANDLE'), 0) AS handled,
+               COALESCE(SUM(action = 'PROPOSAL_CREATE'), 0) AS proposed,
+               COALESCE(SUM(action = 'PROPOSAL_APPROVE'), 0) AS approved,
+               COALESCE(SUM(action = 'PROPOSAL_REJECT'), 0) AS rejected
+          FROM audit_log
+         WHERE action IN ('CHECK_HANDLE', 'PROPOSAL_CREATE', 'PROPOSAL_APPROVE', 'PROPOSAL_REJECT')
+           AND occurred_at &gt;= #{since}
+    </select>
+
+    <!-- 우선 검토 미처리, 처음 걸린 날(첫 점검)이 이른 것부터. 대시보드에 넣는 규칙만 -->
+    <select id="oldestUrgent" resultType="kr.medicode.web.ReportViews$Aging">
+        SELECT c.rule_id, h.item_id, h.hosp_code, h.ingredient, fr.started_at AS first_seen_at
+          FROM check_result c
+          JOIN check_rule r ON r.rule_id = c.rule_id AND r.counts_in_dashboard
+          JOIN hospital_item h ON h.item_id = c.item_id
+          JOIN check_run fr ON fr.run_id = c.first_run_id
+         WHERE c.status = 'OPEN' AND c.priority_flag = 'URGENT' AND c.run_state &lt;&gt; 'RESOLVED'
+         ORDER BY fr.started_at, c.result_id
+         LIMIT #{limit}
+    </select>
 </mapper>

@@ -140,7 +140,7 @@ class HandleTests {
 
         // 무언가 적혀 있는 값(코드 오류일 수 있음)은 '코드 없음'이 아니다
         assertThat(new kr.medicode.check.CheckViews.ResultRow(1L, "CHK-001", 1L, "", "A03900711", null, null, "NEW", "OPEN",
-                "X", null, null, null, null, false, null, null, null).noCode()).isFalse();
+                "X", null, null, null, null, false, null, null, null, null).noCode()).isFalse();
     }
 
     @Test
