@@ -58,6 +58,7 @@ public class CheckPageController {
                 .anyMatch(a -> "ROLE_STAFF".equals(a.getAuthority()) || "ROLE_ADMIN".equals(a.getAuthority())));
         model.addAttribute("handleableCount", items.stream().filter(x -> x.row().handleable()).count());
         model.addAttribute("run", service.latestRun().orElse(null));
+        model.addAttribute("pending", service.pendingProposals());
         return "check/checks";
     }
 

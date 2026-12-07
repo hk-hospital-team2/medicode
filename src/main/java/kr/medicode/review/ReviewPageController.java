@@ -39,15 +39,21 @@ public class ReviewPageController {
     public String create(@RequestParam(required = false) Long itemId, @RequestParam(required = false) String newInsCode,
                          @RequestParam(required = false) String reason,
                          @RequestParam(required = false) Long sourceResultId,
-                         @RequestParam(required = false) String q, RedirectAttributes ra) {
+                         @RequestParam(required = false) String q, @RequestParam(required = false) String back,
+                         RedirectAttributes ra) {
+        String backRule = back != null && back.matches("(CHK|EXT)-\\d{3}") ? back : null;
         try {
             long id = service.create(itemId, newInsCode, reason, sourceResultId);
             ra.addFlashAttribute("proposed", id);
+            ra.addFlashAttribute("backRule", backRule);
         } catch (ProposalException e) {
             ra.addFlashAttribute("proposalError", e.getMessage());
             ra.addFlashAttribute("draftCode", newInsCode);
             ra.addFlashAttribute("draftReason", reason);
             ra.addFlashAttribute("draftFrom", sourceResultId);
+            if (backRule != null) {
+                ra.addAttribute("back", backRule);
+            }
         }
         if (q != null && !q.isBlank()) {
             ra.addAttribute("q", q);

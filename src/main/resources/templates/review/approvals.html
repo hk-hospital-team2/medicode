@@ -48,14 +48,16 @@
                    th:text="${status == 'PENDING'} ? '승인을 기다리는 제안이 없습니다. 담당자가 품목 마스터의 연결 탭에서 제안합니다.' : '해당하는 제안이 없습니다.'">없음</p>
                 <table class="grid" th:unless="${rows.isEmpty()}">
                     <thead>
-                    <tr class="nowrap"><th>번호</th><th>제안자</th><th>원내코드</th><th>이전 코드</th><th>새 코드</th><th>제안 시각</th><th>상태</th></tr>
+                    <tr class="nowrap"><th>번호</th><th>제안자</th><th>원내코드 · 성분명</th><th>출발 검토</th><th>이전 코드</th><th>새 코드</th><th>제안 시각</th><th>상태</th></tr>
                     </thead>
                     <tbody>
                     <tr th:each="p : ${rows}" th:attr="aria-current=${detail != null and detail.proposal.proposalId == p.proposalId} ? 'true' : null">
                         <td class="code"><a th:href="@{/approvals(status=${status}, id=${p.proposalId})}" th:text="'#' + ${p.proposalId}">#1</a></td>
                         <td class="nowrap" th:text="${p.proposedByName}">담당자</td>
                         <td class="code"><span th:text="${p.hospCode}">원내코드</span>
-                            <span class="tag ref" th:if="${p.demo}">시연용 데이터</span></td>
+                            <span class="tag ref" th:if="${p.demo}">시연용 데이터</span>
+                            <span class="note" style="display: block; font-family: inherit" th:text="${p.ingredient}">성분명</span></td>
+                        <td class="code nowrap" th:text="${p.sourceRuleId} ?: '-'">CHK-004</td>
                         <td class="code" th:text="${p.oldInsCode} ?: '(없음)'">-</td>
                         <td class="code" th:text="${p.newInsCode}">-</td>
                         <td class="nowrap" th:text="${#temporals.format(p.proposedAt, 'MM-dd HH:mm')}">-</td>

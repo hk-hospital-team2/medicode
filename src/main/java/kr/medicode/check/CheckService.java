@@ -220,6 +220,13 @@ public class CheckService {
         return mapper.latestRun();
     }
 
+    /** 품목 ID → 승인 대기 제안 번호 */
+    public Map<Long, Long> pendingProposals() {
+        Map<Long, Long> out = new HashMap<>();
+        mapper.pendingProposals().forEach(p -> out.put(p.itemId(), p.proposalId()));
+        return out;
+    }
+
     private Map<String, Object> detail(ResultRow r) {
         if (r.detailJson() == null || r.detailJson().isBlank()) {
             return Map.of();
