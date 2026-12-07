@@ -82,7 +82,9 @@ REQ_EDIT = {
     "MDC-003": {"impl": "Spring Batch 작업이 Apache Commons CSV(cp949)로 파일을 읽어 MyBatis로 std_code_version, std_code에 나눠 저장하고, 실행 기록과 재실행을 남긴다.\n"
                         "코드 열은 문자열(VARCHAR)로 저장하고, 8자리 제품코드는 앞에 0을 붙여 9자리로 맞춘 뒤, 적재가 끝나면 재점검 작업을 이어서 실행한다.\n"
                         "Spring Boot 4.1에서는 프로젝트를 만들 때 \"Spring Batch JDBC\"(spring-boot-starter batch-jdbc)를 고른다. 그래야 실행 기록과 재실행 정보가 DB에 남는다.\n"
-                        "실행 기록 테이블(BATCH_*)은 앱 DB 계정이 만들 수 없으므로 Flyway 마이그레이션으로 만든다. 적재 요청은 바로 접수(202)하고 작업은 뒤에서 실행한다."},
+                        "실행 기록 테이블(BATCH_*)은 앱 DB 계정이 만들 수 없으므로 Flyway 마이그레이션으로 만든다. 적재 요청은 바로 접수(202)하고 작업은 뒤에서 실행한다.\n"
+                        "적재 전에 표준코드 값을 훑어 절반 넘게 뒤 7자리가 0이면(엑셀로 저장해 숫자로 바뀐 파일) 판을 만들지 않고 이유를 돌려준다.\n"
+                        "적재가 끝나면 기준일 바로 앞·뒤 판과 비교해 두고, 판 관리 화면에 기준일 순으로 이웃한 판끼리 해마다 바뀐 양을 보여 준다."},
     "MDC-009": {"impl": "연도별 목록을 따로 저장하지 않고, 그 해 정기 본공고·퇴장방지 내역서(bid_item)의 오류 없는 행을 원내코드 하나당 한 줄로 고른 뒤"
                         "(같은 해 두 공고에 있으면 게시일이 늦은 공고 값) 원내코드 기준 교집합·차집합 SQL로 비교할 때마다 계산한다.\n"
                         "지난해 공고는 비교에만 쓰고 원내 품목(hospital_item)에 병합하지 않는다(가장 최근 해만 병합)."},
@@ -97,7 +99,8 @@ REQ_EDIT = {
                         "MariaDB 11.8에는 한 테이블만 빼는 권한 문장(DENY)이 없으므로, audit_log에 BEFORE UPDATE·BEFORE DELETE 트리거를 두어 어느 계정이든 수정·삭제를 오류로 거절한다."},
     "MDC-027": {"impl": "스케줄러(@Scheduled)가 매일 정한 시각(기본 06:00)에, 관리자는 [지금 수집] 버튼으로 Spring RestClient가 두 API를 500행씩 끝까지 받아 mfds_notice에 저장한다.\n"
                         "같은 공고는 (종류, 고유 값)으로 한 번만 저장하고, 원문은 raw_json에 그대로 둔다. 하루 2천여 건이라 Spring Batch 대신 한 트랜잭션으로 저장·대조한다.\n"
-                        "대조 결과는 점검 결과(EXT-001·002)와 같은 방식(신규·유지·재발·해소)으로 처리 이력을 남기고, 수집할 때마다 mfds_fetch에 성공·실패와 까닭을 남긴다."},
+                        "대조 결과는 점검 결과(EXT-001·002)와 같은 방식(신규·유지·재발·해소)으로 처리 이력을 남기고, 수집할 때마다 mfds_fetch에 성공·실패와 까닭을 남긴다.\n"
+                        "공지마다 처음 저장한 수집(first_fetch_id)을 남겨, 마지막 성공 수집을 바로 앞 성공 수집과 비교(받은 행 증감·새 공지·새로 걸린 품목·해소)해 '전날과 비교'로 보여 준다."},
     "MDC-031": {"impl": "Gradle Wrapper(Java Toolchain 17)로 빌드와 의존성 버전을 맞춘다. JDK를 따로 설치하지 않아도 Gradle이 Java 17을 받아 쓴다.\n"
                         "MariaDB는 Docker Compose(utf8mb4, Asia/Seoul)로 띄우고, 시연 때는 Spring Boot JAR 하나만 실행한다.\n"
                         "비밀값은 .env 한 곳에 두고, 자동 시험은 Testcontainers(MariaDB 11.8)로 실행한다."},
@@ -121,7 +124,7 @@ def is_must(pri):
 FUNCS = [
     ("FN-01", "공통", "로그인·로그아웃·실패 잠금", "아이디·비밀번호로 로그인(서버 세션, BCrypt). 5번 연속 실패 시 10분 잠금하고 남은 시간을 안내. 로그인 성공·실패를 감사 이력에 남김. 회원가입 없음(관리자가 발급)", "MDC-001", "M", "D", "SCR-01"),
     ("FN-02", "공통", "역할 권한·제안자≠승인자", "담당자·승인자·관리자 역할로 메뉴와 기능을 나눔. 서버가 모든 변경 요청에서 역할을 다시 확인하고, 권한 없는 요청은 403 + 감사 기록. 본인 제안은 승인·반려 불가", "MDC-002", "M", "D", "전체"),
-    ("FN-03", "기준정보", "표준코드 판 적재", "심평원 표준코드 CSV(cp949, 22열)를 Spring Batch 작업으로 적재. 열 이름·개수가 다르면 중단. 코드 앞자리 0 보존, 기준일별 보관, 같은 판 재적재는 거부. 끝나면 자동 연결·재점검", "MDC-003", "M", "A", "SCR-03"),
+    ("FN-03", "기준정보", "표준코드 판 적재", "심평원 표준코드 CSV(cp949, 22열)를 Spring Batch 작업으로 적재. 열 이름·개수가 다르면 중단. 코드 앞자리 0 보존, 기준일별 보관, 같은 판 재적재는 거부. 엑셀로 망가진 파일(표준코드 절반 넘게 뒤 7자리 0)은 적재 전 거절. 끝나면 자동 연결·재점검, 판 관리에 해마다 바뀐 양(이웃한 판끼리)", "MDC-003", "M", "A", "SCR-03"),
     ("FN-04", "기준정보", "두 판 비교 집계", "두 기준일 사이 신규·제거·취소·양도양수 종료·업체명 변경 건수와 비율, 병원 영향 품목 수를 집계", "MDC-004", "M", "A", "SCR-03"),
     ("FN-05", "기준정보", "표준코드 검색", "보험코드·표준코드·제품명·업체명 일부로 현재 판을 검색. 결과에 대표코드·품목기준코드·규격·취소일자·양도양수 일자", "MDC-005", "M", "D", "SCR-04"),
     ("FN-06", "병원 목록", "입찰 내역서 업로드·검증", "정기형 입찰 내역서(xlsx)를 올려 양식을 판별하고 행마다 검증. 오류 행은 행 번호·원인을 보여 주고 정상 행만 저장", "MDC-006", "M", "A", "SCR-05"),
@@ -131,7 +134,7 @@ FUNCS = [
     ("FN-10", "연결", "보험코드 자동 연결", "① 제품코드 → ②-1 대표코드 가운데 9자리 → ②-2 포장코드 가운데 9자리(업체명 같을 때만) → ③ 연결 없음. 연결 방식을 저장해 이유가 보이게. 승인으로 바뀐 연결(MANUAL)은 덮어쓰지 않음", "MDC-010", "M", "B", "SCR-06"),
     ("FN-11", "연결", "미연결 후보 제시", "성분명·규격으로 후보 점수를 매겨 상위 후보를 보여 줌", "MDC-011", "S", "B", "SCR-06"),
     ("FN-12", "연결", "연결 변경 제안·승인·반영", "담당자가 새 보험코드와 근거로 제안 → 다른 사람이 승인 전 확인 3가지(9자리·현재 판에 있음·취소/종료 아님) 후 승인 → 한 트랜잭션에서 연결 교체·이전 연결 보존·감사 기록·그 품목 재점검. 반려는 사유 필수", "MDC-012", "M", "C", "SCR-06, SCR-08"),
-    ("FN-13", "점검", "CHK-001 형식 오류 / CHK-002 미등록", "'표준코드' 열이 9자리 숫자가 아님(17개) / 9자리인데 현재 판에 없음(일산 0건 → 가상 데이터, Should)", "MDC-013", "M", "B", "SCR-07"),
+    ("FN-13", "점검", "CHK-001 형식 오류 / CHK-002 미등록", "'표준코드' 열이 9자리 숫자가 아님(17개) / 9자리인데 현재 판에 없음(일산 0건 → 가상 데이터, Should). CHK-001 탭 [코드 대상 아님 고르기]: 보험코드 없는 품목만 골라 정상(예외)·근거를 채움(처리는 사람이)", "MDC-013", "M", "B", "SCR-07"),
     ("FN-14", "점검", "CHK-003 허가 취소", "연결 제품의 모든 포장이 취소된 품목(7개, 공고 전 6)", "MDC-014", "M", "B", "SCR-07"),
     ("FN-15", "점검", "CHK-004 양도양수 종료·후속 코드", "양도양수 일자가 지난 옛 업체 코드(31개). 후속 코드는 같은 품목기준코드·다른 업체·사용 중 제품에서 고르고, 못 고르면 '확인 필요'", "MDC-015", "M", "B", "SCR-07"),
     ("FN-16", "점검", "CHK-005 중복 후보", "같은 보험코드를 쓰는 원내코드를 그룹으로(9그룹 21개). 그룹 단위 처리", "MDC-016", "M", "B", "SCR-07"),
@@ -140,12 +143,12 @@ FUNCS = [
     ("FN-19", "점검", "CHK-012 함량 비교(참고)", "병원 규격 함량이 맞는 표준코드 행들의 규격·제품명 함량과 겹치지 않음. mg·ml·IU·농도로 바꿔 같은 종류끼리 비교(실제 61개, 참고만, 대시보드 문제 건수 제외)", "MDC-019", "S", "B", "SCR-07"),
     ("FN-20", "점검", "점검 결과 처리·자동 재점검", "조치 완료 / 정상(예외) + 근거 메모(필수), 일괄 처리. 적재·승인·수집 뒤 자동 재점검해 신규·유지·재발·해소로 나눔", "MDC-020", "M", "C", "SCR-07"),
     ("FN-21", "바깥 변경", "제조사 변경 확인", "제조사 변경 안내 파일을 올려 건별로 '변경 전 코드가 병원 목록에 있음 / 변경 후 코드가 입찰 후보에 있음' 판정(67건)", "MDC-021", "M", "A", "SCR-09"),
-    ("FN-22", "공통", "변경·감사 이력", "처리·제안·승인·반려·반영·재점검·적재·로그인·권한 거부를 기록. 조회만(수정·삭제 없음), DB 트리거로 수정·삭제 거절", "MDC-022", "M", "D", "SCR-10"),
+    ("FN-22", "공통", "변경·감사 이력", "처리·제안·승인·반려·반영·재점검·적재·로그인·권한 거부를 기록. 조회만(수정·삭제 없음), DB 트리거로 수정·삭제 거절. 품목 상세 이력 탭에 그 품목의 처리 기록(최근 50건)", "MDC-022", "M", "D", "SCR-10"),
     ("FN-23", "병원 목록", "CSV 내보내기", "품목 마스터·점검 결과는 화면과 같은 조건, 연결 변경(승인된 제안)은 상태별로 UTF-8(BOM) CSV. 코드 앞자리 0 보존, 엑셀 수식 실행 막기, 내려받기 감사 기록", "MDC-023", "S", "C", "SCR-06"),
-    ("FN-24", "공통", "대시보드", "카드 5개(원내코드 수·공식 코드 연결률·공고 전 상태 변경·미처리 검토 대상·승인 대기), 규칙별 카드, 최근 재점검", "MDC-024", "M", "D", "SCR-02"),
+    ("FN-24", "공통", "대시보드", "카드 5개(원내코드 수·공식 코드 연결률·공고 전 상태 변경·미처리 검토 대상·승인 대기), 규칙별 카드, 최근 재점검, 식약처 공지에 걸린 품목(수·최근 10건, 사유·일자)", "MDC-024", "M", "D", "SCR-02"),
     ("FN-25", "점검", "점검 정확도 측정", "가상 정답 데이터로 규칙별 정탐·오탐·미탐·정밀도·재현율 표(점검 판정과 같은 코드, DB는 안 바뀜)", "MDC-025", "S", "B", "SCR-07"),
     ("FN-26", "바깥 변경", "급여 여부 조회", "심평원 약가기준정보 API로 품목 하나 조회, 실패 시 '확인할 수 없음'", "MDC-026", "S", "A", "SCR-06"),
-    ("FN-27", "바깥 변경", "식약처 공급중단·회수 수집", "공급중단·회수 API를 받아 같은 공고는 한 번만 저장하고 원내 품목과 대조해 EXT 검토 대상으로. [지금 수집] 버튼 허용", "MDC-027", "M", "A", "SCR-09"),
+    ("FN-27", "바깥 변경", "식약처 공급중단·회수 수집", "공급중단·회수 API를 받아 같은 공고는 한 번만 저장하고 원내 품목과 대조해 EXT 검토 대상으로. [지금 수집] 버튼 허용. 직전 수집과 비교(받은 행 증감·새 공지·새로 걸린 품목·해소)", "MDC-027", "M", "A", "SCR-09"),
     ("FN-28", "공통", "데이터 보호·표기", "'일산병원 공개 자료를 모델로 한 가상 병원' 표기, 시연용 데이터 표시, 비밀값 .env·원본 data/raw/ 저장소 제외", "MDC-028", "M", "전원", "전체"),
     ("FN-29", "공통", "코드 보존·원본 불변·기준일", "코드는 문자열(앞자리 0 보존), 공고·표준코드 원본은 고치지 않음, 결과마다 기준 판 기록", "MDC-029", "M", "전원", "전체"),
     ("FN-30", "공통", "화면 공통 틀", "위 띠(가상 병원 표기·사용자·기준일) · 왼쪽 메뉴 · 가운데 목록 · 오른쪽 상세, 상태 색 통일", "MDC-030", "M", "D", "전체"),
@@ -159,11 +162,11 @@ SCREENS = [
          notes=["가상 병원 표기와 시스템 이름", "아이디·비밀번호 입력, [로그인]", "실패하면 남은 횟수, 잠기면 남은 시간 안내", "회원가입 없음(관리자가 계정 발급)"]),
     dict(id="SCR-02", name="대시보드", roles="전원", funcs="FN-24", pri="M", owner="D", url="GET /", layout="dashboard", menu="대시보드",
          cards=["원내코드 수", "공식 코드 연결률", "공고 전 상태 변경", "미처리 검토 대상", "승인 대기"],
-         notes=["카드 5개: 숫자는 SQL로 직접 센 값", "규칙별 카드: 건수·미처리·우선 검토·처리율, 누르면 점검 결과(SCR-07) 해당 탭", "최근 재점검: 계기·시각·기준일·신규/유지/재발/해소", "문제 건수에서 CHK-012(참고)는 뺌"]),
+         notes=["카드 5개: 숫자는 SQL로 직접 센 값", "규칙별 카드: 건수·미처리·우선 검토·처리율, 누르면 점검 결과(SCR-07) 해당 탭", "최근 재점검: 계기·시각·기준일·신규/유지/재발/해소", "식약처 공지에 걸린 품목: 수와 최근 10건(공지 일자·구분·사유·우선 검토)", "문제 건수에서 CHK-012(참고)는 뺌"]),
     dict(id="SCR-03", name="표준코드 판 관리", roles="관리자", funcs="FN-03, FN-04", pri="M", owner="A", url="GET /std/versions", menu="표준코드 판 관리",
          filters=["[파일 올리기]", "기준일"], columns=["기준일", "행 수", "건너뛴 행", "현재 판", "적재 시각"],
          detail=["두 판 고르기", "신규 / 제거 / 취소", "양도양수 종료 / 업체명 변경", "변경 비율", "병원 영향 품목 수"], buttons=["비교", "현재 판으로"],
-         notes=["CSV 올리기 → 열 이름·개수 확인 → 적재 진행(작업 기록)", "판 목록과 현재 판 표시", "두 판 비교 집계(예: 2025-10-31 → 2026-08-31 15,014개, 4.91%)", "같은 기준일을 다시 올리면 거부(409)"]),
+         notes=["CSV 올리기 → 열 이름·개수 확인 → 적재 진행(작업 기록)", "판 목록과 현재 판 표시", "두 판 비교 집계(예: 2025-10-31 → 2026-08-31 15,014개, 4.91%)", "해마다 바뀐 양: 기준일 순으로 이웃한 판끼리, 비교 없으면 [이 두 판 비교]", "같은 기준일을 다시 올리면 거부(409), 엑셀로 망가진 파일은 거부(400, 이유)"]),
     dict(id="SCR-04", name="표준코드 검색", roles="전원", funcs="FN-05", pri="M", owner="D", url="GET /std/search", menu="표준코드 검색",
          filters=["보험코드·표준코드·제품명·업체명"], columns=["표준코드", "제품코드", "제품명", "업체명", "규격"],
          detail=["대표코드", "품목기준코드", "약품규격", "취소일자", "양도양수 일자"], buttons=[],
@@ -187,7 +190,7 @@ SCREENS = [
     dict(id="SCR-09", name="바깥 변경 확인", roles="담당자·관리자(승인자 조회)", funcs="FN-21, FN-27", pri="M", owner="A", url="GET /external", menu="바깥 변경 확인",
          filters=["탭: 제조사 변경 | 식약처", "[안내 파일 올리기]"], columns=["변경 전 코드", "변경 후 코드", "제품명", "병원 목록", "입찰 후보"],
          detail=["마지막 수집 시각", "수집 건수", "원내 품목에 걸린 건", "→ 점검 결과 EXT 탭"], buttons=["지금 수집"],
-         notes=["제조사 변경 안내 파일 → 건별 판정(2026 정기입찰 67건)", "판정: 병원 목록에 있음 / 입찰 후보에 있음", "식약처: 마지막 수집 시각, [지금 수집](관리자)", "원내 품목에 걸린 건은 점검 결과 EXT-001·002로"]),
+         notes=["제조사 변경 안내 파일 → 건별 판정(2026 정기입찰 67건)", "판정: 병원 목록에 있음 / 입찰 후보에 있음", "식약처: 마지막 수집 시각, [지금 수집](관리자)", "직전 수집과 비교: 받은 행 증감·새 공지·새로 걸린 품목, 이번에 새로 생긴 공지 목록", "원내 품목에 걸린 건은 점검 결과 EXT-001·002로"]),
     dict(id="SCR-10", name="이력·작업 기록", roles="관리자(전체), 담당자·승인자(조회)", funcs="FN-22", pri="M", owner="D", url="GET /history", menu="이력·작업 기록",
          filters=["사용자", "동작", "기간"], columns=["시각", "사용자", "역할", "동작", "대상", "IP"],
          detail=["근거·바뀐 값", "작업 기록: 시작·끝·건수", "성공 여부"], buttons=["다시 실행(관리자)"],
@@ -394,7 +397,7 @@ TABLES = [
         ("in_candidates", "BOOLEAN", "", "", "", "변경 후 코드가 입찰 후보에 있음"),
         ("loaded_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "올린 시각")],
          notes="UK (source_file, row_no)"),
-    dict(name="mfds_notice", area="바깥 변경", comment="식약처 공급중단·회수 원문", req="MDC-027", owner="A", built="V20261206_0112", cols=[
+    dict(name="mfds_notice", area="바깥 변경", comment="식약처 공급중단·회수 원문", req="MDC-027", owner="A", built="V20261206_0112·V20261207_1500", cols=[
         PK("notice_id"),
         ("source", "VARCHAR(10)", "", "NOT NULL", "", "SUPPLY 공급중단 / RECALL 회수·판매중지"),
         ("notice_key", "VARCHAR(50)", "", "NOT NULL", "", "원문 고유 값"),
@@ -405,7 +408,8 @@ TABLES = [
         ("reason", "VARCHAR(500)", "", "", "", "사유"),
         ("report_date", "DATE", "", "", "", "보고·공고일"),
         ("raw_json", "JSON", "", "NOT NULL", "", "원문"),
-        ("fetched_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "수집 시각")],
+        ("fetched_at", "DATETIME", "", "NOT NULL", "CURRENT_TIMESTAMP", "수집 시각"),
+        ("first_fetch_id", "BIGINT", "FK", "", "", "처음 저장한 수집 → mfds_fetch(직전 수집과 비교)")],
          notes="UK (source, notice_key) → 같은 공고는 한 번만 저장. 2026-12-07 실제 수집: 공급중단 1,361행 → 1,360건, 회수 960행 → 955건"),
     dict(name="mfds_fetch", area="바깥 변경", comment="식약처 수집 기록(실패 포함)", req="MDC-027", owner="A", built="V20261207_1000", cols=[
         PK("fetch_id"),
@@ -443,7 +447,7 @@ RELS = [
     ("check_result", "check_rule", "규칙"), ("check_result", "hospital_item", "대상 품목"), ("check_result", "check_run", "실행"),
     ("check_result", "mfds_notice", "EXT 원문"), ("check_result", "app_user", "처리자"),
     ("check_run", "std_code_version", "기준 판"), ("app_setting", "app_user", "바꾼 사람"),
-    ("mfds_fetch", "check_run", "대조 실행"),
+    ("mfds_fetch", "check_run", "대조 실행"), ("mfds_notice", "mfds_fetch", "처음 저장한 수집"),
 ]
 AREAS = ["사용자·기록", "기준정보", "병원 목록", "연결", "점검", "바깥 변경"]
 
@@ -454,10 +458,10 @@ API = [
     ("AUTH-002", "SCR-01", "로그인 처리", "/login", "POST", "username, password, _csrf", "Spring Security formLogin → AppUserDetailsService · LoginEventListener", "성공: redirect:/ / 실패: redirect:/login?error=bad|locked", "세션 ID 바꿈, 실패 횟수·잠금, 감사 기록", "모두 · MDC-001 (반영됨)"),
     ("AUTH-003", "공통", "로그아웃", "/logout", "POST", "_csrf", "Spring Security logout", "redirect:/login?logout", "세션 삭제", "로그인 · MDC-001 (반영됨)"),
     ("AUTH-004", "공통", "내 정보", "/api/me", "GET", "-", "UserController.me()", "JSON {loginId, name, role}", "화면 위 띠 표시용", "로그인 · MDC-001"),
-    ("DASH-001", "SCR-02", "대시보드 화면", "/", "GET", "-", "DashboardController.page() → DashboardService", "dashboard.html", "카드 5개·규칙별 카드(누르면 /checks?rule=)·최근 재점검·현재 판과 최근 비교", "S,P,A · MDC-024 (반영됨)"),
-    ("DASH-002", "SCR-02", "대시보드 집계", "/api/dashboard", "GET", "-", "DashboardController.summary() → DashboardService", "JSON cards·problemCount·rules(10)·latestRun·std", "한 번에 집계, 숫자는 SQL로 센 값. 해소(RESOLVED)는 빼고, CHK-005는 그룹 수, CHK-012는 문제 건수 제외", "S,P,A · MDC-024 (반영됨)"),
-    ("STD-001", "SCR-03", "표준코드 판 관리 화면", "/std/versions", "GET", "-", "StdVersionController.page() → StdLoadService", "stdcode/versions.html", "판 목록·올리기·작업 상태. 올리기 폼은 POST /std/versions, 현재 판은 POST /std/versions/{id}/current", "A · MDC-003 (반영됨)"),
-    ("STD-002", "SCR-03", "표준코드 적재", "/api/std/versions", "POST", "multipart: file(CSV), baseDate(비우면 파일 이름의 날짜)", "StdVersionController.uploadApi() → StdLoadService → StdLoadJob(Spring Batch)", "202 {versionId} / 400 열 불일치·cp949 아님 / 409 같은 기준일·적재 중", "cp949 22열 확인 후 1,000행씩 배경 적재(2026-08-31판 309,889행 약 30초)", "A · MDC-003 (반영됨)"),
+    ("DASH-001", "SCR-02", "대시보드 화면", "/", "GET", "-", "DashboardController.page() → DashboardService", "dashboard.html", "카드 5개·규칙별 카드(누르면 /checks?rule=)·최근 재점검·식약처 공지에 걸린 품목(최근 10건)·현재 판과 최근 비교", "S,P,A · MDC-024·027 (반영됨)"),
+    ("DASH-002", "SCR-02", "대시보드 집계", "/api/dashboard", "GET", "-", "DashboardController.summary() → DashboardService", "JSON cards·problemCount·rules(10)·latestRun·std·mfdsItems·mfdsAlerts", "한 번에 집계, 숫자는 SQL로 센 값. 해소(RESOLVED)는 빼고, CHK-005는 그룹 수, CHK-012는 문제 건수 제외", "S,P,A · MDC-024 (반영됨)"),
+    ("STD-001", "SCR-03", "표준코드 판 관리 화면", "/std/versions", "GET", "-", "StdVersionController.page() → StdLoadService", "stdcode/versions.html", "판 목록·올리기·작업 상태·해마다 바뀐 양(이웃한 판끼리, #years). 올리기 폼은 POST /std/versions, 현재 판은 POST /std/versions/{id}/current", "A · MDC-003 (반영됨)"),
+    ("STD-002", "SCR-03", "표준코드 적재", "/api/std/versions", "POST", "multipart: file(CSV), baseDate(비우면 파일 이름의 날짜)", "StdVersionController.uploadApi() → StdLoadService → StdLoadJob(Spring Batch)", "202 {versionId} / 400 열 불일치·cp949 아님·표준코드 뒤 7자리 0이 절반 넘음(엑셀로 저장한 파일) / 409 같은 기준일·적재 중", "cp949 22열·코드 값 확인 후 1,000행씩 배경 적재(2026-08-31판 309,889행 약 30초)", "A · MDC-003 (반영됨)"),
     ("STD-003", "SCR-03", "판 목록", "/api/std/versions", "GET", "-", "StdVersionController.versions() → StdLoadService", "JSON 기준일·행 수·건너뛴 행·현재 판·작업 상태", "", "A · MDC-003 (반영됨)"),
     ("STD-004", "SCR-03", "현재 판 바꾸기", "/api/std/versions/{id}/current", "POST", "id", "StdVersionController.makeCurrentApi() → StdLoadService", "200 / 409 적재 안 끝남", "StdVersionActivatedEvent 발행(재연결·재점검이 받아 시작)", "A · MDC-003 (반영됨)"),
     ("STD-005", "SCR-03", "두 판 비교", "/api/std/compare", "POST", "{fromId, toId}", "StdVersionController.compareApi() → StdCompareService", "200 JSON 종류별 건수·비율·병원 영향 수 / 400 같은 판 / 404 없는 판 / 409 적재 안 끝남", "기준일이 이른 판을 이전 판으로. 적재가 끝나면 바로 앞 판과 자동 비교. 화면 폼은 POST /std/versions/compare, 목록은 GET /api/std/compare", "A · MDC-004 (반영됨)"),
@@ -472,7 +476,7 @@ API = [
     ("BID-006", "SCR-05", "연도별 목록 비교 화면 (Should)", "/bids/years", "GET", "from, to, tab(changed·kept·gone·added)", "YearComparePage.page() → YearCompareService", "item/years.html", "두 해 고르기, 카드(두 해 목록 수·이어짐·빠짐·신규), 탭(보험코드 바뀜·이어짐 전체·빠짐·신규). 원내코드를 누르면 품목 마스터. 지난해 공고는 비교만 하고 병합은 막음(POST /api/bids/merge 409)", "S,A · MDC-009 (반영됨)"),
     ("ITEM-001", "SCR-06", "품목 마스터 화면", "/items", "GET", "q, check, linkMethod, bidGroup, exitPrevent, page, id, tab", "ItemPageController.list() → ItemService", "item/items.html", "가운데 목록 100개씩 · 오른쪽 상세(id). 상세 탭 basic 병원 ↔ 심평원 나란히 · link 현재·이전 연결 · check 검토 대상 · history 공고·제안. 점검 결과 화면의 원내코드에서 들어옴", "S,P,A · MDC-008 (반영됨)"),
     ("ITEM-002", "SCR-06", "품목 목록", "/api/items", "GET", "q, check(규칙 번호·ANY·NONE), linkMethod(연결 방식·UNLINKED), bidGroup, exitPrevent, page", "ItemController.list() → ItemService", "JSON {filter, page, size, total, rows, baseDate, bidGroups}", "100개씩 고정. q는 원내코드·보험코드 앞자리, 성분명·제품명(현재 판) 일부. 보험코드는 지금 연결 코드(연결 없음이면 내역서 값). 1,803개 0.1초 안", "S,P,A · MDC-008 (반영됨)"),
-    ("ITEM-003", "SCR-06", "품목 상세", "/api/items/{id}", "GET", "id", "ItemController.detail() → ItemService", "200 JSON {item, baseDate, std, currentLink, pastLinks, checks, proposals, notices} / 404", "심평원 행은 점검 엔진과 같은 순서(제품코드 → 대표코드 → 포장코드)로 고름", "S,P,A · MDC-008 (반영됨)"),
+    ("ITEM-003", "SCR-06", "품목 상세", "/api/items/{id}", "GET", "id", "ItemController.detail() → ItemService", "200 JSON {item, baseDate, std, currentLink, pastLinks, checks, proposals, notices, audits(처리 기록 최근 50건)} / 404", "심평원 행은 점검 엔진과 같은 순서(제품코드 → 대표코드 → 포장코드)로 고름", "S,P,A · MDC-008 (반영됨)"),
     ("ITEM-004", "SCR-06", "품목 CSV 내보내기 (Should)", "/export/items.csv", "GET", "q, check, linkMethod, bidGroup, exitPrevent(목록과 같은 조건)", "ExportController.items() → ItemService", "text/csv UTF-8(BOM)", "코드 열은 =\"코드\"로 써서 엑셀에서도 앞자리 0 보존. = + - @로 시작하는 글자 값은 앞에 '를 붙여 수식 실행을 막음. 내려받기는 감사 CSV_EXPORT", "S,P,A · MDC-023 (반영됨)"),
     ("ITEM-005", "SCR-06", "급여 여부 조회 (Should)", "/api/items/{id}/reimbursement", "GET", "id", "ReimbursementController.api() → ReimbursementService → HiraClient(RestClient)", "200 {ok, message, rows} / 404 품목 없음", "심평원 약가기준정보(15054445)를 지금 보험코드(연결 코드, 없으면 내역서 값)로 한 번 조회, 성공 결과 10분 다시 씀. 키 없음·9자리 코드 없음·API 오류는 '확인할 수 없음'과 까닭만(키·요청 주소는 안 남김). 화면은 품목 상세 기본 탭 [급여 여부 조회](GET /items/{id}/reimbursement)", "S,P,A · MDC-026 (반영됨)"),
     ("LINK-001", "SCR-06", "자동 연결 실행", "/api/link/auto", "POST", "-", "LinkController.run() → LinkAutoService", "200 {total, product, rep, packOk, packMismatch, packUncomparable, none, manualKept, changed, unchanged} / 409 현재 판 없음", "현재 판으로 ①→②-1→②-2(업체명 같을 때만)→③. MANUAL은 그대로, 판정이 같으면 행을 늘리지 않음. 현재 판이 바뀌면 LinkAutoListener가 저절로 돌림. 1,859개 약 0.2초", "S,A · MDC-010 (반영됨)"),
@@ -497,7 +501,7 @@ API = [
     ("CHECK-009", "SCR-07", "점검 정확도 화면 (Should)", "/checks/accuracy", "GET", "-", "AccuracyPageController.page() → AccuracyService", "check/accuracy.html", "정답을 심은 가상 품목(ZDEMO-xx)을 현재 판의 실제 코드로 만들어 점검 판정(CheckService.evaluate)에 넣고 규칙별 정탐·오탐·미탐·정상, 정밀도·재현율. 메모리에서만 계산(DB 안 바뀜). 실제 판 16/16 일치", "S,P,A · MDC-025 (반영됨)"),
     ("CHECK-010", "SCR-07", "점검 정확도", "/api/checks/accuracy", "GET", "-", "AccuracyPageController.api() → AccuracyService", "200 JSON {version, measuredAt, rules, items} / 204 현재 판 없음", "", "S,P,A · MDC-025 (반영됨)"),
     ("CHECK-011", "SCR-07", "점검 결과 CSV (Should)", "/export/checks.csv", "GET", "rule, all, status, urgent(점검 결과 화면과 같은 조건)", "ExportController.checks() → CheckService", "text/csv UTF-8(BOM)", "ITEM-004와 같은 방식(앞자리 0 보존·수식 막기·감사 CSV_EXPORT)", "S,P,A · MDC-023 (반영됨)"),
-    ("EXT-001", "SCR-09", "바깥 변경 화면", "/external", "GET", "tab(maker·mfds), file, state(TODO·PENDING·APPLIED·NOT_IN_LIST)", "ExternalPageController.view() → MakerChangeService", "external/index.html", "탭: 제조사 변경 | 식약처 공지. 제조사 변경: 안내 파일 고르기, 요약(병원 목록에 있음·입찰 후보에 있음·둘 다, 지금 연결 변경 필요·제안 대기·새 코드로 연결됨), 변경 전 → 후 표. 담당자·관리자는 [올리고 대조](POST /external/maker-changes)·[다시 판정](POST /external/maker-changes/judge)과 행마다 [연결 변경 제안](품목 연결 탭에 새 코드·근거를 채움). 식약처 공지(state=EXT-001·EXT-002로 거름): 수집 시각·마지막 성공·마지막 실패 까닭, 저장된 공지 수, 걸린 원내 품목 수, 가장 최근 공지(일자·제품·업체·사유) 표, 최근 수집 기록", "S,P,A · MDC-021·027 (반영됨)"),
+    ("EXT-001", "SCR-09", "바깥 변경 화면", "/external", "GET", "tab(maker·mfds), file, state(TODO·PENDING·APPLIED·NOT_IN_LIST)", "ExternalPageController.view() → MakerChangeService", "external/index.html", "탭: 제조사 변경 | 식약처 공지. 제조사 변경: 안내 파일 고르기, 요약(병원 목록에 있음·입찰 후보에 있음·둘 다, 지금 연결 변경 필요·제안 대기·새 코드로 연결됨), 변경 전 → 후 표. 담당자·관리자는 [올리고 대조](POST /external/maker-changes)·[다시 판정](POST /external/maker-changes/judge)과 행마다 [연결 변경 제안](품목 연결 탭에 새 코드·근거를 채움). 식약처 공지(state=EXT-001·EXT-002로 거름): 수집 시각·마지막 성공·마지막 실패 까닭, 저장된 공지 수, 걸린 원내 품목 수, 가장 최근 공지(일자·제품·업체·사유) 표, 직전 수집과 비교(받은 행 증감·새 공지·새로 걸린 품목·해소, 이번에 새로 생긴 공지 20건), 최근 수집 기록(직전 성공과 차이)", "S,P,A · MDC-021·027 (반영됨)"),
     ("EXT-002", "SCR-09", "제조사 변경 올리기", "/api/maker-changes", "POST", "multipart: file(xlsx)", "MakerChangeController.upload() → MakerChangeService", "201 {sourceFile, total, inserted, alreadyIn, inHospitalList, inCandidates, both, problems} / 400 엑셀 아님·머리글 없음·저장할 행 없음(problems)", "첫 시트 위 10줄에서 '보험코드'가 두 번 나오는 머리글을 찾고 그 위 줄 '변경 후'·'변경 전'으로 묶음을 정함. 8자리 코드는 앞에 0. 9자리가 아닌 행은 건너뛰고 까닭. 같은 파일·행은 한 번만 저장(UK). 판정: 변경 전 코드가 원내 품목에 있음 / 변경 후 코드가 입찰 내역서 제품코드1~5에 있음. 감사 MAKER_CHANGE_UPLOAD", "S,A · MDC-021 (반영됨)"),
     ("EXT-003", "SCR-09", "제조사 변경 목록", "/api/maker-changes", "GET", "file", "MakerChangeController.list() → MakerChangeService", "JSON 판정 목록(변경 전·후 코드·제품·업체, 판정 2가지, 원내코드, 지금 연결 코드, 대기 제안 번호)", "지금 상태는 볼 때 계산: 새 코드로 연결됨 / 제안 대기 / 연결 변경 필요 / 병원 목록에 없음", "S,P,A · MDC-021 (반영됨)"),
     ("EXT-004", "SCR-09", "식약처 지금 수집", "/api/mfds/collect", "POST", "-", "MfdsController.collect() → MfdsService → MfdsClient(RestClient)", "200 {fetchId, supplyTotal, recallTotal, inserted, matchedItems, runId, newCnt, keepCnt, reopenCnt, resolvedCnt} / 503 인증 키 없음 / 502 {message, lastSuccessAt}", "두 API를 500행씩 끝까지 받음(약 10초). (종류, 고유 값)으로 한 번만 저장 → 원내 품목 대조 → 점검 결과 EXT-001·002(점검 실행 MFDS). 실패해도 수집 기록에 까닭만 남기고 이전 결과는 그대로. 키·요청 주소는 로그·메시지에 안 남김. 감사 MFDS_COLLECT / MFDS_COLLECT_FAIL", "A · MDC-027 (반영됨)"),
@@ -523,30 +527,30 @@ EXTERNAL_API = [
 # ───────────────────────── 요구사항 추적 (화면·테이블·API·시험) ─────────────────────────
 TRACE = {  # 요구사항 → (테이블, 시험)
     "MDC-001": ("app_user, audit_log", "T-01 · LoginTests"), "MDC-002": ("app_user, app_setting, audit_log", "T-02, T-03 · LoginTests(403), ProposalTests(본인 제안), SettingsTests"),
-    "MDC-003": ("std_code_version, std_code", "T-04~07 · StdLoadTests(다시 실행 포함), StdCsvFormatTests"), "MDC-004": ("std_compare", "T-08 · StdCompareTests"), "MDC-005": ("std_code", "T-09 · StdSearchTests"),
+    "MDC-003": ("std_code_version, std_code, std_compare", "T-04~07 · StdLoadTests(다시 실행·엑셀 파일 거절 포함), StdCsvFormatTests, StdCompareTests(해마다 바뀐 양)"), "MDC-004": ("std_compare", "T-08 · StdCompareTests"), "MDC-005": ("std_code", "T-09 · StdSearchTests"),
     "MDC-006": ("bid_notice, bid_item", "T-10 · BidTests"), "MDC-007": ("hospital_item", "T-11 · BidTests"), "MDC-008": ("hospital_item, item_link", "T-12 · ItemTests"),
     "MDC-009": ("bid_notice, bid_item", "YearCompareTests"), "MDC-010": ("item_link", "T-13, T-14 · LinkTests"), "MDC-011": ("std_code, item_link", "CandidateTests"),
-    "MDC-012": ("link_proposal, item_link", "T-03, T-15~17 · ProposalTests"), "MDC-013": ("check_result", "T-18 · CheckTests"), "MDC-014": ("check_result", "T-19 · CheckTests"),
+    "MDC-012": ("link_proposal, item_link", "T-03, T-15~17 · ProposalTests"), "MDC-013": ("check_result", "T-18 · CheckTests, HandleTests(코드 대상 아님 고르기)"), "MDC-014": ("check_result", "T-19 · CheckTests"),
     "MDC-015": ("check_result", "T-20 · CheckTests"), "MDC-016": ("check_result", "T-21 · CheckTests"), "MDC-017": ("bid_item, check_result", "CheckShouldRulesTests"),
     "MDC-018": ("std_code, check_result", "CheckShouldRulesTests"), "MDC-019": ("check_result", "CheckShouldRulesTests, SpecAmountTests"), "MDC-020": ("check_run, check_result", "T-07 · MergeEventTests, T-22·23 · HandleTests, T-24 · CheckTests"),
-    "MDC-021": ("maker_change", "T-25 · MakerChangeTests"), "MDC-022": ("audit_log", "T-26, T-27 · AuditLogProtectionTests, HistoryTests"), "MDC-023": ("hospital_item, check_result, link_proposal", "ExportTests, ProposalTests(changesCsv)"),
-    "MDC-024": ("hospital_item, item_link, check_result, check_run, link_proposal", "T-28 · DashboardTests"), "MDC-025": ("std_code(메모리 계산)", "AccuracyTests"), "MDC-026": ("—", "ReimbursementTests"),
-    "MDC-027": ("mfds_notice, mfds_fetch, check_result, check_run", "T-29, T-30 · MfdsTests, MfdsParseTests"), "MDC-028": ("—", "T-31 · ScreenFrameTests, SeedDataTests"), "MDC-029": ("전체", "T-33"),
+    "MDC-021": ("maker_change", "T-25 · MakerChangeTests"), "MDC-022": ("audit_log", "T-26, T-27 · AuditLogProtectionTests, HistoryTests, HandleTests(품목 처리 기록)"), "MDC-023": ("hospital_item, check_result, link_proposal", "ExportTests, ProposalTests(changesCsv)"),
+    "MDC-024": ("hospital_item, item_link, check_result, check_run, link_proposal, mfds_notice", "T-28 · DashboardTests"), "MDC-025": ("std_code(메모리 계산)", "AccuracyTests"), "MDC-026": ("—", "ReimbursementTests"),
+    "MDC-027": ("mfds_notice, mfds_fetch, check_result, check_run", "T-29, T-30 · MfdsTests(직전 수집과 비교 포함), MfdsParseTests, DashboardTests"), "MDC-028": ("—", "T-31 · ScreenFrameTests, SeedDataTests"), "MDC-029": ("전체", "T-33"),
     "MDC-030": ("—", "T-32 · ScreenFrameTests"), "MDC-031": ("flyway_schema_history", "T-34 · MedicodeApplicationTests · CI"),
 }
-# 12-07 기준 구현 상태 (저장소 develop c4cc275)
-STATUS = {"MDC-001": "구현(로그인·5회 실패 10분 잠금·세션 ID 바꿈, LoginTests. 잠금 값은 설정 화면에서 바꿈)", "MDC-002": "구현(역할·403, 본인 제안 승인·반려 거부 + 감사 기록, DB CHECK도 막음)", "MDC-022": "구현(기록 부품·DB 보호·이력 화면·조회 API·작업 기록, HistoryTests)",
-          "MDC-024": "구현(카드·규칙별·최근 재점검, DashboardTests. 실제 공고 전 상태 변경 21 · 미처리 검토 대상 64)",
-          "MDC-003": "구현(적재 작업·판 관리·적재 뒤 자동 재점검. 실패·중단된 적재는 [다시 실행]으로 마지막 1,000행 묶음 다음부터 이어 적재, StdLoadTests. 실제 31만 행 다시 실행은 1,500행 시험으로만 확인)", "MDC-004": "구현(집계·자동 비교, StdCompareTests. 실제 15,014)",
+# 12-07 기준 구현 상태 (저장소 develop 57c80ac)
+STATUS = {"MDC-001": "구현(로그인·5회 실패 10분 잠금·세션 ID 바꿈, LoginTests. 잠금 값은 설정 화면에서 바꿈)", "MDC-002": "구현(역할·403, 본인 제안 승인·반려 거부 + 감사 기록, DB CHECK도 막음)", "MDC-022": "구현(기록 부품·DB 보호·이력 화면·조회 API·작업 기록, HistoryTests. 품목 상세 이력 탭에 처리 기록, HandleTests. 실데이터는 처리 기록이 아직 없어 시험 데이터로만 확인)",
+          "MDC-024": "구현(카드·규칙별·최근 재점검·식약처 공지에 걸린 품목, DashboardTests. 실제 공고 전 상태 변경 21 · 미처리 검토 대상 64 · 식약처 공지 품목 122)",
+          "MDC-003": "구현(적재 작업·판 관리·적재 뒤 자동 재점검. 실패·중단된 적재는 [다시 실행]으로 마지막 1,000행 묶음 다음부터 이어 적재, StdLoadTests. 실제 31만 행 다시 실행은 1,500행 시험으로만 확인. 해마다 바뀐 양: 실제 2025-10-31 → 2026-08-31 15,014(4.91%), 지난 판을 나중에 올려도 뒤 판과 자동 비교, StdCompareTests. 엑셀로 망가진 파일은 적재 전 거절, StdLoadTests. 2024-10-14 판은 공식 파일부터 코드가 망가져 넣지 못함(I-23))", "MDC-004": "구현(집계·자동 비교, StdCompareTests. 실제 15,014)",
 "MDC-005": "구현(검색 화면·API, StdSearchTests)",
           "MDC-008": "구현(검색·거르기·상세 4탭, ItemTests. 실제 1,803개, 거르기 건수가 연결·점검 결과와 같음, 0.1초 안. CSV·급여 조회는 MDC-023·026)",
           "MDC-006": "구현(정기형·수시형 올리기, BidTests. 실제 1,615 + 188행)", "MDC-007": "구현(원내코드 병합, BidTests. 실제 1,803, 공고 19건 1,859)",
           "MDC-010": "구현(자동 연결·현황 화면, LinkTests. 실제 ① 1,557 · ②-1 66 · ②-2 163(일치 137 · 다름 12 · 비교 불가 14) · 없음 17로 정답표와 같음)",
           "MDC-012": "구현(제안·승인함·승인 전 확인 3가지·반려, ProposalTests. 승인은 연결 교체·이전 연결 보존·감사·재점검을 한 트랜잭션, 실제 0.7초)",
-          "MDC-013": "구현(CHK-001·002, CheckTests. 실제 CHK-001 17 · CHK-002 0)", "MDC-014": "구현(CheckTests. 실제 7, 우선 검토 6 · 공고 후 1)",
+          "MDC-013": "구현(CHK-001·002, CheckTests. 실제 CHK-001 17 · CHK-002 0. CHK-001 [코드 대상 아님 고르기]는 보험코드 없는 16개만 고름, HandleTests)", "MDC-014": "구현(CheckTests. 실제 7, 우선 검토 6 · 공고 후 1)",
           "MDC-015": "구현(후속 코드 근거 포함, CheckTests. 실제 31 = 우선 검토 15 · 전환 중 14 · 공고 후 2, 새 코드 제품코드 14 · 입찰 후보 2 · 확인 필요 15)",
           "MDC-016": "구현(그룹, CheckTests. 실제 9그룹 21개)", "MDC-020": "구현(처리·일괄 처리·그룹 단위 처리, HandleTests. 처리 뒤 재점검에서 유지면 처리 그대로·재발이면 미처리. 판이 바뀌면 자동 재점검. 승인 뒤 자동 재점검(APPROVE, ProposalTests), 공고 병합 뒤 자동 연결 → 재점검(MergeEventTests, 실제 1,803개 신규 76). 식약처 수집 뒤 EXT 결과도 같은 방식(MFDS, MfdsTests))",
-          "MDC-027": "구현(매일 06:00 + [지금 수집]·[다시 대조], MfdsTests. 실제 12-07: 공급중단 1,361행·회수 960행 → 공지 2,315건 저장, 다시 받아도 0건. 원내 1,859개 중 공급중단 96 · 회수 27(품목 122), 우선 검토 47 · 참고 76. 대조 근거 품목기준코드 93 · 제품명·업체명 3 · 표준코드 27)",
+          "MDC-027": "구현(매일 06:00 + [지금 수집]·[다시 대조], MfdsTests. 실제 12-07: 공급중단 1,361행·회수 960행 → 공지 2,315건 저장, 다시 받아도 0건. 원내 1,859개 중 공급중단 96 · 회수 27(품목 122), 우선 검토 47 · 참고 76. 대조 근거 품목기준코드 93 · 제품명·업체명 3 · 표준코드 27. 대시보드·품목 상세에 사유·일자 표시. 직전 수집과 비교(MfdsTests): 날짜가 다른 실제 수집은 아직 없어 0이 아닌 차이는 시험 데이터로만 확인)",
           "MDC-021": "구현(안내 파일 올리기·판정·지금 상태·연결 변경 제안으로 이어짐, MakerChangeTests. 실제 2026 정기입찰 67건 = 병원 목록에 있음 67 · 입찰 후보에 있음 67)",
           "MDC-030": "구현(13개 화면이 같은 위 띠(표준코드 기준일)·메뉴·아래 띠, 탭·거르기·상태 색(빨강 우선 검토·실패, 초록 전환 중·끝남, 회색 참고·대기)을 app.css 하나로, ScreenFrameTests)", "MDC-031": "구현(실행·CI)", "MDC-028": "구현(가상 병원 표기, 시연용 품목·공고에 '시연용 데이터' 표시, .env·.gitignore·data/raw, ScreenFrameTests)", "MDC-029": "구현(코드 열 문자열·앞자리 0, 연결·점검·제안·비교 결과에 기준 판 기록, CSV도 앞자리 0)",
           "MDC-009": "구현(연도별 목록 비교 화면·API, YearCompareTests. 실제 2025 목록 1,775 → 2026 1,803: 이어짐 1,646(보험코드 바뀜 90) · 빠짐 129 · 신규 157)",
@@ -604,6 +608,7 @@ WBS = [
     ("3.6", 2, "표준코드 검색(MDC-005)", "D", "12-08", "12-08", "12-06", "12-06", "완료", "T-09", 2),
     ("3.7", 2, "대시보드(MDC-024)", "D", "12-08", "12-09", "12-06", "12-06", "완료", "T-28 · DashboardTests", 3),
     ("3.8", 2, "이력·작업 기록, 설정·계정 화면(MDC-022·002, Should)", "D", "12-07", "12-07", "12-07", "12-07", "완료", "HistoryTests, SettingsTests · 김형준 버전 합침", 2),
+    ("3.9", 2, "대시보드 식약처 공지 품목·품목 처리 기록(MDC-027 ③·022 ③)", "D", "12-07", "12-07", "12-07", "12-07", "완료", "DashboardTests, HandleTests · PR #31", 1),
     ("4", 1, "구현 — 데이터(A)", "", "", "", "", "", "", "", 0),
     ("4.1", 2, "발판 데이터(품목 20개·표준코드 일부·0건 규칙 가상)", "A", "12-07", "12-07", "12-06", "12-06", "완료", "db/seed R__local_demo_flow · SeedDataTests · D가 먼저 구현", 2),
     ("4.2", 2, "표준코드 적재 Spring Batch(MDC-003)", "A", "12-07", "12-08", "12-06", "12-06", "완료", "T-04~06 · D가 먼저 구현", 5),
@@ -614,6 +619,8 @@ WBS = [
     ("4.7", 2, "연도별 목록 비교(MDC-009, Should)", "A", "12-07", "12-07", "12-07", "12-07", "완료", "YearCompareTests · 2025 공고는 일산병원 누리집에서 받음", 2),
     ("4.8", 2, "표준코드 적재 다시 실행(HIST-004)", "A", "12-07", "12-07", "12-07", "12-07", "완료", "StdLoadTests", 1),
     ("4.9", 2, "급여 여부 조회(MDC-026, Should)", "A", "12-07", "12-07", "12-07", "12-07", "완료", "ReimbursementTests · 심평원 API 신청 전", 1),
+    ("4.10", 2, "표준코드 해마다 바뀐 양·엑셀로 망가진 파일 거절(MDC-003 ⑤)", "A", "12-07", "12-07", "12-07", "12-07", "완료", "StdCompareTests, StdLoadTests · PR #32 · 2024 판은 I-23", 1),
+    ("4.11", 2, "식약처 직전 수집과 비교(MDC-027 ①)", "A", "12-07", "12-07", "12-07", "12-07", "완료", "MfdsTests · PR #33", 1),
     ("5", 1, "구현 — 연결·점검(B)", "", "", "", "", "", "", "", 0),
     ("5.1", 2, "자동 연결 ①·②-1·②-2(MDC-010)", "B", "12-07", "12-08", "12-06", "12-06", "완료", "T-13·14 · LinkTests · D가 먼저 구현", 5),
     ("5.2", 2, "CHK-001(MDC-013)", "B", "12-08", "12-08", "12-06", "12-06", "완료", "T-18 · CheckTests · D가 먼저 구현", 1),
@@ -621,6 +628,7 @@ WBS = [
     ("5.4", 2, "CHK-004 양도양수·후속 코드(MDC-015)", "B", "12-08", "12-09", "12-06", "12-06", "완료", "T-20 · CheckTests · D가 먼저 구현", 3),
     ("5.5", 2, "CHK-005 중복(그룹)(MDC-016)", "B", "12-09", "12-09", "12-06", "12-06", "완료", "T-21 · CheckTests · D가 먼저 구현", 2),
     ("5.6", 2, "Should 점검 CHK-006·010·012, 미연결 후보(MDC-011·017~019)", "B", "12-07", "12-07", "12-07", "12-07", "완료", "CheckShouldRulesTests, SpecAmountTests, CandidateTests · 김형준 버전 합침", 2),
+    ("5.7", 2, "CHK-001 코드 대상 아님 고르기(MDC-013 ③)", "B", "12-07", "12-07", "12-07", "12-07", "완료", "HandleTests · PR #31", 1),
     ("6", 1, "구현 — 처리·승인(C)", "", "", "", "", "", "", "", 0),
     ("6.1", 2, "품목 마스터 목록·상세(MDC-008)", "C", "12-07", "12-07", "12-06", "12-06", "완료", "T-12 · ItemTests · C 몫을 D가 먼저 구현", 3),
     ("6.2", 2, "점검 결과 처리·일괄 처리(MDC-020)", "C", "12-07", "12-08", "12-06", "12-06", "완료", "T-22·23 · HandleTests · C 몫을 D가 먼저 구현", 3),
@@ -677,6 +685,7 @@ ISSUES = [
     ("I-20", "12-06", "②-2 업체명 비교의 '한쪽이 다른 쪽을 포함하면 같음' 규칙은 짧은 이름이 긴 이름 안에 들어가면 다른 회사도 같다고 봄(예: '시연제약'과 '다른시연제약')", "다른 회사 포장에 자동 연결될 수 있음", "B", "12-08", "열림", "팀 대조 규칙 그대로 구현(I-19). 실제 1,803개에선 포함 판정을 빼도 137 / 12 / 14로 같아 지금은 영향 없음. 발판 데이터는 겹치지 않는 이름으로 피함. 포함 판정을 둘지(정답표 근거) 같을 때만으로 좁힐지 B·팀 확인 필요", "CompanyNames.same, R__local_demo_flow"),
     ("I-21", "12-07", "MDC-019(CHK-012) 완료 확인 값이 261건인데, 단위만 다른 값(0.2MG = 200마이크로그램)과 농도·포장 부피를 숫자만 보고 잡은 오탐이 대부분", "시험 기대 값·발표 숫자", "B", "12-09", "열림", "함량을 mg·ml·IU·농도로 바꿔 같은 종류끼리만 비교 → 실제 61건. 요구사항 확인 값을 61로 바꿀지 팀 확인 필요", "CheckRules, SpecAmountTests, PR #24"),
     ("I-22", "12-07", "year_list 테이블(V20261206_0111)을 만들어 두었지만 연도별 비교는 bid_item에서 그때그때 세서 쓰지 않음", "테이블정의서와 코드가 어긋나 보임", "A", "12-09", "열림", "테이블정의서 비고에 '쓰지 않음' 표시. 지울지(새 마이그레이션) 둘지 팀 확인 필요", "YearCompareService, PR #28"),
+    ("I-23", "12-07", "공공데이터포털 표준코드 2024-10-14 판 공식 파일부터 표준코드 298,183개가 모두 뒤 7자리 0(13자리가 숫자로 바뀐 모양, 서로 다른 값 103개)", "2024 → 2025 해마다 바뀐 양을 보일 수 없음. 그대로 올리면 중복 키로 적재가 중간에 실패", "A", "12-09", "열림", "적재 전 검사를 넣어 판을 만들지 않고 이유를 알려 줌. 해마다 바뀐 양은 2025-10-31 → 2026-08-31 한 구간으로 시연. 심평원에 원본을 문의할지 팀 확인 필요", "공공데이터포털 15067462 2024-10-14 판, StdCsvFormat.checkCodes, PR #32"),
 ]
 # 리스크: (ID, 내용, 가능성, 영향, 등급, 대응, 징후, 담당, 상태)
 RISKS = [
