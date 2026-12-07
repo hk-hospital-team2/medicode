@@ -151,7 +151,7 @@ public final class BidExcelReader {
     }
 
     /** 오류 원인. 없으면 null. */
-    private static String check(BidRow r) {
+    static String check(BidRow r) {
         if (r.hospCode() == null) {
             return "원내코드(약품코드)가 비어 있습니다.";
         }
@@ -166,7 +166,7 @@ public final class BidExcelReader {
     }
 
     /** 오류 행도 원인을 보여 주려고 저장하므로 열 크기에 맞춰 자른다. */
-    private static BidRow fit(BidRow r) {
+    static BidRow fit(BidRow r) {
         return new BidRow(r.rowNo(), cut(r.hospCode(), 12), cut(r.insCodeRaw(), 20), r.insCode(), cut(r.ingredient(), 300),
                 cut(r.spec(), 200), cut(r.form(), 50), cut(r.bidGroup(), 100), r.exitPrevent(), cut(r.candCodes(), 100),
                 cut(r.company(), 100), null);

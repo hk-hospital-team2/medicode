@@ -46,7 +46,7 @@ public class BidController {
                                          @RequestParam(required = false) String kind) throws IOException {
         try {
             if (file == null || file.isEmpty()) {
-                throw new BidException(HttpStatus.BAD_REQUEST, "올릴 엑셀 파일을 골라 주세요.");
+                throw new BidException(HttpStatus.BAD_REQUEST, "올릴 파일(xlsx 또는 csv)을 골라 주세요.");
             }
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(upload.upload(file.getInputStream(), file.getOriginalFilename(), noticeNo, postedDate, kind));

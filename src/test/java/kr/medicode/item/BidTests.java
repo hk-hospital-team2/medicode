@@ -289,7 +289,7 @@ class BidTests {
     /** 엑셀이 아닌 파일은 글 번호를 묻기 전에 파일 종류로 거절한다(12-07 흐름 점검 U-17) */
     @Test
     void rejectsNonExcelFileBeforeAskingNoticeNumber() {
-        assertThatThrownBy(() -> upload.upload(new ByteArrayInputStream(new byte[] {1, 2}), "std_code_20251031.csv", null, null, null))
+        assertThatThrownBy(() -> upload.upload(new ByteArrayInputStream(new byte[] {1, 2}), "std_code_20251031.txt", null, null, null))
                 .isInstanceOf(BidException.class).hasMessageContaining(".xlsx");
     }
 }
