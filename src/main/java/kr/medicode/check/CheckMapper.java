@@ -55,9 +55,9 @@ public interface CheckMapper {
 
     List<RuleTab> ruleTabs();
 
-    /** status: OPEN·DONE·EXCEPT 중 하나면 그 상태만, urgent 면 우선 검토만 */
+    /** status: OPEN·DONE·EXCEPT 중 하나면 그 상태만, urgent 면 우선 검토만, oldest 면 처음 걸린 날이 이른 것부터 */
     List<ResultRow> results(@Param("ruleId") String ruleId, @Param("all") boolean includeResolved,
-                            @Param("status") String status, @Param("urgent") boolean urgent);
+                            @Param("status") String status, @Param("urgent") boolean urgent, @Param("oldest") boolean oldest);
 
     Optional<RunView> latestRun();
 

@@ -105,8 +105,9 @@
                 </label>
                 <label class="check"><input type="checkbox" name="urgent" value="true" th:checked="${urgent}"> 우선 검토만</label>
                 <label class="check"><input type="checkbox" name="all" value="true" th:checked="${all}"> 해소된 대상도 보기</label>
+                <label class="check" th:unless="${tab.countByGroup}"><input type="checkbox" name="oldest" value="true" th:checked="${oldest}"> 오래 걸린 것부터</label>
                 <button type="submit" class="btn">거르기</button>
-                <a th:if="${status != null or urgent or all}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
+                <a th:if="${status != null or urgent or all or oldest}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
                 <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null)}">이 조건 그대로 CSV 내려받기</a>
             </form>
             <p class="note">
@@ -151,7 +152,7 @@
                     <th th:if="${rule == 'CHK-010'}">심평원 특수관리 · 병원 입찰그룹</th>
                     <th th:if="${rule == 'CHK-012'}">공식 규격 · 제품명</th>
                     <th th:if="${rule == 'CHK-003' or rule == 'CHK-004' or rule == 'EXT-001' or rule == 'EXT-002'}">구분</th>
-                    <th>재점검</th><th>처리</th><th>기준일</th>
+                    <th>재점검</th><th>처리</th><th title="처음 걸린 날부터 오늘까지(미처리만)">경과</th><th>기준일</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -162,7 +163,7 @@
                                    th:checked="${draftIds != null and draftIds.contains(groupPick[r.groupKey])}"
                                    th:attr="aria-label='보험코드 ' + ${r.groupKey} + ' 그룹 고르기'">
                         </td>
-                        <th colspan="7" scope="rowgroup">
+                        <th colspan="8" scope="rowgroup">
                             보험코드 <a class="code" th:href="@{/std/search(q=${r.groupKey})}" th:text="${r.groupKey}">000000000</a>
                             <span class="muted" th:text="'· 원내코드 ' + ${d['members'] != null ? d['members'].size() : 0} + '개'">· 원내코드 2개</span>
                         </th>
@@ -232,6 +233,7 @@
                                 <span class="note muted" th:text="${n['basis'] == 'SEQ'} ? '품목기준코드로 맞음' : (${n['basis'] == 'CODE'} ? '표준코드로 맞음' : '제품명·업체명으로 맞음')">맞은 근거</span>
                             </div>
                             <span class="note" th:if="${d['count'] != null and d['count'] > 3}" th:text="'외 ' + (${d['count']} - 3) + '건'">외 1건</span>
+                            <a class="propose" th:if="${rule == 'EXT-001'}" th:href="@{/links/alternatives(item=${r.itemId})}">대체 후보</a>
                         </td>
                         <td th:if="${rule == 'CHK-006'}">
                             <div th:each="c : ${d['changes']}" class="nowrap">
@@ -262,6 +264,9 @@
                                       th:text="${r.handledByName} + ' · ' + ${#temporals.format(r.handledAt, 'MM-dd HH:mm')}">담당자 · 12-06 10:00</span>
                             </th:block>
                         </td>
+                        <td class="nowrap num" th:with="days=${r.openDays()}"
+                            th:title="${r.firstSeenAt != null} ? '처음 걸린 날 ' + ${#temporals.format(r.firstSeenAt, 'yyyy-MM-dd')} : null"
+                            th:text="${days != null} ? ${days} + '일째' : '-'">3일째</td>
                         <td class="nowrap" th:text="${r.baseDate}">2026-08-31</td>
                     </tr>
                 </th:block>
