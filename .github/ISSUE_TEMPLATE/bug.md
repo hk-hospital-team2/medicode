@@ -13,7 +13,7 @@ labels: bug
 
 ## 다시 일으키는 순서
 
-1. (로그인한 계정: staff1 / approver1 / admin1)
+1. (로그인한 계정: master / approver / admin)
 2. (한 일)
 3. (문제가 보이는 순간)
 

@@ -42,6 +42,7 @@ feature/<담당>-<기능>    내 작업 1개.  예: feature/A-stdcode-load, feat
 fix/<담당>-<내용>        고장 고침.     예: fix/D-login-lock
 ```
 
+- 김형준(andykim) 구현본은 `andykim/medicode` 브랜치에 있다. 팀 코드(`kr.medicode`)와 폴더 구조는 같지만 코드가 달라서, develop에 합치기 전에 팀과 먼저 정한다.
 - `main`·`develop` 에는 직접 push할 수 없다(GitHub가 막는다). 반드시 PR로 합친다.
 - 담당은 A·B·C·D(README "담당" 표). 기능 이름은 영어 소문자와 줄표(-)로 짧게.
 - 브랜치는 작게, 오래 두지 않는다. **하루~이틀 안에 PR** 을 올리는 크기로 나눈다.
@@ -68,7 +69,7 @@ git switch -c feature/A-stdcode-load
 ### ③ 작업하고 저장(커밋)
 
 ```powershell
-git status                     # 바뀐 파일 보기. .env 나 data/ 파일이 없어야 정상
+git status                     # 바뀐 파일 보기. application-local.yml 이나 data/ 파일이 없어야 정상
 git add 파일이름               # 올릴 파일만 고르기 (모두면 git add .)
 git diff --cached              # 올라갈 내용 마지막 확인
 git commit -m "[MDC-003] 표준코드 CSV 적재 Job 추가"
@@ -125,7 +126,7 @@ git branch -d feature/A-stdcode-load
 
 **Files changed** 탭을 한 번 훑는다.
 
-- [ ] `.env`, 원본 데이터, 비밀번호·키가 없다
+- [ ] `application-local.yml`, 원본 데이터, 비밀번호·키가 없다
 - [ ] 이미 합쳐진 `db/migration/` 파일을 고치지 않았다(새 파일만 추가)
 - [ ] 남의 패키지나 공용 파일(AGENTS.md 3절 6번)을 고쳤다면 슬랙에 알렸다
 - [ ] CI가 초록 ✓ 이다. 아니면 슬랙에 알렸다
@@ -215,7 +216,7 @@ git restore 파일이름      # 되돌릴 수 없으니 주의
 
 커밋을 지워도 GitHub 기록에 남는다. **지우는 것보다 그 값을 못 쓰게 하는 게 먼저다.**
 
-1. 공공데이터포털 키는 다시 발급받고, 비밀번호는 바꾼다(DB 비밀번호면 `.env` 를 바꾸고 DEVELOPMENT.md 4절로 DB를 새로 만든다).
+1. 공공데이터포털 키는 다시 발급받고, 비밀번호는 바꾼다(DB 비밀번호면 `application-local.yml` 과 MariaDB 계정 비밀번호를 함께 바꾼다. DEVELOPMENT.md 2절).
 2. 슬랙에 바로 알린다. 무엇이, 어느 커밋에 올라갔는지 적는다.
 3. 다음 커밋에서 파일을 빼고, 기록에서 지울지는 PM과 정한다.
 

@@ -29,12 +29,18 @@ spring:
       app_user: medicode_app
       app_password: "앱 계정 비밀번호"
 medicode:
+  seed:
+    password: "시연 계정 비밀번호"   # master · approver · admin 공통, 처음 실행 때만 적용
   sample-dir: data
   mfds:
     service-key: "공공데이터포털 일반 인증키"   # 비워 두면 식약처 수집을 건너뜀
   hira:
     service-key: ""   # 급여 여부 조회(MDC-026). 비우면 위 mfds 키를 씀 (약가기준정보조회서비스 활용 신청 필요)
 ```
+
+- `application-local.yml` 은 `.gitignore` 가 막고 있어 저장소에 올라가지 않습니다. 팀원에게는 슬랙 DM 등으로 따로 전합니다.
+- 비밀값을 새로 더할 때는 `application-local.example.yml` 에 자리표시 값(`YOUR_...`)만 적습니다.
+- 환경 변수로도 줄 수 있습니다: `DB_APP_PASSWORD` · `DB_ADMIN_PASSWORD` · `SEED_PASSWORD` · `MEDICODE_SAMPLE_DIR` · `MEDICODE_UPLOAD_DIR`
 
 ## 3. 실행
 
@@ -44,7 +50,8 @@ powershell -ExecutionPolicy Bypass -File run\backend.ps1
 
 - 처음 실행 때 Flyway가 `medicode` DB에 업무 테이블 17개 · Spring Batch 테이블 · 앱 계정을 만들고, 시연 계정 3개를 만듭니다.
 - 접속: http://localhost:8080 (화면과 서버가 한 프로그램)
-- 시연 JAR 만들기: `backend\gradlew.bat build` → `java -jar backend\build\libs\medicode-backend-0.1.0.jar` (JDK 17 이상)
+- 직접 실행: `.\gradlew.bat bootRun` (Git Bash·macOS: `./gradlew bootRun`)
+- 시연 JAR 만들기: `.\gradlew.bat build` → `java -jar build\libs\medicode-backend-0.1.0.jar` (JDK 17 이상, 저장소 맨 위에서 실행해야 `data` 폴더를 찾음)
 
 ## 4. 처음 데이터 넣기
 
@@ -87,7 +94,32 @@ powershell -ExecutionPolicy Bypass -File run\backend.ps1
 - 후속 코드: 같은 품목기준코드 · 다른 업체 · 사용 중 제품 중 함량 숫자와 입찰 후보가 맞는 제품.
   보험코드는 ① 심평원 제품코드 → ② 앞 8자리가 같은 입찰 후보 → ③ 둘 다 없으면 '확인 필요'(자동 입력 안 함)
 
-## 7. 문제 해결
+## 7. 시험
+
+```powershell
+.\gradlew.bat test     # 규칙 단위 시험 19개, DB 없이 돈다
+.\gradlew.bat build    # 컴파일 + 시험 + JAR
+```
+
+| 시험 | 확인하는 것 |
+| --- | --- |
+| `RulesTest` (7) | 9자리 코드, 양도양수 종료일, 업체명 비교(법인 표기·I-19), 함량 숫자, 공고·표준코드 파일 이름 읽기 |
+| `CandidateServiceTest` (5) | 미연결 후보: 영문→한글 성분 사전, 긴 성분명 일부 일치 제외, 점수 순서 |
+| `PayParseTest` (4) | 급여 조회 응답(JSON·XML) 읽기, 인증 오류 안내 |
+| `JobMessageTest` (3) | 자동 작업 실패 사유 문구 정리 (MyBatis 오류에서 원인 꺼내기) |
+
+- 결과 보고서: `build\reports\tests\test\index.html`
+- PR을 올리면 GitHub Actions(`.github/workflows/ci.yml`)가 같은 `./gradlew build` 를 돌립니다.
+- 화면까지 이어진 기능 확인은 [docs/테스트_가이드.md](docs/테스트_가이드.md) 순서로 합니다.
+
+## 8. DB 구조 바꾸기
+
+- 테이블 변경은 `src/main/resources/db/migration/` 에 **새 번호 파일**(`V7__설명.sql`)로만 합니다. 이미 적용된 V1~V6은 고치지 않습니다.
+- 새 테이블을 만들면 같은 파일에 앱 계정(`medicode_app`) 권한(GRANT)도 넣습니다.
+- 테이블 목록과 계정 구조는 [docs/데이터베이스_구조.md](docs/데이터베이스_구조.md)를 봅니다.
+- 처음 상태로 되돌리기: 서버 중지 → `DROP DATABASE medicode;` · `DROP USER 'medicode_app'@'localhost';` · `DROP USER 'medicode_app'@'%';` → 서버 시작 → 샘플 일괄 적재
+
+## 9. 문제 해결
 
 | 증상 | 확인 |
 | --- | --- |
