@@ -49,7 +49,7 @@ public interface AlternativeMapper {
             SELECT std_code, product_code, item_seq, product_name, company, company_norm, spec, raw_line
               FROM std_code
              WHERE version_id = #{versionId} AND cancel_date IS NULL
-               AND (transfer_end_date IS NULL OR transfer_end_date >= '9999-01-01')
+               AND (transfer_end_date IS NULL OR transfer_end_date > (SELECT base_date FROM std_code_version WHERE version_id = #{versionId}))
                AND raw_line LIKE #{pattern}
             """)
     List<Row> byRawPattern(@Param("versionId") long versionId, @Param("pattern") String pattern);
