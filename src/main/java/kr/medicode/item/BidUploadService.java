@@ -23,7 +23,7 @@ import kr.medicode.audit.AuditService;
 public class BidUploadService {
 
     static final Set<String> KINDS = Set.of("REGULAR", "EXIT", "REBID", "ADD");
-    private static final Pattern NO_IN_NAME = Pattern.compile("_(\\d{3,10})\\.xlsx?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NO_IN_NAME = Pattern.compile("_(\\d{3,10})\\.(xlsx?|csv)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern DATE_IN_NAME = Pattern.compile("(20\\d{2})-(\\d{2})-(\\d{2})");
     private static final int CHUNK = 500;
 
@@ -85,7 +85,7 @@ public class BidUploadService {
             throw new BidException(HttpStatus.CONFLICT, "글 번호 " + no + " 공고는 이미 올렸습니다. 같은 공고는 다시 올릴 수 없습니다.");
         }
 
-        BidSheet sheet = BidExcelReader.read(in);
+        BidSheet sheet = isCsv(fileName) ? BidCsvReader.read(in) : BidExcelReader.read(in);
         if (!sheet.problems().isEmpty()) {
             throw new BidException(HttpStatus.BAD_REQUEST, "입찰품목 내역서 양식이 맞지 않아 저장하지 않았습니다.", sheet.problems());
         }
@@ -116,6 +116,11 @@ public class BidUploadService {
 
     public List<Integer> years() {
         return mapper.years();
+    }
+
+    /** 이름이 .csv 로 끝나면 병원 약 목록 CSV, 그 밖은 입찰 내역서 엑셀로 읽는다. */
+    private static boolean isCsv(String fileName) {
+        return fileName != null && fileName.strip().toLowerCase().endsWith(".csv");
     }
 
     private static boolean blank(String v) {
