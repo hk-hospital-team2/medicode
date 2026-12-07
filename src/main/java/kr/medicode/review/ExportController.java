@@ -65,7 +65,7 @@ public class ExportController {
                 p.printRecord(r.proposalId(), r.statusLabel(), CsvExport.code(r.hospCode()), CsvExport.text(r.ingredient()),
                         CsvExport.text(r.spec()), CsvExport.code(r.oldInsCode()), CsvExport.code(r.newInsCode()),
                         CsvExport.text(r.reason()), r.sourceRuleId() == null ? "" : r.sourceRuleId(),
-                        CsvExport.text(r.proposedByName()), r.proposedAt(), CsvExport.text(r.decidedByName()), r.decidedAt(),
+                        CsvExport.text(r.proposedByName()), CsvExport.time(r.proposedAt()), CsvExport.text(r.decidedByName()), CsvExport.time(r.decidedAt()),
                         CsvExport.text(r.rejectReason()), r.precheckBaseDate() == null ? "" : r.precheckBaseDate(),
                         r.demo() ? "Y" : "");
             }
@@ -86,7 +86,7 @@ public class ExportController {
                 p.printRecord(r.ruleId(), CsvExport.code(r.hospCode()), CsvExport.text(r.ingredient()), CsvExport.text(r.spec()),
                         CsvExport.text(r.bidGroup()), CsvExport.code(r.groupKey()), CsvExport.code(r.causeValue()),
                         r.flagLabel(), r.stateLabel(), r.statusLabel(), CsvExport.text(r.note()), CsvExport.text(r.handledByName()),
-                        r.handledAt(), r.baseDate(), r.demo() ? "Y" : "");
+                        CsvExport.time(r.handledAt()), r.baseDate(), r.demo() ? "Y" : "");
             }
         }
     }

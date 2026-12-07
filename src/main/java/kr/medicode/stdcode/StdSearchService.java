@@ -40,9 +40,11 @@ public class StdSearchService {
             return new StdSearchPage(version, q, 1, PAGE_SIZE, 0, List.of(), hint);
         }
         String like = escapeLike(q);
-        long total = mapper.count(version.versionId(), like, digits);
-        List<StdSearchRow> rows = total == 0 ? List.of()
-                : mapper.search(version.versionId(), like, digits, PAGE_SIZE, (safePage - 1) * PAGE_SIZE);
+        // 이름 일부 검색은 인덱스를 끝까지 훑어야 해서 건수 세기와 목록 읽기를 따로 하면 두 번 훑는다(드문 이름은 약 1초).
+        // 첫 쪽이 한 쪽보다 적게 나오면 그게 전부이므로 건수를 따로 세지 않는다.
+        List<StdSearchRow> rows = mapper.search(version.versionId(), like, digits, PAGE_SIZE, (safePage - 1) * PAGE_SIZE);
+        long total = safePage == 1 && rows.size() < PAGE_SIZE ? rows.size()
+                : mapper.count(version.versionId(), like, digits);
         return new StdSearchPage(version, q, safePage, PAGE_SIZE, total, rows, null);
     }
 
