@@ -16,8 +16,11 @@ public class LinkPageController {
 
     private final LinkAutoService service;
 
-    public LinkPageController(LinkAutoService service) {
+    private final CandidateService candidates;
+
+    public LinkPageController(LinkAutoService service, CandidateService candidates) {
         this.service = service;
+        this.candidates = candidates;
     }
 
     @GetMapping("/links")
@@ -25,6 +28,8 @@ public class LinkPageController {
         model.addAttribute("summary", service.summary());
         model.addAttribute("checks", service.packChecks());
         model.addAttribute("nones", service.noneItems());
+        model.addAttribute("candidates", candidates.unlinked().stream()
+                .collect(java.util.stream.Collectors.toMap(u -> u.item().itemId(), u -> u)));
         return "link/links";
     }
 
