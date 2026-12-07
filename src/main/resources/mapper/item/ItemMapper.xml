@@ -156,6 +156,19 @@
          ORDER BY p.proposal_id DESC
     </select>
 
+    <!-- 감사 기록은 검토 대상(CHECK_RESULT)·제안(LINK_PROPOSAL) 번호로 남으므로 이 품목의 번호로 고른다. 접속 IP는 내보내지 않음 -->
+    <select id="audits" resultType="kr.medicode.audit.AuditViews$LogRow">
+        SELECT a.audit_id, a.occurred_at, a.actor_login, a.actor_role, a.action, a.target_type, a.target_id, a.detail,
+               NULL AS client_ip
+          FROM audit_log a
+         WHERE (a.target_type = 'CHECK_RESULT'
+                AND a.target_id IN (SELECT CAST(c.result_id AS CHAR) FROM check_result c WHERE c.item_id = #{itemId}))
+            OR (a.target_type = 'LINK_PROPOSAL'
+                AND a.target_id IN (SELECT CAST(p.proposal_id AS CHAR) FROM link_proposal p WHERE p.item_id = #{itemId}))
+         ORDER BY a.audit_id DESC
+         LIMIT #{limit}
+    </select>
+
     <select id="notices" resultType="kr.medicode.item.ItemViews$NoticeInfo">
         SELECT n.notice_no, n.posted_date, n.kind, b.row_no, b.ins_code_raw, b.cand_codes, b.company, b.error_reason
           FROM bid_item b

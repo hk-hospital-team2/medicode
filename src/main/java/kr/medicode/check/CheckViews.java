@@ -3,6 +3,7 @@ package kr.medicode.check;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Set;
 
 /** 점검 결과 화면(SCR-07)에 보여 줄 행들과 화면 말. */
 public final class CheckViews {
@@ -15,6 +16,9 @@ public final class CheckViews {
                           long urgent) {
     }
 
+    /** 내역서 '표준코드' 칸에서 "코드 없음"을 뜻하는 값. CheckRules.chk001 이 빈칸은 "(빈칸)"으로 적는다 */
+    static final Set<String> NO_CODE = Set.of("없음", "(빈칸)", "", "-");
+
     /** 검토 대상 한 줄(DB). 상세 값은 detailJson, 화면에는 {@link ResultItem} 으로 읽어서 준다. note·처리자·처리 시각은 마지막 처리(재발하면 이전 처리) */
     public record ResultRow(Long resultId, String ruleId, Long itemId, String groupKey, String causeValue,
                             String detailJson, String priorityFlag, String runState, String status, String hospCode,
@@ -24,6 +28,14 @@ public final class CheckViews {
         /** 아직 처리할 수 있는 대상(미처리이고 해소되지 않음). 처리는 review 패키지(MDC-020) */
         public boolean handleable() {
             return "OPEN".equals(status) && !"RESOLVED".equals(runState);
+        }
+
+        /**
+         * CHK-001 중 내역서 '표준코드' 칸에 보험코드가 아예 없는 품목(조제용 원료·소독제 등, MDC-013 ③). 화면에서
+         * '코드 대상 아님'으로 한꺼번에 고를 때 쓴다. 'A03900711'처럼 무언가 적혀 있는 값은 코드 오류일 수 있어 넣지 않는다.
+         */
+        public boolean noCode() {
+            return "CHK-001".equals(ruleId) && (causeValue == null || NO_CODE.contains(causeValue.strip()));
         }
 
         public String flagLabel() {

@@ -154,6 +154,41 @@ class DashboardTests {
                 .andExpect(jsonPath("$.latestRun.newCnt").value(5));
     }
 
+    /** 식약처 공지에 걸린 품목(MDC-027 ③): 해소되지 않은 EXT만, 공지 일자가 최근인 것부터 사유·일자와 함께 */
+    @Test
+    void mfdsAlertsShowReasonAndDate() throws Exception {
+        long[] it = setUp();
+        jdbc.update("""
+                INSERT INTO mfds_notice (source, notice_key, product_name, company, reason, report_date, raw_json) VALUES
+                  ('SUPPLY', 'TDASH-S1', '가짜정10mg', '가짜제약', '원료 수급 문제', '2092-03-01', '{}'),
+                  ('RECALL', 'TDASH-R1', '가짜주', '가짜제약', '품질 부적합', '2092-03-20', '{}'),
+                  ('RECALL', 'TDASH-R2', '해소된주', '가짜제약', '지난 일', '2092-03-25', '{}')""");
+        result("EXT-001", it[0], "", "URGENT", "NEW", "OPEN");
+        result("EXT-002", it[1], "", "INFO", "KEEP", "DONE");
+        result("EXT-002", it[2], "", "INFO", "RESOLVED", "OPEN");      // 해소: 안 보임
+        jdbc.update("""
+                UPDATE check_result c JOIN hospital_item h ON h.item_id = c.item_id
+                   SET c.mfds_notice_id = (SELECT notice_id FROM mfds_notice WHERE notice_key = CASE h.hosp_code
+                        WHEN 'TDASH-A' THEN 'TDASH-S1' WHEN 'TDASH-B' THEN 'TDASH-R1' ELSE 'TDASH-R2' END)
+                 WHERE c.rule_id LIKE 'EXT-%'""");
+
+        Dashboard d = service.summary();
+        assertThat(d.mfdsItems()).isEqualTo(2);
+        assertThat(d.mfdsAlerts()).extracting(MfdsAlert::hospCode).containsExactly("TDASH-B", "TDASH-A");
+        assertThat(d.mfdsAlerts().get(0).sourceLabel()).isEqualTo("회수·판매중지");
+        assertThat(d.mfdsAlerts().get(1).urgent()).isTrue();
+
+        mvc.perform(get("/").with(user("approver1").roles("APPROVER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("식약처 공지에 걸린 품목")))
+                .andExpect(content().string(containsString("원료 수급 문제")))
+                .andExpect(content().string(containsString("2092-03-01")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("지난 일"))));
+        mvc.perform(get("/api/dashboard").with(user("staff1").roles("STAFF")))
+                .andExpect(jsonPath("$.mfdsItems").value(2))
+                .andExpect(jsonPath("$.mfdsAlerts[1].reason").value("원료 수급 문제"));
+    }
+
     @Test
     void emptyDatabaseShowsGuidanceInsteadOfNumbers() throws Exception {
         assertThat(service.summary().cards().linkRate()).isNull();

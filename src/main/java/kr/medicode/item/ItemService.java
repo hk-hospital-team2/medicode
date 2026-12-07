@@ -63,6 +63,8 @@ public class ItemService {
 
     /** CSV 내보내기(MDC-023)용: 목록과 같은 조건의 모든 행(최대 EXPORT_MAX) */
     public static final int EXPORT_MAX = 50_000;
+    /** 품목 상세 이력 탭에 보이는 처리 기록 수. 더 보려면 이력 화면(/history?target=원내코드) */
+    public static final int AUDIT_MAX = 50;
 
     public List<ItemRow> all(ItemFilter f) {
         Long versionId = mapper.currentVersionId().orElse(null);
@@ -85,7 +87,7 @@ public class ItemService {
         LinkInfo current = links.stream().filter(LinkInfo::isCurrent).findFirst().orElse(null);
         List<LinkInfo> past = links.stream().filter(l -> !l.isCurrent()).toList();
         return Optional.of(new ItemDetail(h, baseDate, std, current, past, mapper.checks(itemId),
-                mapper.proposals(itemId), mapper.notices(h.hospCode())));
+                mapper.proposals(itemId), mapper.notices(h.hospCode()), mapper.audits(itemId, AUDIT_MAX)));
     }
 
     /** 점검 엔진·자동 연결과 같은 순서: 제품코드로 맞은 행이 있으면 그것만, 없으면 대표코드, 그다음 포장코드 */
