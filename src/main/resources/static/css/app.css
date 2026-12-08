@@ -254,7 +254,8 @@ table.grid tr.warn td { background: #fdf3f2; }
 /* ===== 2단계: 구조. 메뉴는 위쪽 가로 탭, 목록은 위·상세는 아래, 맨 아래 상태줄 ===== */
 body { padding-bottom: 28px; }
 .shell { flex-direction: column; min-height: calc(100vh - 59px); }
-.menu { display: flex; flex-wrap: wrap; gap: 2px; width: auto; padding: 6px 10px 0; background: #ece9e4; border-right: 0; border-bottom: 1px solid #7c7c7c; }
+/* 메뉴를 위쪽 가로 탭으로 쓰므로 왼쪽 세로 막대용 flex-basis 176px(39행)이 높이로 먹지 않게 flex:none (12-08: 탭이 170px로 늘어나던 문제) */
+.menu { flex: none; display: flex; flex-wrap: wrap; gap: 2px; width: auto; padding: 6px 10px 0; background: #ece9e4; border-right: 0; border-bottom: 1px solid #7c7c7c; }
 .menu a { padding: 5px 16px; background: linear-gradient(#f4f4f4, #d8d8d8); border: 1px solid #8a8a8a; border-bottom: 0; color: #222; margin-bottom: -1px; }
 .menu a:hover, .menu a:focus { background: linear-gradient(#fff, #e4eef9); }
 .menu a.active { background: #fff; color: #12345f; border-top: 3px solid #2f5fa3; border-left: 1px solid #8a8a8a; padding: 3px 16px 6px; font-weight: 700; }
