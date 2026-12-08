@@ -90,8 +90,11 @@ public class MfdsService {
             throw new MfdsException("이미 수집 중입니다. 끝난 뒤 다시 누르세요.");
         }
         try {
-            mapper.insertFetch(trigger, requestedBy);
-            long fetchId = mapper.lastInsertId();
+            // 같은 커넥션에서 LAST_INSERT_ID()를 읽도록 한 트랜잭션으로 묶는다
+            long fetchId = tx.execute(s -> {
+                mapper.insertFetch(trigger, requestedBy);
+                return mapper.lastInsertId();
+            });
             try {
                 List<Map<String, Object>> supply = source.fetch(MfdsNotice.SUPPLY);
                 List<Map<String, Object>> recall = source.fetch(MfdsNotice.RECALL);
