@@ -2,6 +2,7 @@ package kr.medicode.web;
 
 import java.util.Map;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -47,10 +48,14 @@ public class GlobalModel implements HandlerInterceptor, WebMvcConfigurer {
         }
         Map<String, Object> model = mv.getModel();
         model.putIfAbsent("hospitalLabel", properties.hospitalLabel());
+        model.putIfAbsent("currentPath", currentPath(request));
+        // 오류·로그인 화면은 판 기준일·수집 실패를 안 그린다. DB 장애 때 오류 화면까지 깨지지 않게 묻지 않는다
+        if (request.getDispatcherType() == DispatcherType.ERROR || "/login".equals(currentPath(request))) {
+            return;
+        }
         // 판이 없으면 null(위 띠에 '판 없음'), 마지막 수집이 실패가 아니면 null(알림 띠 없음)
         model.putIfAbsent("stdBaseDate", std.currentVersion().map(StdVersion::baseDate).orElse(null));
         model.putIfAbsent("mfdsFailure", mfds.lastFailure().orElse(null));
-        model.putIfAbsent("currentPath", currentPath(request));
     }
 
     /** 지금 화면 주소(앱 경로 제외). 왼쪽 메뉴에서 지금 메뉴를 강조할 때 쓴다(MDC-030). */
