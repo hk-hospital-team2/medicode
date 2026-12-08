@@ -201,3 +201,6 @@ button.b.sm.pri em{font-style:normal}
 /* 탭 줄: 막대 없이 휠·드래그·활성 탭 자동 이동으로 움직인다 */
 .mdi{scrollbar-width:none;-ms-overflow-style:none}
 .mdi::-webkit-scrollbar{display:none}
+/* 자주 쓰는 근거를 골라 처리 구분이 바뀌면 그 칸을 잠깐 노랗게(조용히 바뀌지 않게) */
+.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%,40%{background:#FFE58A;outline:2px solid #E0A800}100%{background:#fff;outline:0}}

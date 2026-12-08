@@ -39,9 +39,10 @@ public class ProposalController {
 
     /** REVIEW-003 제안 목록(status 없으면 모두) */
     @GetMapping("/api/proposals")
-    @PreAuthorize("hasAnyRole('APPROVER','ADMIN')")
-    public List<ProposalRow> list(@RequestParam(required = false) String status) {
-        return service.list(status);
+    @PreAuthorize("hasAnyRole('STAFF','APPROVER','ADMIN')")
+    public List<ProposalRow> list(@RequestParam(required = false) String status, Authentication auth) {
+        // 담당자는 내가 낸 제안만 본다(결과·반려 사유 확인). 승인자·관리자는 모두
+        return ReviewPageController.decider(auth) ? service.list(status) : service.listMine(status);
     }
 
     /** REVIEW-004 상세 + 승인 전 확인 3가지: 승인자·관리자 또는 제안자 */

@@ -32,4 +32,11 @@
            SET status = #{status}, note = #{note}, handled_by = #{userId}, handled_at = NOW()
          WHERE result_id = #{resultId} AND status = 'OPEN' AND run_state &lt;&gt; 'RESOLVED'
     </update>
+
+    <!-- 잘못 처리한 것을 미처리로 되돌린다(관리자). 처리 근거·처리자는 감사 이력에 남아 있으므로 여기서는 비운다 -->
+    <update id="reopen">
+        UPDATE check_result
+           SET status = 'OPEN', note = NULL, handled_by = NULL, handled_at = NULL
+         WHERE result_id = #{resultId} AND status &lt;&gt; 'OPEN' AND run_state &lt;&gt; 'RESOLVED'
+    </update>
 </mapper>

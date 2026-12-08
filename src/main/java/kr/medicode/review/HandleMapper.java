@@ -24,6 +24,8 @@ public interface HandleMapper {
     int handle(@Param("resultId") long resultId, @Param("status") String status, @Param("note") String note,
                @Param("userId") Long userId);
 
+    int reopen(@Param("resultId") long resultId);
+
     @Select("SELECT user_id FROM app_user WHERE login_id = #{loginId}")
     Optional<Long> userId(@Param("loginId") String loginId);
 }

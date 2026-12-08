@@ -12,6 +12,10 @@ public final class HandleViews {
     public record HandleRequest(String status, String note) {
     }
 
+    /** 미처리로 되돌리기 요청: reason 사유(필수, 500자까지) */
+    public record ReopenRequest(String reason) {
+    }
+
     /** CHECK-006 요청: 고른 검토 대상들에 같은 처리와 근거 */
     public record BulkRequest(List<Long> ids, String status, String note) {
     }
