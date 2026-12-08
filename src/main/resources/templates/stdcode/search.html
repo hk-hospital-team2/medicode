@@ -18,7 +18,7 @@
         <form class="searchbar" th:action="@{/std/search}" method="get" role="search">
             <label for="q" class="sr-only">검색어</label>
             <input id="q" name="q" type="search" th:value="${result.q}" maxlength="100" autofocus
-                   placeholder="보험코드·표준코드·제품코드·품목기준코드 앞자리, 또는 제품명·업체명 일부">
+                   placeholder="보험코드·표준코드·대표코드·제품코드·품목기준코드 앞자리, 또는 제품명·업체명 일부">
             <button type="submit" class="btn">검색</button>
         </form>
 
@@ -59,11 +59,19 @@
                                 <a th:href="@{/std/search(q=${result.q}, page=${result.page}, id=${r.stdId})}"
                                    th:text="${r.stdCode}">8800000000000</a>
                             </td>
-                            <td class="code" th:text="${r.std9}">000000000</td>
+                            <td class="code">
+                                <span th:text="${r.productCode} ?: ${r.std9}">000000000</span>
+                                <span class="note" th:if="${r.productCode != null and r.productCode != r.std9}"
+                                      th:text="'(표준 ' + ${r.std9} + ')'">(표준 000000000)</span>
+                            </td>
                             <td>
                                 <span th:text="${@text.name(r.productName)}">제품명</span>
                                 <span class="tag danger" th:if="${r.cancelDate != null}">취소</span>
-                                <span class="tag ref" th:if="${r.cancelDate == null and r.transferEndDate != null}">양도양수 종료</span>
+                                <th:block th:if="${r.cancelDate == null and r.transferEndDate != null}">
+                                    <span class="tag ref" th:if="${!r.transferEndDate.isAfter(result.version.baseDate)}">양도양수 종료</span>
+                                    <span class="tag ref" th:unless="${!r.transferEndDate.isAfter(result.version.baseDate)}"
+                                          th:text="'양도양수 ' + ${r.transferEndDate} + ' 종료 예정'">양도양수 종료 예정</span>
+                                </th:block>
                             </td>
                             <td th:text="${r.company}">업체</td>
                             <td class="nowrap" th:text="${r.spec}">규격</td>
