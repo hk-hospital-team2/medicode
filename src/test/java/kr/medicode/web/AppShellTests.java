@@ -53,10 +53,12 @@ class AppShellTests {
 
     @Test
     void shellLinksToScreensItHasNoTabFor() throws Exception {
-        // 자동 연결(시연 ③)·연도별 비교처럼 /app 에 탭이 없는 기능은 기존 화면으로 열고, 기존 화면에서 /app 으로 돌아온다
+        // 자동 연결처럼 /app 에 탭이 없는 기능은 기존 화면으로 열고, 기존 화면에서 /app 으로 돌아온다.
+        // 연도별 비교는 /app 탭이 생겨(12-08) 기존 화면 링크를 뺐다
         mvc.perform(get("/app/index.html").with(user("admin1").roles("ADMIN")))
                 .andExpect(content().string(Matchers.allOf(Matchers.containsString("href=\"/links\""),
-                        Matchers.containsString("href=\"/bids/years\""))));
+                        Matchers.not(Matchers.containsString("href=\"/bids/years\"")),
+                        Matchers.containsString("data-s=\"year\""))));
         mvc.perform(get("/links").with(user("admin1").roles("ADMIN")))
                 .andExpect(content().string(Matchers.containsString("class=\"to-app\" href=\"/app\"")));
     }

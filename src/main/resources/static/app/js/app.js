@@ -21,6 +21,25 @@ const nm=s=>{if(s==null)return '';s=String(s);if(s.indexOf('&')<0)return s;const
 const DEMO_TAG=' <span class="tag demo" title="시연용 가짜 데이터(MDC-028)">시연용 데이터</span>';
 const JOBKIND={STD_LOAD:'표준코드 적재',CHECK_RUN:'점검 실행',MFDS_FETCH:'식약처 수집'};
 const VST={COMPLETED:'완료',STARTING:'적재 중',STARTED:'적재 중',STOPPING:'멈추는 중',STOPPED:'중단됨',FAILED:'실패',ABANDONED:'중단됨'};
+/* 처리 근거 메모에 자주 쓰는 말(12-08 실무 UX). 고르면 메모와 처리 구분이 채워지고, 고쳐 쓸 수 있다 */
+const PHRASES={
+  'CHK-001':[['원료·소모품이라 보험 청구 대상이 아님(비급여)','EXCEPT'],['보험코드 오기 수정을 전산팀에 요청함','DONE']],
+  'CHK-002':[['비급여 품목으로 확인함','EXCEPT'],['현재 판에서 빠진 코드, 대체 코드로 연결 변경 제안함','DONE']],
+  'CHK-003':[['허가 취소 확인, 대체 품목으로 바꾸도록 요청함','DONE'],['남은 재고 소진 뒤 사용 중단 예정','DONE']],
+  'CHK-004':[['후속 제품 코드로 연결 변경 제안함','DONE'],['양도양수 확인, 다음 입찰에 새 코드 반영 예정','DONE']],
+  'CHK-005':[['같은 약을 규격·포장별로 나눈 원내코드라 정상','EXCEPT'],['중복 원내코드 정리를 요청함','DONE']],
+  'CHK-006':[['공고마다 공급 업체가 달라 코드가 바뀐 것, 정상','EXCEPT'],['최신 공고 코드로 맞추도록 요청함','DONE']],
+  'CHK-010':[['원내 마약 표시 추가를 요청함','DONE']],
+  'CHK-012':[['포장 단위 표기 차이로 함량은 같음, 정상','EXCEPT'],['병원 규격 표기 수정을 요청함','DONE']],
+  'EXT-001':[['공급중단 확인, 대체 품목 검토를 요청함','DONE'],['원내 재고·공급 문제 없음 확인','EXCEPT']],
+  'EXT-002':[['회수 대상 제조번호 원내 재고 없음 확인','EXCEPT'],['회수 대상 재고를 반품 처리함','DONE']]
+};
+const COMMON_PHRASES=[['확인 결과 문제 없음','EXCEPT']];
+const phraseSelect=(rule,id)=>`<select id="${id}" title="자주 쓰는 근거를 고르면 메모가 채워집니다"><option value="">자주 쓰는 근거 고르기…</option>${[...(PHRASES[rule]||[]),...COMMON_PHRASES].map(([t,st])=>`<option value="${esc(t)}" data-st="${st}">${esc(t)} (${esc(ST[st])})</option>`).join('')}</select>`;
+const wirePhrase=(selId,noteId,stId)=>{const ph=$('#'+selId);if(!ph)return;ph.onchange=()=>{const o=ph.selectedOptions[0];if(!o||!o.value)return;$('#'+noteId).value=o.value;if(o.dataset.st&&$('#'+stId))$('#'+stId).value=o.dataset.st;$('#'+noteId).focus()}};
+const SELR=new Set();      // 점검대상 관리에서 고른 결과 번호(한꺼번에 처리)
+let PREFILL=null;          // 제조사 변경 안내에서 연 연결 변경 제안에 미리 채울 값
+let NOTE_FOCUS=false;
 let IS_ADMIN=false,CAN_PROPOSE=false,ME=null,VERS=[],STD=null,RULES=[],OPEN=0,PAGE=1,PAGES=1,LPAGE=1,LPAGES=1,cur='home';
 
 /* 서버 호출: 로그인이 풀렸으면 로그인 화면으로 */
@@ -117,7 +136,34 @@ async function drawHome(){
     ],[...d.rules,T],{rowCls:r=>r.tot?'tot':(r.countsInDashboard===false?'ref':''),noNum:r=>r.tot,
       dbl:r=>{if(r.ruleId){$('#i-chk').value=r.ruleId;go('items')}}});
     fillRuleOptions();
+    drawTodo(d);
   }catch(e){msg(e.message)}
+}
+/* 오늘 할 일(12-08 실무 UX): 숫자 표를 읽지 않아도 지금 손댈 곳을 누르면 바로 그 목록으로 간다 */
+async function drawTodo(d){
+  const box=$('#h-todo'),items=[];
+  if(!box.querySelector('button'))box.innerHTML='<b>오늘 할 일</b><span class="none">확인 중…</span>';
+  // 제조사 변경·식약처 수집 상태는 따로 물어야 하므로 한꺼번에 보낸다
+  const [mk,mf]=await Promise.all([CAN_PROPOSE?api('/api/maker-changes').catch(()=>null):null,api('/api/mfds/status').catch(()=>null)]);
+  if(CAN_PROPOSE){
+    d.rules.filter(r=>r.countsInDashboard&&r.urgentOpen>0).sort((a,b)=>b.urgentOpen-a.urgentOpen)
+      .forEach(r=>items.push({cls:'red',t:`${r.ruleId} 우선 검토 ${fmt(r.urgentOpen)}건`,tip:r.name,go:()=>openReview(r.ruleId,true)}));
+    const rest=d.rules.filter(r=>r.countsInDashboard&&r.openCount>r.urgentOpen).reduce((s,r)=>s+r.openCount-r.urgentOpen,0);
+    if(rest)items.push({t:`그 밖의 미처리 ${fmt(rest)}건`,tip:'우선 검토가 아닌 미처리',go:()=>{const r=d.rules.find(x=>x.countsInDashboard&&x.openCount>x.urgentOpen);openReview(r.ruleId,false)}});
+    const n=mk?mk.filter(r=>xstate(r)==='TODO').length:0;
+    if(n)items.push({t:`제조사 변경 연결 필요 ${fmt(n)}건`,tip:'병원 게시판 제조사 변경 안내 중 아직 새 코드로 바꾸지 않은 약',go:()=>{$('#x-kind').value='maker';$('#x-st').value='TODO';go('ext')}});
+  }
+  if(IS_ADMIN||!CAN_PROPOSE){
+    if(d.cards.pendingProposals>0)items.push({cls:'red',t:`승인 대기 ${fmt(d.cards.pendingProposals)}건`,tip:'승인함에서 결재',go:()=>{$('#p-st').value='PENDING';go('prop')}});
+  }
+  if(mf&&mf.enabled&&mf.lastFetch&&!mf.lastFetch.success)items.push({cls:'red',t:`식약처 수집 실패 ${dt(mf.lastFetch.finishedAt||mf.lastFetch.startedAt)}`,tip:mf.lastFetch.message||'',go:()=>{$('#x-kind').value='mfds';go('ext')}});
+  box.innerHTML='<b>오늘 할 일</b>'+(items.length?items.map((x,i)=>`<button class="b sm${x.cls?' '+x.cls:''}" data-i="${i}" title="${esc(x.tip||'')}">${esc(x.t)}</button>`).join(''):'<span class="none">지금 급하게 손댈 일이 없습니다.</span>');
+  $$('#h-todo button[data-i]').forEach(b=>b.onclick=()=>items[+b.dataset.i].go());
+}
+/* 점검대상 관리를 그 규칙·미처리로 연다 */
+function openReview(rule,urgent){
+  $('#r-rule').innerHTML||($('#r-rule').innerHTML=reviewRuleOptions());
+  $('#r-rule').value=rule;$('#r-st').value='OPEN';$('#r-urg').value=urgent?'1':'';$('#r-q').value='';go('review');
 }
 const ruleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(r.name)}</option>`).join('');
 function fillRuleOptions(){
@@ -144,6 +190,7 @@ async function drawItems(){
       {t:'검토 대상 규칙',w:190,v:r=>(r.checks||'').replace(/,/g,', '),cls:()=>'red'}
     ],d.rows,{key:r=>r.itemId,start:(PAGE-1)*d.size,sel:r=>openDetail(r.itemId),empty:'조건에 맞는 약품이 없습니다.'});
     clearDetail('#g-items');
+    if(PREFILL){const ix=d.rows.findIndex(r=>r.itemId===PREFILL.itemId);if(ix>=0){DET.tab='propose';pick($('#g-items'),ix)}else PREFILL=null}
   }catch(e){msg(e.message)}
 }
 ['i-link','i-chk','i-tj'].forEach(id=>$('#'+id).addEventListener('change',()=>{PAGE=1;drawItems()}));
@@ -211,18 +258,26 @@ function renderDetail(){
         <tr><th>처리 상태</th><td>${esc(ST[r.status]||r.status)}${done?' · '+esc(r.handledByName||'')+' '+esc(dt(r.handledAt)):''}</td></tr>
         ${done?`<tr><th>근거 메모</th><td>${esc(r.note||'')}</td></tr>`:!CAN_PROPOSE?`<tr><th>처리</th><td style="color:#6B7B8F">처리는 담당자·관리자가 합니다.</td></tr>`:
         `<tr><th>처리</th><td class="ed"><select id="h-st"><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></td></tr>
-         <tr><th>근거 메모</th><td class="ed"><input id="h-note" type="text" maxlength="500" style="width:100%" placeholder="근거를 꼭 적어 주세요."></td></tr>`}</table>
-        ${done||!CAN_PROPOSE?'':'<div class="btns" style="margin-top:6px"><button class="b" id="h-save">처리 저장</button></div>'}`}
+         <tr><th>자주 쓰는 근거</th><td class="ed">${phraseSelect(r.ruleId,'h-ph')}</td></tr>
+         <tr><th>근거 메모</th><td class="ed"><div style="display:flex;gap:4px"><input id="h-note" type="text" maxlength="500" style="flex:1;min-width:0" placeholder="근거를 꼭 적어 주세요. Enter 로 저장합니다."><button class="b sm pri" id="h-save">처리 저장</button></div></td></tr>`}</table>`}
   };
   $('#d-body').innerHTML=B[DET.tab]();
-  const sv=$('#h-save');if(sv)sv.onclick=saveHandle;
+  const sv=$('#h-save');if(sv){sv.onclick=saveHandle;wirePhrase('h-ph','h-note','h-st');
+    $('#h-note').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveHandle()}});
+    if(NOTE_FOCUS){NOTE_FOCUS=false;$('#h-note').focus()}}   // 처리 후 다음 줄이 열리면 바로 이어 적을 수 있게
   if(DET.tab==='propose')wirePropose();
 }
 async function saveHandle(){
   const r=DET.res.row,note=$('#h-note').value.trim();
   if(!note){msg('근거 메모를 적어 주세요.');return}
-  try{await send('/api/checks/'+r.resultId,'PUT',{status:$('#h-st').value,note});
-    msg('처리했습니다.',()=>drawReview());sbmsg('처리했습니다.')}catch(e){msg(e.message)}
+  const host=$('#g-review'),ix=Math.max(0,(host._rows||[]).findIndex(x=>x.row.resultId===r.resultId)),st=$('#h-st').value;
+  try{await send('/api/checks/'+r.resultId,'PUT',{status:st,note});
+    // 확인 창 없이 같은 자리의 다음 줄을 바로 연다(미처리만 보는 중이면 처리한 줄이 빠지고 다음 줄이 올라온다)
+    await drawReview();refreshRuleCounts();
+    const rows=host._rows||[];
+    if(rows.length){DET.tab='handle';NOTE_FOCUS=true;pick(host,Math.min(ix,rows.length-1));sbmsg(r.hospCode+' 처리 완료('+ST[st]+'). 다음 줄을 열었습니다.')}
+    else sbmsg(r.hospCode+' 처리 완료('+ST[st]+'). 이 조건의 줄을 모두 처리했습니다.');
+  }catch(e){msg(e.message)}
 }
 
 /* 표준코드 검색(모든 역할): 현재 판에서 제품명·성분명·코드로 찾는다 */
@@ -275,6 +330,13 @@ function renderStdDetail(){
 }
 
 /* 점검대상 관리 */
+/* 규칙 고르기에 미처리·우선 수를 붙인다(대시보드에서 받은 값이 있을 때) */
+const reviewRuleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(r.name)}${r.openCount!=null?` (미처리 ${fmt(r.openCount)}${r.urgentOpen?' · 우선 '+fmt(r.urgentOpen):''})`:''}</option>`).join('');
+async function refreshRuleCounts(){
+  try{const d=await api('/api/dashboard');RULES=d.rules;OPEN=d.problemCount;drawStatus();
+    const sel=$('#r-rule'),v=sel.value;sel.innerHTML=reviewRuleOptions();sel.value=v}catch(e){}
+}
+const updBulk=()=>{$('#r-sel').textContent=fmt(SELR.size);$('#r-do').disabled=!SELR.size};
 function reviewParams(){
   const p=new URLSearchParams({rule:$('#r-rule').value});
   if($('#r-st').value){p.set('status',$('#r-st').value);p.set('all','true')}
@@ -283,13 +345,20 @@ function reviewParams(){
 }
 async function drawReview(){
   try{
-    if(!RULES.length)RULES=(await api('/api/checks/summary')).map(r=>({ruleId:r.ruleId,name:r.name,countByGroup:r.countByGroup}));
-    const sel=$('#r-rule');if(!sel.options.length)sel.innerHTML=ruleOptions();
+    if(!RULES.length||RULES[0].openCount==null){try{RULES=(await api('/api/dashboard')).rules}catch(e){RULES=(await api('/api/checks/summary')).map(r=>({ruleId:r.ruleId,name:r.name,countByGroup:r.countByGroup}))}}
+    const sel=$('#r-rule');
+    if(!sel.options.length){sel.innerHTML=reviewRuleOptions();
+      // 처음 열면 우선 검토가 가장 많은 규칙, 없으면 미처리가 있는 첫 규칙부터
+      const first=[...RULES].filter(r=>r.countsInDashboard!==false&&r.urgentOpen>0).sort((a,b)=>b.urgentOpen-a.urgentOpen)[0]||RULES.find(r=>r.countsInDashboard!==false&&r.openCount>0);
+      if(first)sel.value=first.ruleId}
     let rows=await api('/api/checks?'+reviewParams());
     const q=$('#r-q').value.trim().toLowerCase();
     if(q)rows=rows.filter(x=>(x.row.hospCode+' '+x.row.ingredient).toLowerCase().includes(q));
     $('#r-cnt').textContent=fmt(rows.length);
+    const ids=new Set(rows.map(x=>x.row.resultId));[...SELR].forEach(i=>{if(!ids.has(i))SELR.delete(i)});updBulk();
+    $('#r-bulk').style.display=CAN_PROPOSE?'':'none';
     grid($('#g-review'),[
+      ...(CAN_PROPOSE?[{t:'선택',w:44,a:'c',v:()=>'',h:x=>x.row.status==='OPEN'?`<input type="checkbox" class="rk" data-id="${x.row.resultId}"${SELR.has(x.row.resultId)?' checked':''} aria-label="${esc(x.row.hospCode)} 고르기">`:''}]:[]),
       {t:'원내코드',w:100,v:x=>x.row.hospCode},{t:'성분명·제품명',w:280,v:x=>x.row.ingredient,h:x=>esc(x.row.ingredient)+(x.row.demo?DEMO_TAG:'')},{t:'규격',w:110,v:x=>x.row.spec||''},
       {t:'입찰그룹',w:90,v:x=>x.row.bidGroup||''},{t:'우선',w:70,a:'c',v:x=>x.row.priorityFlag==='URGENT'?'우선검토':'',cls:x=>x.row.priorityFlag==='URGENT'?'red':''},
       {t:'처리상태',w:90,a:'c',v:x=>ST[x.row.status]||x.row.status,cls:x=>x.row.status==='OPEN'?'red':''},
@@ -298,7 +367,27 @@ async function drawReview(){
     clearDetail('#g-review');
   }catch(e){msg(e.message)}
 }
-['r-rule','r-st','r-urg'].forEach(id=>$('#'+id).addEventListener('change',drawReview));
+['r-rule','r-st','r-urg'].forEach(id=>$('#'+id).addEventListener('change',()=>{SELR.clear();drawReview()}));
+// 고르기 칸을 눌러도 줄 상세는 열지 않는다(목록을 훑으며 여러 줄을 고르게)
+$('#g-review').addEventListener('click',e=>{const c=e.target.closest('input.rk');if(!c)return;e.stopPropagation();
+  const id=+c.dataset.id;c.checked?SELR.add(id):SELR.delete(id);updBulk()},true);
+$('#r-all').onclick=()=>{($('#g-review')._rows||[]).forEach(x=>{if(x.row.status==='OPEN')SELR.add(x.row.resultId)});$$('#g-review input.rk').forEach(c=>c.checked=true);updBulk()};
+$('#r-none').onclick=()=>{SELR.clear();$$('#g-review input.rk').forEach(c=>c.checked=false);updBulk()};
+$('#r-do').onclick=()=>{
+  if(!SELR.size)return;
+  const rule=$('#r-rule').value,n=SELR.size;
+  dialog('고른 '+fmt(n)+'건 한꺼번에 처리',`<table class="fm" style="width:520px"><tr><th style="width:24%">점검항목</th><td>${esc(rule)} · ${fmt(n)}건</td></tr>
+    <tr><th>처리</th><td class="ed"><select id="bk-st"><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></td></tr>
+    <tr><th>자주 쓰는 근거</th><td class="ed">${phraseSelect(rule,'bk-ph')}</td></tr>
+    <tr><th>근거 메모</th><td class="ed"><input id="bk-note" type="text" maxlength="500" style="width:100%" placeholder="고른 건 모두에 같은 근거가 남습니다."></td></tr></table>
+    <div style="color:#6B7B8F;margin-top:6px">같은 보험코드 그룹(CHK-005)은 그룹 안의 줄이 함께 처리됩니다. 이미 처리된 줄은 건너뜁니다.</div>`,
+    [['처리',()=>{const note=$('#bk-note').value.trim();if(!note){$('#bk-note').focus();sbmsg('근거 메모를 적어 주세요.');return false}
+      const st=$('#bk-st').value;
+      send('/api/checks/bulk','PUT',{ids:[...SELR],status:st,note}).then(r=>{SELR.clear();
+        sbmsg(`${fmt(r.handled)}건 처리 완료(${ST[st]})${r.skipped?', '+fmt(r.skipped)+'건은 이미 처리돼 건너뜀':''}.`);
+        drawReview();refreshRuleCounts()}).catch(e=>setTimeout(()=>msg(e.message),50))}],['닫기']]);
+  wirePhrase('bk-ph','bk-note','bk-st');
+};
 $('#r-q').addEventListener('keydown',e=>{if(e.key==='Enter')drawReview()});
 
 /* 연결 변경 제안(담당자·관리자): 후보 보기 + 새 보험코드와 사유로 제안 */
@@ -312,6 +401,8 @@ function proposeBox(){
 async function wirePropose(){
   const id=DET.id;
   // 점검 근거에 새 보험코드가 있으면(CHK-004 후속 제품 등) 미리 채운다. 기존 화면과 같게(12-07 흐름 점검 U-01)
+  if(PREFILL&&PREFILL.itemId===id){$('#pr-code').value=PREFILL.code;$('#pr-why').value=PREFILL.why;PREFILL=null;
+    sbmsg('제조사 변경 안내의 새 보험코드와 사유를 채웠습니다. 후보와 맞는지 확인하고 [제안]을 누르세요.')}
   const ev=DET.mode==='review'&&DET.res?DET.res.detail:null;
   if(ev&&/^\d{9}$/.test(ev.newCode||'')&&!$('#pr-code').value){
     const sx=ev.successor;
@@ -510,15 +601,27 @@ async function drawMaker(){
   const n=k=>rows.filter(r=>xstate(r)===k).length;
   $('#x-sum').textContent=rows.length?`안내 ${fmt(rows.length)}행 · 병원 목록에 있음 ${fmt(rows.filter(r=>r.inHospitalList).length)} · 입찰 후보에 있음 ${fmt(rows.filter(r=>r.inCandidates).length)} · 연결 변경 필요 ${fmt(n('TODO'))} · 제안 대기 ${fmt(n('PENDING'))} · 새 코드로 연결됨 ${fmt(n('APPLIED'))}`
     :'올린 제조사 변경 안내가 없습니다. 병원 게시판에서 받은 안내 엑셀(xlsx)을 올려 주세요.';
+  if(rows.length&&CAN_PROPOSE)$('#x-sum').textContent+='  ·  줄을 두 번 누르면 그 약품의 연결 변경 제안을 새 코드와 함께 엽니다.';
   $('#x-title').textContent='제조사 변경 목록';$('#x-cnt').textContent=fmt(shown.length);
   grid($('#g-ext'),[
-    {t:'안내 파일',w:130,v:r=>r.sourceFile},{t:'행',w:44,a:'r',v:r=>r.rowNo},
+    {t:'원내코드',w:90,v:r=>r.hospCodeOld||r.hospCodeNew||''},
+    {t:'지금 상태',w:110,a:'c',v:r=>XSTATE[xstate(r)]+(r.pendingProposalId?' #'+r.pendingProposalId:''),cls:r=>xstate(r)==='TODO'?'red':''},
     {t:'이전 코드',w:84,a:'c',v:r=>r.insCodeOld||''},{t:'이전 제품명',w:170,v:r=>r.productOld||''},{t:'이전 업체',w:100,v:r=>r.companyOld||''},
     {t:'새 코드',w:84,a:'c',v:r=>r.insCodeNew||''},{t:'새 제품명',w:170,v:r=>r.productNew||''},{t:'새 업체',w:100,v:r=>r.companyNew||''},
     {t:'병원 목록',w:64,a:'c',v:r=>r.inHospitalList?'Y':''},{t:'입찰 후보',w:64,a:'c',v:r=>r.inCandidates?'Y':''},
-    {t:'원내코드',w:90,v:r=>r.hospCodeOld||r.hospCodeNew||''},
-    {t:'지금 상태',w:110,v:r=>XSTATE[xstate(r)],cls:r=>xstate(r)==='TODO'?'red':''}
-  ],shown,{empty:'조건에 맞는 안내 행이 없습니다.',dbl:r=>{const c=r.hospCodeOld||r.hospCodeNew;if(c){$('#i-q').value=c;PAGE=1;go('items')}}});
+    {t:'안내 파일',w:200,v:r=>r.sourceFile},{t:'행',w:44,a:'r',v:r=>r.rowNo}
+  ],shown,{empty:'조건에 맞는 안내 행이 없습니다.',dbl:makerAction});
+}
+/* 제조사 변경 안내 한 줄 → 그 약품의 연결 변경 제안(새 코드·사유 채움). 이미 바뀌었거나 제안 중이면 약품 정보만 연다 */
+function makerAction(r){
+  const c=r.hospCodeOld||r.hospCodeNew,s=xstate(r);
+  if(!r.itemId||!c){msg('병원 약품 목록에 없는 코드입니다. 처리할 것이 없습니다.');return}
+  ['#i-chk','#i-link','#i-g','#i-tj'].forEach(id=>{if($(id))$(id).value=''});   // 다른 조건에 가려 안 보이는 일이 없게
+  $('#i-q').value=c;PAGE=1;
+  if(s==='TODO'&&CAN_PROPOSE&&/^\d{9}$/.test(r.insCodeNew||'')){
+    PREFILL={itemId:r.itemId,code:r.insCodeNew,why:`제조사 변경 안내(${r.sourceFile} ${r.rowNo}행): ${r.productOld||r.insCodeOld}(${r.companyOld||''}) → ${r.productNew||r.insCodeNew}(${r.companyNew||''})`};
+  }else{PREFILL=null;sbmsg(s==='PENDING'?'이미 제안 #'+r.pendingProposalId+' 이(가) 승인을 기다립니다.':s==='APPLIED'?'이미 새 코드로 연결돼 있습니다.':'약품 정보를 엽니다.')}
+  go('items');
 }
 async function drawMfds(){
   const [mf,a,b]=await Promise.all([api('/api/mfds/status'),api('/api/checks?rule=EXT-001'),api('/api/checks?rule=EXT-002')]);
@@ -740,7 +843,7 @@ $$('#mdi button').forEach(b=>b.onclick=()=>go(b.dataset.s));
     CAN_PROPOSE=ME.roles.some(r=>r==='STAFF'||r==='ADMIN');
     const hide=(tab,on)=>{if(!on)$('[data-s='+tab+']').style.display='none'};
     hide('year',CAN_PROPOSE);
-    hide('bids',CAN_PROPOSE);if(!CAN_PROPOSE)$('#lk-years').style.display='none';  // 입찰 올리기·병합·연도별 비교: 담당자·관리자
+    hide('bids',CAN_PROPOSE);                                    // 입찰 올리기·병합·연도별 비교: 담당자·관리자
     hide('prop',ME.roles.some(r=>r==='APPROVER'||r==='ADMIN'));  // 승인함: 승인자·관리자
     ['impact','base','set'].forEach(t=>hide(t,IS_ADMIN));        // 판 비교·기준판·설정: 관리자만
     if(!IS_ADMIN)$('#l-kind option[value=job]').remove();        // 작업 기록도 관리자만

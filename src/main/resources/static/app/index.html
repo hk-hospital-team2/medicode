@@ -19,7 +19,6 @@
     <!-- 탭이 없는 기능은 기존 화면으로 연다(같은 창, 기존 화면 위 띠의 [업무 화면으로]로 돌아옴) -->
     <span class="mdi-links" aria-label="기존 화면">
       <a href="/links" title="자동 연결 결과와 연결 안 된 품목의 후보(기존 화면)">자동 연결</a>
-      <a href="/bids/years" id="lk-years" title="해마다 정기입찰 목록이 어떻게 바뀌었는지(기존 화면)">연도별 비교</a>
     </span>
     <button class="b" id="tb-out">로그아웃</button>
   </div>
@@ -47,6 +46,7 @@
         <div class="pn" style="flex:1"><div class="ph">기본 현황</div><div class="pb"><table class="fm" id="h-basic"></table></div></div>
         <div class="pn" style="flex:1"><div class="ph">판 갱신 현황</div><div class="pb"><table class="fm" id="h-upd"></table></div></div>
       </div>
+      <div class="todo" id="h-todo" aria-label="오늘 할 일"></div>
       <div class="gh"><b>점검항목별 현황</b><i class="sp"></i><span style="color:#6B7B8F">줄을 두 번 누르면 그 항목의 약품 목록으로 갑니다. 참고 항목은 합계에서 뺍니다.</span></div>
       <div class="grid" id="g-home" tabindex="0"></div>
     </section>
@@ -82,11 +82,13 @@
     <section class="scr" id="s-review">
       <div class="cond">
         <span class="fi"><span class="lb">점검항목</span><select id="r-rule"></select></span>
-        <span class="fi"><span class="lb">처리상태</span><select id="r-st"><option value="">전체</option><option value="OPEN">미처리</option><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></span>
+        <span class="fi"><span class="lb">처리상태</span><select id="r-st"><option value="">전체</option><option value="OPEN" selected>미처리</option><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></span>
         <span class="fi"><span class="lb">우선검토</span><select id="r-urg"><option value="">전체</option><option value="1">우선 검토만</option></select></span>
         <span class="fi"><span class="lb">검색어</span><input id="r-q" style="width:200px" title="원내코드·성분명"></span>
       </div>
-      <div class="gh"><b>점검대상 목록</b><i class="sp"></i><span class="cnt">총 <em id="r-cnt">0</em> 건</span></div>
+      <div class="gh"><b>점검대상 목록</b><i class="sp"></i>
+        <span class="bulk" id="r-bulk"><button class="b sm" id="r-all" title="지금 목록의 미처리를 모두 고릅니다">미처리 모두 고르기</button><button class="b sm" id="r-none">고르기 풀기</button><button class="b sm pri" id="r-do" disabled>고른 <em id="r-sel">0</em>건 한꺼번에 처리</button></span>
+        <span class="cnt">총 <em id="r-cnt">0</em> 건</span></div>
       <div class="grid" id="g-review" tabindex="0"></div>
     </section>
 
