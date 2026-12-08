@@ -73,7 +73,7 @@ public class ApiErrors {
     @ExceptionHandler(MfdsException.class)
     ResponseEntity<Object> mfds(MfdsException e) {
         MfdsViews.Fetch last = mfds.status().lastSuccess();
-        return body(HttpStatus.BAD_GATEWAY, e.getMessage(), "lastSuccessAt", last == null ? null : last.finishedAt());
+        return body(e.status(), e.getMessage(), "lastSuccessAt", last == null ? null : last.finishedAt());
     }
 
     private static ResponseEntity<Object> body(HttpStatus status, String message, String key, Object value) {

@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import kr.medicode.MedicodeTest;
 
 /** 로그인·잠금·역할별 접근(MDC-001, MDC-002). */
 @MedicodeTest
+@Transactional   // 실패 횟수·잠금이 공유 시험 DB에 남지 않게
 class LoginTests {
 
     @Autowired

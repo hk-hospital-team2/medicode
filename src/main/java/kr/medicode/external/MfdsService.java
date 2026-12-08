@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -87,7 +88,7 @@ public class MfdsService {
     /** 받아 오는 곳을 바꿔 넣을 수 있게(시험) 나눈 본체 */
     public CollectResult collect(String trigger, String requestedBy, MfdsSource source) {
         if (!running.compareAndSet(false, true)) {
-            throw new MfdsException("이미 수집 중입니다. 끝난 뒤 다시 누르세요.");
+            throw new MfdsException(HttpStatus.CONFLICT, "이미 수집 중입니다. 끝난 뒤 다시 누르세요.");
         }
         try {
             // 같은 커넥션에서 LAST_INSERT_ID()를 읽도록 한 트랜잭션으로 묶는다
@@ -176,7 +177,7 @@ public class MfdsService {
     @Transactional
     public MatchResult rematch() {
         if (!hasCurrentVersion()) {
-            throw new MfdsException("현재 표준코드 판이 없어 대조할 수 없습니다. 표준코드를 먼저 적재하세요.");
+            throw new MfdsException(HttpStatus.CONFLICT, "현재 표준코드 판이 없어 대조할 수 없습니다. 표준코드를 먼저 적재하세요.");
         }
         Matched m = matchAndRecord();
         CheckRunResult c = m.run();
