@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import kr.medicode.common.Concurrency;
+
 /** 입찰 공고 API(BID-002~004). 담당자·관리자. */
 @RestController
 @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
@@ -65,7 +67,7 @@ public class BidController {
     @PostMapping("/api/bids/merge")
     public ResponseEntity<Object> merge(@Valid @RequestBody MergeRequest req) {
         try {
-            return ResponseEntity.ok(merge.merge(req.year()));
+            return ResponseEntity.ok(Concurrency.retry(() -> merge.merge(req.year())));
         } catch (BidException e) {
             return error(e);
         }

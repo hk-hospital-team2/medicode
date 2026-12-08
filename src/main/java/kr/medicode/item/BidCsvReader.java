@@ -69,6 +69,7 @@ public final class BidCsvReader {
         if (rows.stream().noneMatch(r -> !r.error())) {
             problems.add(rows.isEmpty() && text.isBlank() ? "빈 파일입니다. 머리글과 품목 행이 있어야 합니다."
                     : "읽을 품목 행이 없습니다.");
+            problems.addAll(BidRow.firstErrors(rows));
         }
         return new BidSheet("ADHOC", 1, rows, problems);
     }

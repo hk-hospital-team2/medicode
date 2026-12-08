@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import kr.medicode.common.Concurrency;
 import kr.medicode.audit.AuditService;
 import kr.medicode.check.CheckRecords.Finding;
 import kr.medicode.check.CheckRunResult;
@@ -95,7 +96,7 @@ public class MfdsService {
             try {
                 List<Map<String, Object>> supply = source.fetch(MfdsNotice.SUPPLY);
                 List<Map<String, Object>> recall = source.fetch(MfdsNotice.RECALL);
-                CollectResult r = tx.execute(s -> store(fetchId, supply, recall));
+                CollectResult r = Concurrency.retry(() -> tx.execute(s -> store(fetchId, supply, recall)));
                 mapper.finishFetch(fetchId, true, r.supplyTotal(), r.recallTotal(), r.inserted(),
                         r.runId() == 0 ? null : r.matchedItems(), r.runId() == 0 ? null : r.runId(),
                         r.runId() == 0 ? "현재 표준코드 판이 없어 대조는 건너뜀" : null);

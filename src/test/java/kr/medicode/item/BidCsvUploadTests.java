@@ -120,6 +120,19 @@ class BidCsvUploadTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bid_notice WHERE notice_no = '90005'", Integer.class)).isZero();
     }
 
+    /** 모든 행이 오류면 받지 않되, 어느 행을 왜 고쳐야 하는지 앞 몇 행을 함께 알려 준다(12-08 보안 입력 QA) */
+    @Test
+    void allRowsWrongTellsWhichRowsAndWhy() {
+        String longName = "가".repeat(301);
+        byte[] csv = ("원내코드,성분명\nT0300," + longName + "\nT0301T0301T0301,짧은 성분\n").getBytes(StandardCharsets.UTF_8);
+        assertThatThrownBy(() -> up(csv, "2026-12-08_90006.csv"))
+                .isInstanceOf(BidException.class)
+                .satisfies(e -> assertThat(((BidException) e).reasons())
+                        .contains("읽을 품목 행이 없습니다.")
+                        .anyMatch(s -> s.startsWith("2행: 값이 너무 깁니다"))
+                        .anyMatch(s -> s.startsWith("3행: 원내코드가 12자를 넘습니다")));
+    }
+
     @Test
     void guessesNoticeFromCsvFileName() {
         assertThat(BidUploadService.guess("2026-12-07_90001.csv"))

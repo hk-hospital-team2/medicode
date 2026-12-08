@@ -85,6 +85,20 @@ class HistoryTests {
                 + " ORDER BY audit_id DESC LIMIT 1", String.class)).isEqualTo("GET /api/jobs");
     }
 
+    /** 로그인 화면에 아주 긴 아이디를 넣어도 실패 기록이 남는다(12-08 보안 입력 QA: 전에는 열이 넘쳐 500) */
+    @Test
+    void longValuesAreClippedNotLost() {
+        String longId = "<img src=x onerror=alert(1)>".repeat(10);          // 270자
+        audit.recordAs(longId, "LOGIN_FAIL", "bad", "10.0.0.7");
+        var row = jdbc.queryForMap("SELECT actor_login, target_id FROM audit_log WHERE client_ip = '10.0.0.7' "
+                + "ORDER BY audit_id DESC LIMIT 1");
+        assertThat((String) row.get("actor_login")).hasSize(50).endsWith("…").startsWith("<img src=x");
+        assertThat((String) row.get("target_id")).hasSize(100).endsWith("…");
+        assertThat(AuditService.clip("가나다", 3)).isEqualTo("가나다");
+        assertThat(AuditService.clip("가나다라", 3)).isEqualTo("가나…");
+        assertThat(AuditService.clip(null, 3)).isNull();
+    }
+
     @Test
     void thereIsNoWayToChangeHistory() throws Exception {
         mvc.perform(delete("/api/audit").with(csrf()).with(user("admin1").roles("ADMIN")))

@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import kr.medicode.common.Concurrency;
+
 /**
  * 연결 변경 제안 폼(품목 상세 연결 탭, SCR-06)과 승인함(SCR-08, REVIEW-002).
  * 승인함은 승인자·관리자만. 본인 제안은 버튼 없이 보여 주고, 서버도 403으로 막는다.
@@ -88,7 +90,7 @@ public class ReviewPageController {
     @PreAuthorize("hasAnyRole('APPROVER','ADMIN')")
     public String approve(@PathVariable long id, @RequestParam(required = false) String status, RedirectAttributes ra) {
         try {
-            ra.addFlashAttribute("approved", service.approve(id));
+            ra.addFlashAttribute("approved", Concurrency.retry(() -> service.approve(id)));
         } catch (ProposalException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

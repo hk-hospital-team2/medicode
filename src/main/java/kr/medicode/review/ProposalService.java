@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import kr.medicode.audit.AuditService;
+import kr.medicode.common.Concurrency;
 import kr.medicode.check.CheckRunResult;
 import kr.medicode.check.CheckService;
 import kr.medicode.item.ItemMapper;
@@ -66,6 +67,9 @@ public class ProposalService {
     public long create(Long itemId, String newInsCode, String reason, Long sourceResultId) {
         if (itemId == null) {
             throw new ProposalException(HttpStatus.BAD_REQUEST, "품목을 고르세요.");
+        }
+        if (mapper.lockItem(itemId).isEmpty()) {
+            throw new ProposalException(HttpStatus.NOT_FOUND, "그런 품목이 없습니다.");
         }
         ItemTarget item = mapper.item(itemId)
                 .orElseThrow(() -> new ProposalException(HttpStatus.NOT_FOUND, "그런 품목이 없습니다."));
@@ -131,7 +135,7 @@ public class ProposalService {
             throw new ProposalException(HttpStatus.UNPROCESSABLE_CONTENT, "승인 전 확인을 통과하지 못했습니다.", pc);
         }
         long userId = me();
-        if (mapper.approve(id, userId, pcJson) != 1) {
+        if (Concurrency.updated(() -> mapper.approve(id, userId, pcJson)) != 1) {
             throw new ProposalException(HttpStatus.CONFLICT, "그사이 다른 사람이 결재한 제안입니다.");
         }
         long vid = items.currentVersionId().orElseThrow();
@@ -151,7 +155,7 @@ public class ProposalService {
     public void reject(long id, String reason) {
         ProposalRow p = decidable(id, "PROPOSAL_REJECT");
         String why = text(reason, "반려 사유를 적어 주세요.", "반려 사유");
-        if (mapper.reject(id, me(), why) != 1) {
+        if (Concurrency.updated(() -> mapper.reject(id, me(), why)) != 1) {
             throw new ProposalException(HttpStatus.CONFLICT, "그사이 다른 사람이 결재한 제안입니다.");
         }
         audit.record("PROPOSAL_REJECT", "LINK_PROPOSAL", String.valueOf(id),

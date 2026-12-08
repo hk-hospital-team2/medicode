@@ -106,6 +106,7 @@ public final class BidExcelReader {
         }
         if (rows.stream().noneMatch(r -> !r.error())) {
             problems.add("읽을 품목 행이 없습니다. 머리글은 " + (headerIdx + 1) + "행에서 찾았습니다.");
+            problems.addAll(BidRow.firstErrors(rows));
         }
         return new BidSheet(form, headerIdx + 1, rows, problems);
     }

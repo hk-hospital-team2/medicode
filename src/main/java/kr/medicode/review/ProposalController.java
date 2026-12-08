@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import kr.medicode.common.Concurrency;
 import kr.medicode.review.ProposalViews.CreateRequest;
 import kr.medicode.review.ProposalViews.ProposalRow;
 import kr.medicode.review.ProposalViews.RejectRequest;
@@ -63,7 +64,7 @@ public class ProposalController {
     @PreAuthorize("hasAnyRole('APPROVER','ADMIN')")
     public ResponseEntity<Object> approve(@PathVariable long id) {
         try {
-            return ResponseEntity.ok(service.approve(id));
+            return ResponseEntity.ok(Concurrency.retry(() -> service.approve(id)));
         } catch (ProposalException e) {
             return error(e);
         }

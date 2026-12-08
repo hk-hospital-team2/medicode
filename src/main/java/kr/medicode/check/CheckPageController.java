@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import kr.medicode.common.Concurrency;
+
 /**
  * 점검 결과 화면(SCR-07). 규칙 탭, 검토 대상 목록(CHK-004는 후속 코드와 근거, CHK-005는 같은 코드끼리 묶음).
  * 보기는 모든 역할, [다시 점검]은 담당자·관리자. 처리(조치 완료·정상 예외, 일괄)는 review 패키지(MDC-020)가 받는다.
@@ -66,7 +68,7 @@ public class CheckPageController {
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public String run(@RequestParam(required = false) String rule, RedirectAttributes ra) {
         try {
-            ra.addFlashAttribute("ran", service.run("MANUAL", null));
+            ra.addFlashAttribute("ran", Concurrency.retry(() -> service.run("MANUAL", null)));
         } catch (CheckException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

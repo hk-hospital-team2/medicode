@@ -16,6 +16,16 @@ class MfdsParseTests {
 
     final JsonMapper json = JsonMapper.builder().build();
 
+    /** 바깥 API HTTP 오류를 할 일로 말한다(12-08 장애 QA: 틀린 키면 "HTTP 403 로 응답했습니다"만 나왔음) */
+    @Test
+    void httpErrorsSayWhatToDo() {
+        assertThat(MfdsClient.httpReason(403)).contains("인증 키", "PUBLIC_API_KEY");
+        assertThat(MfdsClient.httpReason(401)).contains("인증 키");
+        assertThat(MfdsClient.httpReason(429)).contains("한도");
+        assertThat(MfdsClient.httpReason(503)).contains("잠시 뒤");
+        assertThat(MfdsClient.httpReason(404)).contains("HTTP 404");
+    }
+
     @Test
     void supplyPageIsFlatList() {
         String body = """

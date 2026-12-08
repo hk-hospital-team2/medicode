@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import kr.medicode.common.Concurrency;
+
 /** 입찰 공고 관리 화면(SCR-05, BID-001): 내역서 올리기, 공고 목록, 원내코드 기준 병합. 담당자·관리자. */
 @Controller
 @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
@@ -59,7 +61,7 @@ public class BidPageController {
     @PostMapping("/bids/merge")
     public String merge(@RequestParam int year, RedirectAttributes ra) {
         try {
-            ra.addFlashAttribute("merged", merge.merge(year));
+            ra.addFlashAttribute("merged", Concurrency.retry(() -> merge.merge(year)));
         } catch (BidException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
