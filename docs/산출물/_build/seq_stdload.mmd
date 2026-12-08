@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor AD as 관리자
+    participant C as StdCodeController
+    participant J as StdCodeLoadJob (Spring Batch)
+    participant DB as MariaDB
+    participant L as LinkAutoJob
+    participant R as RecheckJob
+    AD->>C: POST /api/std/versions (CSV, 기준일)
+    C->>C: 열 이름·개수 확인(22열, cp949)
+    alt 형식 다름
+        C-->>AD: 400 원인 안내
+    else 같은 기준일 있음
+        C-->>AD: 409
+    else 정상
+        C->>J: 작업 시작 → 202 {jobId}
+        loop 청크(예: 1,000행)
+            J->>DB: INSERT std_code (코드는 문자열, 8자리 제품코드는 앞에 0)
+        end
+        J->>DB: std_code_version 등록(행 수·건너뛴 행), BATCH_* 실행 기록
+        J->>L: 현재 판이면 자동 연결(MANUAL 제외)
+        L->>R: 전체 재점검 → 신규·유지·재발·해소
+    end

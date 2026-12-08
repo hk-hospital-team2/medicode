@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  점검 실행(MDC-013~016)과 재점검 구분(MDC-020). 판정은 Java(CheckRules)가 하고, 여기서는 행을 모으고 결과를 적는다.
+  품목의 보험코드 = 지금 연결이 있으면(연결 없음 제외) 그 코드, 없으면 병원 내역서 값(승인으로 바뀐 코드가 바로 반영된다).
+-->
+<mapper namespace="kr.medicode.check.CheckMapper">
+
+    <select id="findVersion" resultType="kr.medicode.check.CheckRecords$Version">
+        SELECT version_id, base_date
+          FROM std_code_version
+        <where>
+            <choose>
+                <when test="versionId != null">version_id = #{versionId}</when>
+                <otherwise>is_current = TRUE</otherwise>
+            </choose>
+        </where>
+         LIMIT 1
+    </select>
+
+    <sql id="effective">
+        SELECT h.item_id, h.hosp_code, h.spec, h.bid_group, h.first_notice_id,
+               CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS code
+          FROM hospital_item h
+          LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE
+    </sql>
+
+    <select id="subjects" resultType="kr.medicode.check.CheckRecords$Subject">
+        SELECT e.item_id, e.hosp_code, e.code, e.spec, e.bid_group, n.posted_date AS notice_date, n.notice_no,
+               (SELECT b.ins_code_raw
+                  FROM bid_item b JOIN bid_notice bn ON bn.notice_id = b.notice_id
+                 WHERE b.hosp_code = e.hosp_code AND b.error_reason IS NULL
+                 ORDER BY bn.posted_date DESC, b.bid_item_id DESC LIMIT 1) AS ins_code_raw,
+               (SELECT b.cand_codes
+                  FROM bid_item b JOIN bid_notice bn ON bn.notice_id = b.notice_id
+                 WHERE b.hosp_code = e.hosp_code AND b.error_reason IS NULL AND b.cand_codes IS NOT NULL
+                 ORDER BY bn.posted_date DESC, b.bid_item_id DESC LIMIT 1) AS cand_codes
+          FROM (<include refid="effective"/>) e
+          LEFT JOIN bid_notice n ON n.notice_id = e.first_notice_id
+         ORDER BY e.item_id
+    </select>
+
+    <sql id="stdCols">
+        s.std_code, s.rep_code, s.product_code, s.item_seq, s.company, s.company_norm, s.product_name, s.spec,
+        s.cancel_date, s.transfer_end_date, s.special_class
+    </sql>
+
+    <select id="linkedRows" resultType="kr.medicode.check.CheckRecords$StdRow">
+        SELECT e.item_id, 'P' AS via, <include refid="stdCols"/>
+          FROM (<include refid="effective"/>) e
+          JOIN std_code s ON s.version_id = #{versionId} AND s.product_code = e.code
+        UNION ALL
+        SELECT e.item_id, 'R' AS via, <include refid="stdCols"/>
+          FROM (<include refid="effective"/>) e
+          JOIN std_code s ON s.version_id = #{versionId} AND s.rep9 = e.code
+        UNION ALL
+        SELECT e.item_id, 'S' AS via, <include refid="stdCols"/>
+          FROM (<include refid="effective"/>) e
+          JOIN std_code s ON s.version_id = #{versionId} AND s.std9 = e.code
+         <!-- 규칙이 rows.get(0) 으로 대표 제품명·업체를 고르므로 순서를 고정한다(같은 판이면 같은 결과) -->
+         ORDER BY item_id, via, std_code
+    </select>
+
+    <select id="rowsBySeq" resultType="kr.medicode.check.CheckRecords$StdRow">
+        SELECT NULL AS item_id, NULL AS via, <include refid="stdCols"/>
+          FROM std_code s
+         WHERE s.version_id = #{versionId}
+           AND s.item_seq IN <foreach collection="seqs" item="q" open="(" separator="," close=")">#{q}</foreach>
+    </select>
+
+    <!-- CHK-006(MDC-017): 공고 행마다 '표준코드' 열 값(9자리로 맞춘 값, 아니면 원본). 오류 행은 뺀다.
+         병합(MDC-007)처럼 가장 늦은 해 공고만 본다. 지난해 공고는 연도별 비교(MDC-009)용이라 해가 바뀌며 코드가 바뀐 것까지 세면 안 된다 -->
+    <select id="bidCodes" resultType="kr.medicode.check.CheckRecords$BidCode">
+        SELECT h.item_id, n.notice_no, n.posted_date,
+               COALESCE(b.ins_code, NULLIF(TRIM(b.ins_code_raw), '')) AS code
+          FROM bid_item b
+          JOIN bid_notice n ON n.notice_id = b.notice_id
+          JOIN hospital_item h ON h.hosp_code = b.hosp_code
+         WHERE b.error_reason IS NULL
+           AND n.bid_year = (SELECT MAX(bid_year) FROM bid_notice)
+         ORDER BY h.item_id, n.posted_date, b.bid_item_id
+    </select>
+
+    <select id="existing" resultType="kr.medicode.check.CheckRecords$Existing">
+        SELECT result_id, rule_id, item_id, group_key, cause_value, run_state, status
+          FROM check_result
+         WHERE rule_id IN <foreach collection="rules" item="r" open="(" separator="," close=")">#{r}</foreach>
+    </select>
+
+    <insert id="insertRun">
+        INSERT INTO check_run (trigger_type, version_id) VALUES (#{trigger}, #{versionId})
+    </insert>
+
+    <select id="lastInsertId" resultType="long">
+        SELECT LAST_INSERT_ID()
+    </select>
+
+    <insert id="insertResult">
+        INSERT INTO check_result (rule_id, item_id, group_key, cause_value, detail_json, priority_flag, first_run_id,
+                                  last_run_id, run_state, status, mfds_notice_id)
+        VALUES (#{ruleId}, #{itemId}, #{groupKey}, #{cause}, #{detail}, #{flag}, #{runId}, #{runId}, 'NEW', 'OPEN',
+                #{mfdsNoticeId})
+    </insert>
+
+    <!-- 재발이면 처리 상태를 미처리로 되돌린다. 처리 근거(note)는 이력으로 남겨 둔다 -->
+    <update id="updateResult">
+        UPDATE check_result
+           SET cause_value = #{cause}, detail_json = #{detail}, priority_flag = #{flag}, last_run_id = #{runId},
+               run_state = #{state}, mfds_notice_id = #{mfdsNoticeId}
+               <if test="reopen">, status = 'OPEN'</if>
+         WHERE result_id = #{resultId}
+    </update>
+
+    <update id="resolve">
+        UPDATE check_result SET run_state = 'RESOLVED', last_run_id = #{runId}
+         WHERE result_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="finishRun">
+        UPDATE check_run
+           SET finished_at = NOW(), new_cnt = #{newCnt}, keep_cnt = #{keepCnt}, reopen_cnt = #{reopenCnt},
+               resolved_cnt = #{resolvedCnt}
+         WHERE run_id = #{runId}
+    </update>
+
+    <!-- 규칙 탭: 해소되지 않은 검토 대상. 그룹으로 세는 규칙(CHK-005)은 그룹 하나가 한 건 -->
+    <select id="ruleTabs" resultType="kr.medicode.check.CheckViews$RuleTab">
+        SELECT r.rule_id, r.name, r.priority, r.count_by_group,
+               COUNT(DISTINCT CASE WHEN r.count_by_group THEN c.group_key ELSE c.result_id END) AS active,
+               COUNT(DISTINCT CASE WHEN c.status = 'OPEN'
+                                   THEN (CASE WHEN r.count_by_group THEN c.group_key ELSE c.result_id END) END) AS open_count,
+               COUNT(DISTINCT CASE WHEN c.status = 'OPEN' AND c.priority_flag = 'URGENT'
+                                   THEN c.result_id END) AS urgent
+          FROM check_rule r
+          LEFT JOIN check_result c ON c.rule_id = r.rule_id AND c.run_state &lt;&gt; 'RESOLVED'
+         GROUP BY r.rule_id, r.name, r.priority, r.count_by_group
+         ORDER BY r.rule_id
+    </select>
+
+    <select id="results" resultType="kr.medicode.check.CheckViews$ResultRow">
+        SELECT c.result_id, c.rule_id, c.item_id, c.group_key, c.cause_value, c.detail_json, c.priority_flag, c.run_state,
+               c.status, h.hosp_code, h.ingredient, h.spec, h.bid_group, v.base_date, (c.is_demo OR h.is_demo) AS demo,
+               c.note, u.display_name AS handled_by_name, c.handled_at, fr.started_at AS first_seen_at
+          FROM check_result c
+          JOIN hospital_item h ON h.item_id = c.item_id
+          JOIN check_run r ON r.run_id = c.last_run_id
+          JOIN check_run fr ON fr.run_id = c.first_run_id
+          JOIN std_code_version v ON v.version_id = r.version_id
+          LEFT JOIN app_user u ON u.user_id = c.handled_by
+         <include refid="resultWhere"/>
+         ORDER BY (c.run_state = 'RESOLVED'),
+                  <if test="oldest">fr.started_at, c.result_id,</if>
+                  FIELD(c.priority_flag, 'URGENT', 'SWITCHING', 'AFTER', 'INFO'), c.group_key, h.hosp_code, c.result_id
+         <!-- 화면은 쪽(limit)으로 끊고, CSV 내보내기는 limit 없이 모두(말없이 잘리지 않게) -->
+         <if test="limit != null">LIMIT #{limit} OFFSET #{offset}</if>
+    </select>
+
+    <sql id="resultWhere">
+         WHERE c.rule_id = #{ruleId}
+           <if test="!all">AND c.run_state &lt;&gt; 'RESOLVED'</if>
+           <if test="status != null">AND c.status = #{status}</if>
+           <if test="urgent">AND c.priority_flag = 'URGENT'</if>
+           <if test="q != null">AND (h.hosp_code LIKE CONCAT('%', #{q}, '%') OR h.ingredient LIKE CONCAT('%', #{q}, '%'))</if>
+    </sql>
+
+    <select id="resultCount" resultType="long">
+        SELECT COUNT(*) FROM check_result c JOIN hospital_item h ON h.item_id = c.item_id <include refid="resultWhere"/>
+    </select>
+
+    <select id="latestRun" resultType="kr.medicode.check.CheckViews$RunView">
+        SELECT r.run_id, r.trigger_type, r.started_at, r.finished_at, v.base_date, r.new_cnt, r.keep_cnt, r.reopen_cnt,
+               r.resolved_cnt
+          FROM check_run r
+          JOIN std_code_version v ON v.version_id = r.version_id
+         -- 식약처 대조(MFDS)는 EXT 규칙만 다시 맞춘 것이라 빼고, CHK 점검을 보여 준다(바깥 변경 화면에 따로 나옴, 12-07 리허설)
+         WHERE r.trigger_type &lt;&gt; 'MFDS'
+         ORDER BY r.run_id DESC
+         LIMIT 1
+    </select>
+</mapper>

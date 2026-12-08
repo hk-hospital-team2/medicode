@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('표준코드 검색')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <div class="page-head">
+            <h1>표준코드 검색</h1>
+            <span class="muted" th:if="${result.version != null}">
+                기준일 <strong class="code" th:text="${result.version.baseDate}">2026-08-31</strong> 판 ·
+                <span th:text="${#numbers.formatInteger(result.version.rowCount, 1, 'COMMA')}">0</span>행
+            </span>
+        </div>
+
+        <!-- ① 코드 또는 이름 일부로 검색(현재 판) -->
+        <form class="searchbar" th:action="@{/std/search}" method="get" role="search">
+            <label for="q" class="sr-only">검색어</label>
+            <input id="q" name="q" type="search" th:value="${result.q}" maxlength="100" autofocus
+                   placeholder="보험코드·표준코드·대표코드·제품코드·품목기준코드 앞자리, 또는 제품명·업체명 일부">
+            <button type="submit" class="btn">검색</button>
+        </form>
+
+        <div class="alert" th:if="${result.version == null}">
+            아직 적재된 표준코드 판이 없습니다. 관리자가 <strong>표준코드 판 관리</strong>에서 심평원 CSV를 올리면 검색할 수 있습니다.
+        </div>
+
+        <div class="split" th:if="${result.version != null}">
+            <!-- ② 결과 목록 100건씩 -->
+            <section class="list" aria-label="검색 결과">
+                <p class="note" th:unless="${result.searched}">숫자만 넣으면 코드 앞자리로, 글자가 섞이면 제품명·업체명 일부로 찾습니다.</p>
+
+                <p class="empty" th:if="${result.hint != null}" th:text="${result.hint}">코드는 4자리 이상</p>
+
+                <!-- ④ 결과 없음 안내 -->
+                <p class="empty" th:if="${result.searched and result.total == 0}">
+                    "<span th:text="${result.q}">검색어</span>"에 맞는 표준코드가 이 판에 없습니다.
+                    코드 자릿수나 이름 철자를 확인하고, 업체명은 (주)·주식회사 없이 넣어 보세요.
+                    <!-- 병원 목록은 영문 성분명이라 담당자가 영문으로 먼저 찾는다(12-07 흐름 점검 U-16) -->
+                    <th:block th:if="${result.q != null and result.q.matches('.*[A-Za-z]{3,}.*')}"><br>
+                        심평원 표준코드에는 <strong>영문 성분명이 없습니다</strong>. 한글 성분명(예: Filgrastim → 필그라스팀)이나
+                        제품명·보험코드로 찾아 보세요.</th:block>
+                </p>
+
+                <th:block th:if="${result.total > 0}">
+                    <p class="count">
+                        <strong th:text="${#numbers.formatInteger(result.total, 1, 'COMMA')}">0</strong>건 ·
+                        <span th:text="${result.page}">1</span> / <span th:text="${result.totalPages}">1</span>쪽
+                    </p>
+                    <table class="grid selectable">
+                        <thead>
+                        <tr><th>표준코드</th><th>보험코드</th><th>제품명</th><th style="min-width: 10em">업체명</th><th>규격</th></tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="r : ${result.rows}"
+                            th:classappend="${detail != null and detail.stdId == r.stdId} ? 'selected'">
+                            <td class="code">
+                                <a th:href="@{/std/search(q=${result.q}, page=${result.page}, id=${r.stdId})}"
+                                   th:text="${r.stdCode}">8800000000000</a>
+                            </td>
+                            <td class="code">
+                                <span th:text="${r.productCode} ?: ${r.std9}">000000000</span>
+                                <span class="note" th:if="${r.productCode != null and r.productCode != r.std9}"
+                                      th:text="'(표준 ' + ${r.std9} + ')'">(표준 000000000)</span>
+                            </td>
+                            <td>
+                                <span th:text="${@text.name(r.productName)}">제품명</span>
+                                <span class="tag danger" th:if="${r.cancelDate != null}">취소</span>
+                                <th:block th:if="${r.cancelDate == null and r.transferEndDate != null}">
+                                    <span class="tag ref" th:if="${!r.transferEndDate.isAfter(result.version.baseDate)}">양도양수 종료</span>
+                                    <span class="tag ref" th:unless="${!r.transferEndDate.isAfter(result.version.baseDate)}"
+                                          th:text="'양도양수 ' + ${r.transferEndDate} + ' 종료 예정'">양도양수 종료 예정</span>
+                                </th:block>
+                            </td>
+                            <td th:text="${r.company}">업체</td>
+                            <td class="nowrap" th:text="${r.spec}">규격</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <nav class="pager" aria-label="쪽 이동" th:if="${result.totalPages > 1}">
+                        <a th:if="${result.hasPrev}" th:href="@{/std/search(q=${result.q}, page=${result.page - 1})}">← 이전 100건</a>
+                        <a th:if="${result.hasNext}" th:href="@{/std/search(q=${result.q}, page=${result.page + 1})}">다음 100건 →</a>
+                    </nav>
+                </th:block>
+            </section>
+
+            <!-- ③ 선택한 행의 심평원 정보 -->
+            <aside class="detail" aria-label="선택한 표준코드">
+                <p class="note" th:if="${detail == null}">목록에서 표준코드를 누르면 심평원 정보가 여기에 나옵니다.</p>
+                <th:block th:if="${detail != null}">
+                    <h2 th:text="${@text.name(detail.productName)}">제품명</h2>
+                    <dl>
+                        <dt>표준코드</dt><dd class="code" th:text="${detail.stdCode}">-</dd>
+                        <dt>대표코드</dt><dd class="code" th:text="${detail.repCode} ?: '-'">-</dd>
+                        <dt>보험코드(9자리)</dt><dd class="code" th:text="${detail.std9}">-</dd>
+                        <dt>제품코드(개정후)</dt><dd class="code" th:text="${detail.productCode} ?: '-'">-</dd>
+                        <dt>품목기준코드</dt><dd class="code" th:text="${detail.itemSeq} ?: '-'">-</dd>
+                        <dt>업체명</dt><dd th:text="${detail.company} ?: '-'">-</dd>
+                        <dt>약품규격</dt><dd th:text="${detail.spec} ?: '-'">-</dd>
+                        <dt>특수관리 구분</dt><dd th:text="${detail.specialClass} ?: '-'">-</dd>
+                        <dt>취소일자</dt>
+                        <dd>
+                            <span th:if="${detail.cancelDate == null}">-</span>
+                            <span class="tag danger" th:if="${detail.cancelDate != null}" th:text="${detail.cancelDate}">취소일</span>
+                        </dd>
+                        <dt>양도양수 일자</dt>
+                        <dd>
+                            <span th:if="${detail.transferEndDate == null}">-</span>
+                            <span class="tag ref" th:if="${detail.transferEndDate != null}" th:text="${detail.transferEndDate}">종료일</span>
+                        </dd>
+                        <dt>기준일(판)</dt><dd class="code" th:text="${detail.baseDate}">-</dd>
+                    </dl>
+                </th:block>
+            </aside>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

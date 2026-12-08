@@ -5,10 +5,9 @@
 <main class="login-box">
     <h1>MediCode</h1>
     <p class="sub">병원 약품 품목 마스터 정합성 점검</p>
-    <p class="hospital-note" th:text="${hospitalLabel}">가상 병원</p>
 
     <div th:if="${param.error != null and param.error[0] == 'locked'}" class="alert">
-        로그인 실패가 여러 번 있어 잠시 잠겼습니다. 10분 뒤 다시 시도하세요.
+        로그인 실패가 여러 번 있어 잠시 잠겼습니다. <span th:text="${lockMinutes}">10</span>분 뒤 다시 시도하세요.
     </div>
     <div th:if="${param.error != null and param.error[0] != 'locked'}" class="alert">
         아이디 또는 비밀번호가 맞지 않습니다.

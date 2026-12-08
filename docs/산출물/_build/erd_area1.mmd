@@ -1,0 +1,53 @@
+erDiagram
+    app_user {
+        BIGINT user_id PK "일련번호"
+        VARCHAR(50) login_id UK "로그인 아이디"
+        VARCHAR(50) display_name "표시 이름"
+        VARCHAR(100) password_hash "BCrypt 해시"
+        VARCHAR(20) role "STAFF 담당자 "
+        BOOLEAN enabled "사용 여부"
+        INT failed_count "연속 로그인 실패 횟수"
+        DATETIME locked_until "잠금 끝 시각"
+        DATETIME created_at "만든 시각"
+    }
+    audit_log {
+        BIGINT audit_id PK "일련번호"
+        DATETIME(3) occurred_at "발생 시각"
+        VARCHAR(50) actor_login "작업한 사람 로그인 아이디"
+        VARCHAR(20) actor_role "작업한 사람 역할"
+        VARCHAR(50) action "LOGIN_SUCCESS, LOGIN_F"
+        VARCHAR(50) target_type "대상 종류"
+        VARCHAR(100) target_id "대상 ID"
+        TEXT detail "근거·바뀐 값"
+        VARCHAR(45) client_ip "요청 IP"
+    }
+    app_setting {
+        VARCHAR(50) setting_key PK "login.max_fail, login."
+        VARCHAR(200) setting_value "값"
+        BIGINT updated_by FK "바꾼 사람 → app_user"
+        DATETIME updated_at "바꾼 시각"
+    }
+    bid_notice {
+        BIGINT notice_id PK "다른 영역: 병원 목록"
+    }
+    style bid_notice fill:#F2F2F2,stroke:#BFBFBF
+    check_result {
+        BIGINT result_id PK "다른 영역: 점검"
+    }
+    style check_result fill:#F2F2F2,stroke:#BFBFBF
+    link_proposal {
+        BIGINT proposal_id PK "다른 영역: 연결"
+    }
+    style link_proposal fill:#F2F2F2,stroke:#BFBFBF
+    std_code_version {
+        BIGINT version_id PK "다른 영역: 기준정보"
+    }
+    style std_code_version fill:#F2F2F2,stroke:#BFBFBF
+    app_user ||--o{ std_code_version : "적재자"
+    app_user ||--o{ bid_notice : "올린 사람"
+    app_user ||--o{ link_proposal : "제안·결재"
+    app_user ||--o{ check_result : "처리자"
+    app_user ||--o{ app_setting : "바꾼 사람"
+    style app_user fill:#DDEBF7,stroke:#7F7F7F
+    style audit_log fill:#DDEBF7,stroke:#7F7F7F
+    style app_setting fill:#DDEBF7,stroke:#7F7F7F

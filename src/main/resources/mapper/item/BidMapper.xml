@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 입찰 공고·내역서 행·원내 품목 병합(MDC-006·007). 코드는 모두 문자열 그대로 넣는다. -->
+<mapper namespace="kr.medicode.item.BidMapper">
+
+    <insert id="insertNotice">
+        INSERT INTO bid_notice (notice_no, posted_date, kind, form_type, bid_year, file_name, row_count, error_count,
+                                uploaded_by)
+        VALUES (#{noticeNo}, #{postedDate}, #{kind}, #{formType}, YEAR(#{postedDate}), #{fileName}, #{rowCount},
+                #{errorCount}, (SELECT user_id FROM app_user WHERE login_id = #{loginId}))
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO bid_item (notice_id, row_no, hosp_code, ins_code_raw, ins_code, ingredient, spec, form, bid_group,
+                              is_exit_prevent, cand_codes, company, error_reason)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{noticeId}, #{r.rowNo}, #{r.hospCode}, #{r.insCodeRaw}, #{r.insCode}, #{r.ingredient}, #{r.spec},
+             #{r.form}, #{r.bidGroup}, #{r.exitPrevent}, #{r.candCodes}, #{r.company}, #{r.errorReason})
+        </foreach>
+    </insert>
+
+    <select id="listNotices" resultType="kr.medicode.item.BidNotice">
+        SELECT n.notice_id, n.notice_no, n.posted_date, n.kind, n.form_type, n.bid_year, n.file_name, n.row_count,
+               n.error_count, n.uploaded_at, u.login_id AS uploaded_by
+          FROM bid_notice n
+          LEFT JOIN app_user u ON u.user_id = n.uploaded_by
+        <where>
+            <if test="year != null">n.bid_year = #{year}</if>
+        </where>
+         ORDER BY n.posted_date, n.notice_id
+    </select>
+
+    <!-- 그 해 공고들의 정상 행을 게시일 순으로(같은 날이면 올린 순) -->
+    <select id="mergeSources" resultType="kr.medicode.item.BidMergeSource">
+        SELECT n.notice_id, n.notice_no, n.posted_date, n.kind, b.hosp_code, b.ins_code, b.ingredient, b.spec, b.form,
+               b.bid_group, b.is_exit_prevent AS exit_prevent, b.company
+          FROM bid_item b
+          JOIN bid_notice n ON n.notice_id = b.notice_id
+         WHERE n.bid_year = #{year}
+           AND b.error_reason IS NULL
+           AND b.hosp_code IS NOT NULL
+         ORDER BY n.posted_date, n.notice_id, b.row_no
+    </select>
+
+    <!-- 연도별 정기입찰 목록(MDC-009): 정기 본공고·퇴장방지의 정상 행, 원내코드마다 게시일이 늦은 공고 한 줄 -->
+    <select id="yearList" resultType="kr.medicode.item.YearDiff$YearRow">
+        SELECT hosp_code, ins_code, ingredient, spec, bid_group, exit_prevent, notice_no
+          FROM (SELECT b.hosp_code, b.ins_code, b.ingredient, b.spec, b.bid_group, b.is_exit_prevent AS exit_prevent,
+                       n.notice_no,
+                       ROW_NUMBER() OVER (PARTITION BY b.hosp_code ORDER BY n.posted_date DESC, n.notice_id DESC, b.row_no) AS rn
+                  FROM bid_item b
+                  JOIN bid_notice n ON n.notice_id = b.notice_id
+                 WHERE n.bid_year = #{year}
+                   AND n.kind IN ('REGULAR', 'EXIT')
+                   AND n.notice_no NOT LIKE 'DEMO%'          -- 시연용 발판 공고는 해마다 맞춰 볼 대상이 아님
+                   AND b.error_reason IS NULL
+                   AND b.hosp_code IS NOT NULL) t
+         WHERE rn = 1
+         ORDER BY hosp_code
+    </select>
+
+    <!-- 원내코드가 이미 있으면 값을 고친다(item_id 는 그대로라 연결·점검 결과가 끊기지 않는다) -->
+    <insert id="upsertItems">
+        INSERT INTO hospital_item (hosp_code, first_notice_id, appear_count, ins_code, ingredient, spec, form,
+                                   bid_group, is_exit_prevent, company, merged_at)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.hospCode}, #{r.firstNoticeId}, #{r.appearCount}, #{r.insCode}, #{r.ingredient}, #{r.spec}, #{r.form},
+             #{r.bidGroup}, #{r.exitPrevent}, #{r.company}, NOW())
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            first_notice_id = VALUES(first_notice_id), appear_count = VALUES(appear_count), ins_code = VALUES(ins_code),
+            ingredient = VALUES(ingredient), spec = VALUES(spec), form = VALUES(form), bid_group = VALUES(bid_group),
+            is_exit_prevent = VALUES(is_exit_prevent), company = VALUES(company), merged_at = VALUES(merged_at)
+    </insert>
+</mapper>

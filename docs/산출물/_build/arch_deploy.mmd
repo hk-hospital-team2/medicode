@@ -1,0 +1,29 @@
+flowchart LR
+    subgraph PC["개발 PC (4명 각자)"]
+        direction TB
+        IJ["IntelliJ IDEA<br/>./gradlew bootRun"]
+        GW["Gradle Wrapper<br/>Java 17 자동 받기(Toolchain)"]
+        ENV[".env (비밀값, 저장소 제외)"]
+        DK["Docker Desktop<br/>MariaDB 11.8 · 127.0.0.1:3309<br/>앱이 compose.yaml로 자동 실행"]
+        IJ --- GW
+        ENV -.-> IJ
+        ENV -.-> DK
+    end
+    subgraph GH["GitHub hk-hospital-team2/medicode (공개)"]
+        direction TB
+        BR["feature/담당-기능 브랜치"]
+        PR["Pull Request → develop<br/>본인 확인 후 Squash 합치기"]
+        CI["GitHub Actions CI<br/>충돌 표시 검사 · ./gradlew build<br/>JUnit 5 + Testcontainers(MariaDB 11.8)"]
+        MAIN["main · 기준선 태그<br/>v1.0.0-rc(12-09) · v1.0.0(12-11)"]
+        BR --> PR --> CI
+        PR --> MAIN
+    end
+    subgraph DEMO["시연 PC (발표)"]
+        JAR["Spring Boot JAR 1개"]
+        DB2[("MariaDB (Docker)<br/>전날 적재")]
+        JAR --> DB2
+    end
+    IJ -- "git push" --> BR
+    MAIN -- "태그 받아 빌드" --> JAR
+    style CI fill:#E2EFDA,stroke:#548235
+    style ENV fill:#FCE4D6,stroke:#C55A11

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('연도별 목록 비교')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <div class="page-head">
+            <h1>연도별 목록 비교</h1>
+            <span class="muted">정기 본공고·퇴장방지 내역서의 원내코드를 두 해 사이에서 맞춰 봅니다(MDC-009).</span>
+        </div>
+        <p><a th:href="@{/bids}">← 입찰 공고 관리</a></p>
+
+        <form th:if="${years.size() >= 2}" th:action="@{/bids/years}" method="get" class="upload">
+            <label>이전 해
+                <select name="from">
+                    <option th:each="y : ${years}" th:value="${y}" th:text="${y}"
+                            th:selected="${diff != null and y == diff.from}">2025</option>
+                </select>
+            </label>
+            <label>다음 해
+                <select name="to">
+                    <option th:each="y : ${years}" th:value="${y}" th:text="${y}"
+                            th:selected="${diff != null and y == diff.to}">2026</option>
+                </select>
+            </label>
+            <input type="hidden" name="tab" th:value="${tab}">
+            <button type="submit" class="btn">비교</button>
+        </form>
+
+        <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+
+        <th:block th:if="${diff != null}" th:with="d=${diff}">
+            <div class="cards">
+                <div class="card">
+                    <div class="label" th:text="${d.from} + '년 목록'">2025년 목록</div>
+                    <div class="value" th:text="${#numbers.formatInteger(d.fromTotal, 1, 'COMMA')}">0</div>
+                    <div class="sub">원내코드 수</div>
+                </div>
+                <div class="card">
+                    <div class="label" th:text="${d.to} + '년 목록'">2026년 목록</div>
+                    <div class="value" th:text="${#numbers.formatInteger(d.toTotal, 1, 'COMMA')}">0</div>
+                    <div class="sub">원내코드 수</div>
+                </div>
+                <a class="card" th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='kept')}">
+                    <div class="label">이어짐</div>
+                    <div class="value" th:text="${#numbers.formatInteger(d.kept.size(), 1, 'COMMA')}">0</div>
+                    <div class="sub">두 해 모두 있음 · 보험코드 바뀜 <strong th:text="${changed.size()}">0</strong></div>
+                </a>
+                <a class="card" th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='gone')}">
+                    <div class="label">빠짐</div>
+                    <div class="value" th:text="${#numbers.formatInteger(d.gone.size(), 1, 'COMMA')}">0</div>
+                    <div class="sub" th:text="${d.from} + '년에만 있음'">이전 해에만 있음</div>
+                </a>
+                <a class="card" th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='added')}">
+                    <div class="label">신규</div>
+                    <div class="value" th:text="${#numbers.formatInteger(d.added.size(), 1, 'COMMA')}">0</div>
+                    <div class="sub" th:text="${d.to} + '년에 새로 들어옴'">다음 해에 새로 들어옴</div>
+                </a>
+            </div>
+
+            <nav class="tabs" aria-label="비교 결과">
+                <a th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='changed')}"
+                   th:attr="aria-current=${tab == 'changed'} ? 'page' : null"
+                   th:text="'이어짐 중 보험코드 바뀜 ' + ${changed.size()}">보험코드 바뀜</a>
+                <a th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='kept')}"
+                   th:attr="aria-current=${tab == 'kept'} ? 'page' : null"
+                   th:text="'이어짐 전체 ' + ${d.kept.size()}">이어짐</a>
+                <a th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='gone')}"
+                   th:attr="aria-current=${tab == 'gone'} ? 'page' : null"
+                   th:text="'빠짐 ' + ${d.gone.size()}">빠짐</a>
+                <a th:href="@{/bids/years(from=${d.from}, to=${d.to}, tab='added')}"
+                   th:attr="aria-current=${tab == 'added'} ? 'page' : null"
+                   th:text="'신규 ' + ${d.added.size()}">신규</a>
+            </nav>
+
+            <!-- 이어짐(전체 또는 보험코드 바뀐 것만): 두 해의 보험코드를 나란히 -->
+            <th:block th:if="${tab == 'kept' or tab == 'changed'}" th:with="rows=${tab == 'changed'} ? ${changed} : ${d.kept}">
+                <p class="note" th:if="${tab == 'changed'}">원내코드는 그대로인데 보험코드가 바뀐 품목입니다. 해가 바뀌며 낙찰 제품이 바뀐 것이라,
+                    품목 마스터에서 연결과 점검 결과를 한 번 더 보면 좋습니다.</p>
+                <p class="empty" th:if="${rows.isEmpty()}">해당하는 품목이 없습니다.</p>
+                <table class="grid" th:unless="${rows.isEmpty()}">
+                    <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>입찰그룹</th>
+                        <th th:text="${d.from} + ' 보험코드'">이전 보험코드</th><th></th><th th:text="${d.to} + ' 보험코드'">다음 보험코드</th></tr></thead>
+                    <tbody>
+                    <tr th:each="k : ${rows}" th:classappend="${tab == 'kept' and k.codeChanged()} ? 'warn'">
+                        <td class="code"><a th:href="@{/items(q=${k.hospCode()})}" th:text="${k.hospCode()}">A001</a>
+                            <span class="tag ref" th:if="${#strings.startsWith(k.after.noticeNo, 'DEMO')}">시연용 데이터</span></td>
+                        <td th:text="${k.after.ingredient}">성분</td>
+                        <td th:text="${k.after.spec}">규격</td>
+                        <td th:text="${k.after.bidGroup}">그룹</td>
+                        <td class="code" th:text="${k.before.insCode} ?: '-'">012345678</td>
+                        <td class="arrow" aria-hidden="true">→</td>
+                        <td class="code" th:text="${k.after.insCode} ?: '-'">012345678</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </th:block>
+
+            <!-- 빠짐·신규: 한 해에만 있는 품목 -->
+            <th:block th:if="${tab == 'gone' or tab == 'added'}" th:with="rows=${tab == 'gone'} ? ${d.gone} : ${d.added}">
+                <p class="note" th:if="${tab == 'gone'}" th:text="${d.from} + '년 목록에는 있었는데 ' + ${d.to} + '년 정기입찰에서 빠진 품목입니다.'">빠진 품목</p>
+                <p class="note" th:if="${tab == 'added'}" th:text="${d.to} + '년 정기입찰에 새로 들어온 품목입니다.'">새 품목</p>
+                <p class="empty" th:if="${rows.isEmpty()}">해당하는 품목이 없습니다.</p>
+                <table class="grid" th:unless="${rows.isEmpty()}">
+                    <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>입찰그룹</th><th>퇴장방지</th><th>보험코드</th><th>공고</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${rows}">
+                        <td class="code">
+                            <a th:if="${tab == 'added'}" th:href="@{/items(q=${r.hospCode})}" th:text="${r.hospCode}">A001</a>
+                            <span th:unless="${tab == 'added'}" th:text="${r.hospCode}">A001</span>
+                        </td>
+                        <td th:text="${r.ingredient}">성분</td>
+                        <td th:text="${r.spec}">규격</td>
+                        <td th:text="${r.bidGroup}">그룹</td>
+                        <td th:text="${r.exitPrevent} ? 'Y' : ''"></td>
+                        <td class="code" th:text="${r.insCode} ?: '-'">012345678</td>
+                        <td class="code"><span th:text="${r.noticeNo}">11449</span>
+                            <span class="tag ref" th:if="${#strings.startsWith(r.noticeNo, 'DEMO')}">시연용 데이터</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </th:block>
+        </th:block>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,53 @@
+erDiagram
+    item_link {
+        BIGINT link_id PK "일련번호"
+        BIGINT item_id FK "→ hospital_item"
+        BIGINT version_id FK "판정한 판 → std_code_versi"
+        CHAR(9) ins_code "연결한 9자리"
+        VARCHAR(12) link_method "PRODUCT ① "
+        VARCHAR(13) rep_code "연결된 대표코드"
+        VARCHAR(9) item_seq "연결된 품목기준코드"
+        BOOLEAN is_current "지금 쓰는 연결"
+        DATETIME retired_at "폐기 시각"
+        BIGINT proposal_id FK "승인으로 생겼으면 → link_propo"
+        DATETIME created_at "만든 시각"
+    }
+    link_proposal {
+        BIGINT proposal_id PK "일련번호"
+        BIGINT item_id FK "→ hospital_item"
+        CHAR(9) old_ins_code "이전 보험코드"
+        CHAR(9) new_ins_code "새 보험코드"
+        VARCHAR(500) reason "근거"
+        BIGINT source_result_id FK "출발한 검토 대상 → check_resu"
+        VARCHAR(10) status "PENDING 대기 "
+        BIGINT proposed_by FK "제안자 → app_user"
+        DATETIME proposed_at "제안 시각"
+        BIGINT decided_by FK "결재자 → app_user "
+        DATETIME decided_at "결재 시각"
+        VARCHAR(500) reject_reason "반려 사유"
+        JSON precheck_json "승인 전 확인 3가지 결과"
+    }
+    app_user {
+        BIGINT user_id PK "다른 영역: 사용자·기록"
+    }
+    style app_user fill:#F2F2F2,stroke:#BFBFBF
+    check_result {
+        BIGINT result_id PK "다른 영역: 점검"
+    }
+    style check_result fill:#F2F2F2,stroke:#BFBFBF
+    hospital_item {
+        BIGINT item_id PK "다른 영역: 병원 목록"
+    }
+    style hospital_item fill:#F2F2F2,stroke:#BFBFBF
+    std_code_version {
+        BIGINT version_id PK "다른 영역: 기준정보"
+    }
+    style std_code_version fill:#F2F2F2,stroke:#BFBFBF
+    hospital_item ||--o{ item_link : "연결"
+    std_code_version ||--o{ item_link : "판정 판"
+    link_proposal ||--o{ item_link : "승인 반영"
+    hospital_item ||--o{ link_proposal : "제안 대상"
+    app_user ||--o{ link_proposal : "제안·결재"
+    check_result ||--o{ link_proposal : "출발 검토"
+    style item_link fill:#FCE4D6,stroke:#7F7F7F
+    style link_proposal fill:#FCE4D6,stroke:#7F7F7F

@@ -1,19 +1,167 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/layout :: head('대시보드')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <div class="shell">
     <nav th:replace="~{fragments/layout :: menu}"></nav>
     <main class="content">
-        <h1>대시보드</h1>
-        <p class="muted">뼈대 단계입니다. 표준코드 적재와 품목 병합이 끝나면 숫자가 채워집니다.</p>
-        <section class="cards">
-            <div class="card"><div class="label">원내코드 수</div><div class="value">—</div></div>
-            <div class="card"><div class="label">공식 코드 연결률</div><div class="value">—</div></div>
-            <div class="card"><div class="label">미처리 점검 결과</div><div class="value">—</div></div>
-            <div class="card"><div class="label">승인 대기</div><div class="value">—</div></div>
+        <div class="page-head">
+            <h1>대시보드</h1>
+            <span class="muted" th:if="${d.std != null}">
+                표준코드 기준일 <strong class="code" th:text="${d.std.baseDate}">2026-08-31</strong> 판 ·
+                <span th:text="${#numbers.formatInteger(d.std.rowCount, 1, 'COMMA')}">0</span>행
+            </span>
+            <span class="tag ref" th:if="${d.cards.hasDemo}">시연용 데이터 포함</span>
+            <a th:href="@{/reports/summary}">보고용 요약(인쇄)</a>
+        </div>
+
+        <!-- ⓪ 역할별 오늘 할 일(주제제안서 6.4): 이미 센 숫자만 다시 보여 주고, 누르면 그 목록으로 간다 -->
+        <section class="todo" aria-label="오늘 할 일"
+                 th:with="urgent=${#aggregates.sum(d.rules.?[countsInDashboard].![urgentOpen]) ?: 0},
+                          firstUrgent=${d.rules.^[countsInDashboard and urgentOpen > 0]}">
+            <h2>오늘 할 일</h2>
+            <ul>
+                <li sec:authorize="hasAnyRole('STAFF','ADMIN')">
+                    <a th:href="${firstUrgent != null} ? @{/checks(rule=${firstUrgent.ruleId}, urgent=true, status='OPEN')} : @{/checks}">
+                        우선 검토 미처리 <strong th:classappend="${urgent > 0} ? 'danger'" th:text="${#numbers.formatInteger(urgent, 1, 'COMMA')}">0</strong>건</a>
+                    <span class="note" th:if="${firstUrgent != null}" th:text="'· ' + ${firstUrgent.ruleId} + ' 탭부터 엽니다(다른 규칙은 점검 결과 탭에서)'">· 첫 규칙부터</span>
+                    <span class="note">· 미처리 검토 대상 전체 <span th:text="${#numbers.formatInteger(d.problemCount, 1, 'COMMA')}">0</span>건</span>
+                </li>
+                <li sec:authorize="hasAnyRole('APPROVER','ADMIN')">
+                    <a th:href="@{/approvals}">승인 대기 <strong th:classappend="${d.cards.pendingProposals > 0} ? 'danger'"
+                        th:text="${#numbers.formatInteger(d.cards.pendingProposals, 1, 'COMMA')}">0</strong>건</a>
+                    <span class="note">· 본인이 낸 제안은 다른 승인자가 결재합니다</span>
+                </li>
+                <li sec:authorize="hasRole('ADMIN')">
+                    <a th:href="@{/external(tab='mfds')}">식약처 공지에 걸린 원내 품목 <strong
+                        th:text="${#numbers.formatInteger(d.mfdsItems, 1, 'COMMA')}">0</strong>개</a>
+                    <span class="note">· 매일 06:00 자동 수집, 실패하면 바깥 변경 확인에 표시</span>
+                </li>
+            </ul>
         </section>
+
+        <!-- ① 핵심 숫자 5개 -->
+        <section class="cards" aria-label="핵심 숫자">
+            <a class="card" th:href="@{/items}">
+                <div class="label">원내코드 수</div>
+                <div class="value" th:text="${#numbers.formatInteger(d.cards.itemCount, 1, 'COMMA')}">0</div>
+            </a>
+            <a class="card" th:href="@{/links}">
+                <div class="label">공식 코드 연결률</div>
+                <div class="value" th:text="${d.cards.linkRate == null ? '—' : d.cards.linkRate + '%'}">—</div>
+                <div class="sub" th:if="${d.cards.itemCount > 0}"
+                     th:text="${#numbers.formatInteger(d.cards.linkedCount, 1, 'COMMA')} + ' / ' + ${#numbers.formatInteger(d.cards.itemCount, 1, 'COMMA')} + '개 연결(확인 필요 제외)'">0 / 0개 연결</div>
+            </a>
+            <div class="card">
+                <div class="label">공고 전 상태 변경</div>
+                <div class="value" th:classappend="${d.cards.beforeNoticeCount > 0} ? 'danger'"
+                     th:text="${#numbers.formatInteger(d.cards.beforeNoticeCount, 1, 'COMMA')}">0</div>
+                <div class="sub">허가 취소·양도양수 종료 중 우선 검토, 미처리 품목</div>
+                <!-- 두 규칙의 우선 검토·미처리 목록으로 바로 간다(12-07 U-09) -->
+                <div class="sub" th:if="${d.cards.beforeNoticeCount > 0}">
+                    <th:block th:each="r, st : ${d.rules}" th:if="${r.ruleId == 'CHK-003' or r.ruleId == 'CHK-004'}"><a
+                       th:href="@{/checks(rule=${r.ruleId}, urgent=true, status='OPEN')}"
+                       th:text="${r.ruleId} + ' 우선 ' + ${r.urgentOpen}">CHK-003 우선 0</a> </th:block></div>
+            </div>
+            <a class="card" th:href="@{/checks}">
+                <div class="label">미처리 검토 대상</div>
+                <div class="value" th:classappend="${d.problemCount > 0} ? 'danger'"
+                     th:text="${#numbers.formatInteger(d.problemCount, 1, 'COMMA')}">0</div>
+                <div class="sub">CHK-005는 그룹 수, CHK-012(참고) 제외</div>
+            </a>
+            <div class="card">
+                <div class="label">승인 대기</div>
+                <div class="value" th:text="${#numbers.formatInteger(d.cards.pendingProposals, 1, 'COMMA')}">0</div>
+                <div class="sub" sec:authorize="hasAnyRole('APPROVER','ADMIN')"><a th:href="@{/approvals}">승인함으로</a></div>
+            </div>
+        </section>
+
+        <p class="empty" th:if="${d.cards.itemCount == 0}">
+            아직 병합된 원내 품목이 없습니다. 입찰 공고를 올려 병합하고 자동 연결·점검을 돌리면 숫자가 채워집니다.
+        </p>
+
+        <!-- ② 규칙별 카드: 누르면 점검 결과의 그 규칙 목록으로 -->
+        <h2>규칙별 검토 대상</h2>
+        <section class="cards rules" aria-label="규칙별 검토 대상">
+            <a class="card" th:each="r : ${d.rules}" th:href="@{/checks(rule=${r.ruleId})}"
+               th:classappend="${!r.countsInDashboard} ? 'reference'">
+                <div class="label">
+                    <span class="code" th:text="${r.ruleId}">CHK-001</span>
+                    <span class="tag ref" th:if="${!r.countsInDashboard}">참고</span>
+                    <span class="tag ref" th:if="${r.countByGroup}">그룹 수</span>
+                </div>
+                <div class="rule-name" th:text="${r.name}">규칙 이름</div>
+                <div class="value" th:text="${#numbers.formatInteger(r.total, 1, 'COMMA')}">0</div>
+                <dl class="stats">
+                    <dt>미처리</dt><dd th:text="${#numbers.formatInteger(r.openCount, 1, 'COMMA')}">0</dd>
+                    <dt>우선 검토</dt>
+                    <dd th:classappend="${r.urgentOpen > 0} ? 'danger'" th:text="${#numbers.formatInteger(r.urgentOpen, 1, 'COMMA')}">0</dd>
+                    <dt>처리율</dt><dd th:text="${r.doneRate == null ? '—' : r.doneRate + '%'}">—</dd>
+                </dl>
+            </a>
+        </section>
+
+        <!-- ③ 최근 재점검 -->
+        <h2>최근 재점검</h2>
+        <p class="empty" th:if="${d.latestRun == null}">아직 재점검 기록이 없습니다. 표준코드 적재·연결 변경 승인·식약처 수집 뒤 자동으로 돕니다.</p>
+        <table class="grid" th:if="${d.latestRun != null}">
+            <thead>
+            <tr><th>계기</th><th>시각</th><th>기준일(판)</th><th>신규</th><th>유지</th><th>재발</th><th>해소</th></tr>
+            </thead>
+            <tbody>
+            <tr th:with="run=${d.latestRun}">
+                <td th:text="${run.triggerLabel}">표준코드 적재</td>
+                <td class="nowrap" th:text="${#temporals.format(run.startedAt, 'yyyy-MM-dd HH:mm')}">-</td>
+                <td class="code" th:text="${run.baseDate}">2026-08-31</td>
+                <td class="num" th:text="${#numbers.formatInteger(run.newCnt, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(run.keepCnt, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(run.reopenCnt, 1, 'COMMA')}">0</td>
+                <td class="num" th:text="${#numbers.formatInteger(run.resolvedCnt, 1, 'COMMA')}">0</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- 식약처 공지에 걸린 원내 품목(MDC-027 ③): 사유·일자와 함께 -->
+        <h2>식약처 공지에 걸린 품목</h2>
+        <p class="empty" th:if="${d.mfdsAlerts.isEmpty()}">식약처 공급중단·회수 공지에 걸린 원내 품목이 없습니다.
+            수집하지 않았다면 바깥 변경 확인 화면에서 상태를 봅니다.</p>
+        <th:block th:unless="${d.mfdsAlerts.isEmpty()}">
+            <p>원내 품목 <strong th:text="${#numbers.formatInteger(d.mfdsItems, 1, 'COMMA')}">0</strong>개가 공지에 걸려 있습니다.
+                공지 일자가 최근인 <span th:text="${d.mfdsAlerts.size()}">10</span>건:
+                <a th:href="@{/checks(rule='EXT-001')}">공급중단 목록</a> · <a th:href="@{/checks(rule='EXT-002')}">회수 목록</a></p>
+            <table class="grid">
+                <thead><tr><th>공지 일자</th><th>구분</th><th>원내코드</th><th>성분명</th><th>공지 제품</th><th>사유</th><th>검토</th></tr></thead>
+                <tbody>
+                <tr th:each="m : ${d.mfdsAlerts}">
+                    <td class="nowrap" th:text="${m.noticeDate} ?: '-'">2026-11-27</td>
+                    <td class="nowrap"><span th:text="${m.sourceLabel()}">공급중단</span>
+                        <a th:if="${m.ruleId == 'EXT-001'}" th:href="@{/links/alternatives(item=${m.itemId})}">대체 후보</a></td>
+                    <td class="code"><a th:href="@{/items(q=${m.hospCode}, id=${m.itemId}, tab='check')}" th:text="${m.hospCode}">A001</a></td>
+                    <td th:text="${m.ingredient}">성분</td>
+                    <td th:text="${@text.name(m.productName)}">제품</td>
+                    <td th:text="${m.reason} ?: '-'">사유</td>
+                    <td class="nowrap"><span class="tag" th:classappend="${m.urgent} ? 'danger' : 'ref'" th:text="${m.urgent} ? '우선 검토' : '참고'">우선 검토</span>
+                        <span class="note" th:text="${m.open} ? '미처리' : '처리함'">미처리</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </th:block>
+
+        <!-- ④ 표준코드 판 -->
+        <h2>표준코드</h2>
+        <p class="empty" th:if="${d.std == null}">아직 적재된 표준코드 판이 없습니다. 관리자가 표준코드 판 관리에서 심평원 CSV를 올립니다.</p>
+        <p th:if="${d.std != null and d.std.changedTotal != null}">
+            <span class="code" th:text="${d.std.compareFromDate}">2025-10-31</span> 판 →
+            <span class="code" th:text="${d.std.baseDate}">2026-08-31</span> 판에서
+            <strong th:text="${#numbers.formatInteger(d.std.changedTotal, 1, 'COMMA')}">0</strong>개 코드가 바뀌었습니다
+            (<span th:text="${d.std.changedRatio}">0</span>%, 취소·양도양수 종료·업체명 변경).
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/std/versions#compare}">판 비교 보기</a>
+        </p>
+        <p th:if="${d.std != null and d.std.changedTotal == null}">
+            현재 판 <span class="code" th:text="${d.std.baseDate}">2026-08-31</span> 하나만 있어 비교할 앞 판이 없습니다.
+            다음 판을 적재하면 바뀐 코드 수가 여기에 나옵니다.</p>
+        <p class="note">숫자는 모두 DB에서 바로 센 값입니다. 결과 표기는 '오류'가 아니라 '검토 대상'입니다.</p>
     </main>
 </div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>

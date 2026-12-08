@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('승인함')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <style>
+            /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
+            .prechecks { list-style: none; padding: 0; margin: 0 0 8px; }
+            .prechecks li { display: grid; grid-template-columns: 48px 150px 1fr; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+            .decide { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+            .decide textarea { width: 100%; }
+        </style>
+
+        <div class="page-head">
+            <h1>승인함</h1>
+            <span class="muted">담당자가 올린 연결 변경 제안을 승인 전 확인 3가지와 함께 보고 결재합니다. 본인이 낸 제안은 결재할 수 없습니다.</span>
+        </div>
+
+        <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+        <div class="info" th:if="${rejected}" role="status">제안 <strong th:text="'#' + ${rejected}">#1</strong>을 반려했습니다. 연결은 바뀌지 않습니다.</div>
+        <div class="info" th:if="${approved}" role="status" th:with="a=${approved}, r=${approved.run}">
+            제안 <strong th:text="'#' + ${a.proposalId}">#1</strong>을 승인했습니다.
+            <span class="code" th:text="${a.hospCode}">원내코드</span>의 연결을
+            <span class="code" th:text="${a.oldInsCode} ?: '(없음)'">이전</span> → <strong class="code" th:text="${a.newInsCode}">새 코드</strong>로 바꾸고
+            이전 연결은 보존했습니다.<br>
+            승인 직후 재점검(기준일 <span th:text="${r.baseDate}">2026-08-31</span> 판): 신규 <strong th:text="${r.newCnt}">0</strong>,
+            유지 <span th:text="${r.keepCnt}">0</span>, 재발 <strong th:text="${r.reopenCnt}">0</strong>, 해소 <strong th:text="${r.resolvedCnt}">0</strong>.
+            <th:block th:if="${a.remainingRules.isEmpty()}">이 품목에 남은 검토 대상은 없습니다.</th:block>
+            <th:block th:unless="${a.remainingRules.isEmpty()}">이 품목에 남은 검토 대상:
+                <a th:each="rule : ${a.remainingRules}" class="code" th:href="@{/checks(rule=${rule})}" th:text="${rule} + ' '">CHK-001</a></th:block>
+        </div>
+
+        <nav class="tabs" aria-label="제안 상태">
+            <a th:each="f : ${ {'PENDING','APPROVED','REJECTED','ALL'} }" th:href="@{/approvals(status=${f})}"
+               th:attr="aria-current=${f == status} ? 'page' : null"
+               th:text="${f == 'PENDING'} ? '승인 대기 ' + ${pendingCount} : (${f == 'APPROVED'} ? '승인' : (${f == 'REJECTED'} ? '반려' : '모두'))">승인 대기</a>
+            <!-- MDC-023: 이 탭 그대로 CSV. 승인 탭이면 병원 시스템에 옮겨 적을 '연결 변경 목록'이 된다 -->
+            <a class="tabs-end" th:href="@{/export/changes.csv(status=${status})}"
+               th:text="${status == 'APPROVED'} ? '승인된 변경 CSV 내려받기' : '이 목록 CSV 내려받기'">CSV 내려받기</a>
+        </nav>
+
+        <div class="split wide">
+            <section class="list" aria-label="제안 목록">
+                <p class="empty" th:if="${rows.isEmpty()}"
+                   th:text="${status == 'PENDING'} ? '승인을 기다리는 제안이 없습니다. 담당자가 품목 마스터의 연결 탭에서 제안합니다.' : '해당하는 제안이 없습니다.'">없음</p>
+                <table class="grid" th:unless="${rows.isEmpty()}">
+                    <thead>
+                    <tr class="nowrap"><th>번호</th><th>제안자</th><th>원내코드 · 성분명</th><th>출발 검토</th><th>이전 코드</th><th>새 코드</th><th>제안 시각</th><th>상태</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="p : ${rows}" th:attr="aria-current=${detail != null and detail.proposal.proposalId == p.proposalId} ? 'true' : null">
+                        <td class="code"><a th:href="@{/approvals(status=${status}, id=${p.proposalId})}" th:text="'#' + ${p.proposalId}">#1</a></td>
+                        <td class="nowrap" th:text="${p.proposedByName}">담당자</td>
+                        <td class="code"><span th:text="${p.hospCode}">원내코드</span>
+                            <span class="tag ref" th:if="${p.demo}">시연용 데이터</span>
+                            <span class="note" style="display: block; font-family: inherit" th:text="${p.ingredient}">성분명</span></td>
+                        <td class="code nowrap" th:text="${p.sourceRuleId} ?: '-'">CHK-004</td>
+                        <td class="code" th:text="${p.oldInsCode} ?: '(없음)'">-</td>
+                        <td class="code" th:text="${p.newInsCode}">-</td>
+                        <td class="nowrap" th:text="${#temporals.format(p.proposedAt, 'MM-dd HH:mm')}">-</td>
+                        <td class="nowrap"><span class="tag" th:classappend="${p.status == 'APPROVED'} ? 'ok' : (${p.status == 'REJECTED'} ? 'danger' : 'ref')"
+                                                 th:text="${p.statusLabel()}">승인 대기</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <aside class="detail" aria-label="선택한 제안">
+                <p class="note" th:if="${detail == null}">왼쪽에서 제안을 고르면 근거와 승인 전 확인이 여기에 나옵니다.</p>
+                <th:block th:if="${detail != null}" th:with="p=${detail.proposal}, pc=${detail.precheck}">
+                    <h2>제안 <span class="code" th:text="'#' + ${p.proposalId}">#1</span>
+                        <span class="tag" th:classappend="${p.status == 'APPROVED'} ? 'ok' : (${p.status == 'REJECTED'} ? 'danger' : 'ref')"
+                              th:text="${p.statusLabel()}">승인 대기</span></h2>
+                    <dl>
+                        <dt>원내코드</dt>
+                        <dd><a class="code" th:href="@{/items(q=${p.hospCode}, id=${p.itemId}, tab='link')}" th:text="${p.hospCode}">X</a>
+                            <span th:text="${p.ingredient}">성분</span> <span class="muted" th:text="${p.spec}">규격</span>
+                            <span class="tag ref" th:if="${p.demo}">시연용 데이터</span></dd>
+                        <dt>보험코드</dt>
+                        <dd><span class="code" th:text="${p.oldInsCode} ?: '(없음)'">-</span> → <strong class="code" th:text="${p.newInsCode}">-</strong></dd>
+                        <dt>근거</dt><dd th:text="${p.reason}">근거</dd>
+                        <th:block th:if="${p.sourceRuleId != null}"><dt>출발한 검토</dt>
+                            <dd><a class="code" th:href="@{/checks(rule=${p.sourceRuleId}, all=true)}" th:text="${p.sourceRuleId}">CHK-004</a></dd></th:block>
+                        <dt>제안</dt><dd th:text="${p.proposedByName} + ' · ' + ${#temporals.format(p.proposedAt, 'yyyy-MM-dd HH:mm')}">-</dd>
+                        <th:block th:unless="${p.pending()}"><dt>결재</dt>
+                            <dd th:text="${p.decidedByName} + ' · ' + ${#temporals.format(p.decidedAt, 'yyyy-MM-dd HH:mm')}">-</dd></th:block>
+                        <th:block th:if="${p.rejectReason != null}"><dt>반려 사유</dt><dd th:text="${p.rejectReason}">-</dd></th:block>
+                    </dl>
+
+                    <h3>승인 전 확인 <span class="muted" th:text="'(기준일 ' + (${pc.baseDate} ?: '없음') + ' 판, 지금 기준)'">(기준일)</span></h3>
+                    <ul class="prechecks">
+                        <li th:each="c : ${pc.checks}">
+                            <span><span class="tag" th:classappend="${c.passed} ? 'ok' : 'danger'" th:text="${c.passed} ? '통과' : '실패'">통과</span></span>
+                            <strong th:text="${c.label}">9자리 숫자</strong>
+                            <span th:text="${c.detail}">설명</span>
+                        </li>
+                    </ul>
+
+                    <h3>새 코드의 심평원 정보</h3>
+                    <p class="note" th:if="${p.spec != null}">병원 규격 <strong th:text="${p.spec}">300MCG/SYR</strong> — 아래 두 표의 규격과 견주어 보세요.</p>
+                    <p class="note" th:if="${detail.newStd.isEmpty()}">현재 판에 맞는 행이 없습니다.</p>
+                    <table class="grid" th:unless="${detail.newStd.isEmpty()}">
+                        <thead><tr><th>표준코드</th><th>제품명 · 업체</th><th>규격</th><th>취소 · 양도양수 종료</th></tr></thead>
+                        <tbody>
+                        <tr th:each="s : ${detail.newStd}">
+                            <td class="code" th:text="${s.stdCode}">0</td>
+                            <td><span th:text="${@text.name(s.productName)}">제품</span><br><span class="note" th:text="${s.company}">업체</span></td>
+                            <td th:text="${s.spec}">규격</td>
+                            <td class="nowrap" th:text="(${s.cancelDate} ?: '없음') + ' · ' + (${s.transferEndDate} ?: '없음')">없음 · 없음</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <p class="note" th:unless="${detail.newStd.isEmpty()}" th:text="${detail.newStd[0].viaLabel()}">제품코드로 맞음</p>
+
+                    <h3 th:text="${p.pending()} ? '지금 코드의 심평원 정보' : '이전 코드의 심평원 정보'">지금 코드의 심평원 정보</h3>
+                    <p class="note" th:if="${detail.oldStd.isEmpty()}">이 코드는 현재 판에 맞는 행이 없습니다.</p>
+                    <table class="grid" th:unless="${detail.oldStd.isEmpty()}">
+                        <thead><tr><th>표준코드</th><th>제품명 · 업체</th><th>규격</th><th>취소 · 양도양수 종료</th></tr></thead>
+                        <tbody>
+                        <tr th:each="s : ${detail.oldStd}">
+                            <td class="code" th:text="${s.stdCode}">0</td>
+                            <td><span th:text="${@text.name(s.productName)}">제품</span><br><span class="note" th:text="${s.company}">업체</span></td>
+                            <td th:text="${s.spec}">규격</td>
+                            <td class="nowrap" th:text="(${s.cancelDate} ?: '없음') + ' · ' + (${s.transferEndDate} ?: '없음')">없음 · 없음</td>
+                        </tr>
+                        </tbody>
+                    </table>
+
+                    <th:block th:if="${p.pending()}">
+                        <p class="note" th:if="${detail.mine}">본인이 낸 제안이라 승인·반려할 수 없습니다. 다른 승인자가 결재합니다.</p>
+                        <div class="decide" th:unless="${detail.mine}">
+                            <form th:action="@{/approvals/{id}/approve(id=${p.proposalId})}" method="post"
+                                  onsubmit="return confirm('이 제안을 승인하면 연결이 바로 바뀌고 재점검합니다. 승인할까요?')">
+                                <input type="hidden" name="status" th:value="${status}">
+                                <button type="submit" class="btn" th:disabled="${!pc.passed()}">승인</button>
+                                <span class="note" th:text="${pc.passed()} ? '이전 연결을 보존하고 새 연결로 바꾼 뒤 바로 재점검합니다.' : '승인 전 확인을 통과하지 못해 승인할 수 없습니다. 반려 사유를 적어 돌려보내세요.'">설명</span>
+                            </form>
+                            <form th:action="@{/approvals/{id}/reject(id=${p.proposalId})}" method="post"
+                                  onsubmit="return confirm('이 제안을 반려할까요?')">
+                                <input type="hidden" name="status" th:value="${status}">
+                                <label>반려 사유(필수, 500자까지)
+                                    <textarea name="reason" rows="2" maxlength="500" required th:text="${draftReject}"></textarea>
+                                </label>
+                                <button type="submit" class="btn danger">반려</button>
+                            </form>
+                        </div>
+                    </th:block>
+                </th:block>
+            </aside>
+        </div>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
