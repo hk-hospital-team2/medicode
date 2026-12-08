@@ -176,3 +176,10 @@ table.fm th,table.fm td{height:29px}
 .sbody{overflow:auto}
 .mdi{overflow-x:auto;overflow-y:hidden}
 .mdi button{white-space:nowrap;flex:none;padding-left:11px;padding-right:11px}
+/* 화면 전체가 길 때: 세로로 움직이되 막대는 숨긴다(휠·터치·키보드). 표 안 스크롤은 그대로 막대가 보인다 */
+.scr.pg{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none}
+.scr.pg::-webkit-scrollbar{display:none}
+.scr.pg>*{flex:none}
+/* 탭 줄: 막대 없이 휠·드래그·활성 탭 자동 이동으로 움직인다 */
+.mdi{scrollbar-width:none;-ms-overflow-style:none}
+.mdi::-webkit-scrollbar{display:none}

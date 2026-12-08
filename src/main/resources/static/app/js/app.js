@@ -66,9 +66,11 @@ const COLS4=cols4(150);
 
 /* 탭 */
 const DETAIL_SCR=['items','std','review','prop'];
+$('#mdi').addEventListener('wheel',e=>{if(e.deltaY){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY}},{passive:false});
 function go(p){
   cur=p;
   $$('#mdi button').forEach(b=>b.setAttribute('aria-selected',b.dataset.s===p));
+  const tb=$('#mdi button[aria-selected=true]');if(tb)tb.scrollIntoView({block:'nearest',inline:'nearest'});
   $$('.scr').forEach(x=>x.classList.toggle('on',x.id==='s-'+p));
   $('#detail').classList.toggle('off',!DETAIL_SCR.includes(p));
   DET.mode=p;DET.id=null;DET.data=null;DET.res=null;DET.tab=p==='review'?'handle':p==='prop'?'check':'std';
@@ -403,7 +405,7 @@ function renderProp(){
       const pc=d.precheck;
       const t=pc&&pc.checks&&pc.checks.length?tbl([['확인 항목',c=>c.label],['결과',c=>c.passed?'통과':'실패','c'],['내용',c=>c.detail||'']],pc.checks,''):'<div style="color:#6B7B8F;padding:8px">승인 전 확인 기록이 없습니다.</div>';
       const can=p.status==='PENDING'&&!d.mine;
-      return t+(p.status==='PENDING'&&d.mine?'<div style="color:#6B7B8F;padding:6px">본인이 낸 제안은 결재할 수 없습니다.</div>':'')+
+      return t+''+
         (can?'<div class="btns" style="margin-top:6px"><button class="b" id="pp-ok">승인</button><button class="b" id="pp-no">반려</button></div>':'');
     },
     new:()=>tbl(stdCols,d.newStd,'새 코드에 해당하는 공식 행이 없습니다.'),
@@ -515,7 +517,6 @@ async function drawExt(){
     const role=el.dataset.role;
     el.style.display=el.dataset.x===kind&&!(role==='staff'&&!CAN_PROPOSE)&&!(role==='admin'&&!IS_ADMIN)?'':'none';
   });
-  $('#x-old').href='/external?tab='+kind;$('#x-old').style.display=CAN_PROPOSE?'':'none';
   try{await (kind==='maker'?drawMaker():drawMfds())}catch(e){msg(e.message)}
 }
 async function drawMaker(){

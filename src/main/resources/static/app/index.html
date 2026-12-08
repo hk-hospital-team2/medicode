@@ -21,16 +21,16 @@
 
   <div class="mdi" id="mdi" role="tablist">
     <button role="tab" data-s="home">점검현황</button>
-    <button role="tab" data-s="items">약품마스터 조회</button>
+    <button role="tab" data-s="items">약품마스터</button>
     <button role="tab" data-s="std">표준코드 검색</button>
     <button role="tab" data-s="link">보험코드 연결</button>
-    <button role="tab" data-s="review">점검대상 관리</button>
+    <button role="tab" data-s="review">점검대상</button>
     <button role="tab" data-s="prop">승인함</button>
-    <button role="tab" data-s="bids">입찰 공고 관리</button>
-    <button role="tab" data-s="year">연도별 입찰 비교</button>
-    <button role="tab" data-s="ext">바깥 변경 확인</button>
+    <button role="tab" data-s="bids">입찰 공고</button>
+    <button role="tab" data-s="year">연도별 비교</button>
+    <button role="tab" data-s="ext">바깥 변경</button>
     <button role="tab" data-s="impact">판갱신 비교</button>
-    <button role="tab" data-s="log">처리이력 조회</button>
+    <button role="tab" data-s="log">처리이력</button>
     <button role="tab" data-s="base">기준판 관리</button>
     <button role="tab" data-s="set">설정·계정</button>
     <button role="tab" data-s="acc">점검 정확도</button>
@@ -52,7 +52,6 @@
       <div class="cond">
         <span class="fi"><span class="lb">검색어</span><input id="sd-q" style="width:320px" title="제품명·성분명 일부, 표준코드(13자리)·보험코드(9자리) 앞자리"></span>
         <button class="b" id="sd-go">검색</button>
-        <span style="color:#6B7B8F">현재 판에서 찾습니다. 취소·양도양수로 끝난 코드는 흐리게 나옵니다.</span>
       </div>
       <div class="gh"><b>표준코드 목록</b><i class="sp"></i>
         <span class="pager"><button class="b sm" id="sd-prev">이전</button><button class="b sm" id="sd-next">다음</button></span>
@@ -64,7 +63,6 @@
       <div class="cond">
         <span class="fi"><span class="lb">보기</span><select id="l-view"><option value="check">확인 필요(업체명 다름·비교 불가)</option><option value="none">연결 없음</option></select></span>
         <button class="b" id="l-run" title="현재 판으로 보험코드 자동 연결을 다시 돌립니다. 승인으로 바꾼 연결은 건드리지 않습니다.">자동 연결</button>
-        <span style="color:#6B7B8F">연결이 바뀌면 점검 결과도 이 판 기준으로 다시 돌아갑니다.</span>
       </div>
       <div id="l-sum" style="color:#6B7B8F"></div>
       <div class="pn" style="flex:none"><div class="pb"><table class="fm" id="l-methods"></table></div></div>
@@ -104,7 +102,6 @@
       <div class="cond">
         <span class="fi"><span class="lb">상태</span><select id="p-st"><option value="PENDING">승인 대기</option><option value="APPROVED">승인</option><option value="REJECTED">반려</option><option value="">전체</option></select></span>
         <span class="fi"><span class="lb">검색어</span><input id="p-q" style="width:200px" title="원내코드·성분명"></span>
-        <span style="color:#6B7B8F">본인이 낸 제안은 결재할 수 없습니다.</span>
       </div>
       <div class="gh"><b>연결 변경 제안 목록</b><i class="sp"></i><span class="cnt">총 <em id="p-cnt">0</em> 건</span></div>
       <div class="grid" id="g-prop" tabindex="0"></div>
@@ -136,7 +133,6 @@
         <span class="fi"><span class="lb">이후 해</span><input id="y-to" type="number" style="width:80px" placeholder="자동"></span>
         <span class="fi"><span class="lb">보기</span><select id="y-view"><option value="changed">보험코드가 바뀐 품목</option><option value="kept">두 해 모두 있음</option><option value="gone">이후 해에 빠짐</option><option value="added">이후 해에 새로 생김</option></select></span>
         <button class="b" id="y-go">비교</button>
-        <span style="color:#6B7B8F">정기 본공고·퇴장방지 공고만 비교합니다. 비우면 가장 늦은 두 해를 비교합니다.</span>
       </div>
       <div id="y-sum" style="color:#6B7B8F"></div>
       <div class="gh"><b id="y-title">비교 결과</b><i class="sp"></i><span class="cnt">총 <em id="y-cnt">0</em> 건</span></div>
@@ -154,7 +150,6 @@
         <button class="b" id="x-collect" data-x="mfds" data-role="admin">지금 수집</button>
         <button class="b" id="x-judge" data-x="maker" data-role="staff" title="올려 둔 안내를 지금 병원 목록·입찰 후보와 다시 맞춰 봅니다.">다시 판정</button>
         <button class="b" id="x-match" data-x="mfds" data-role="staff" title="저장된 공지로만 원내 품목과 다시 맞춰 봅니다(외부 호출 없음).">다시 대조</button>
-        <a id="x-old" href="/external" target="_blank" style="color:#1F3F73">다시 판정·대조는 기존 화면에서 →</a>
       </div>
       <div id="x-sum" style="color:#6B7B8F"></div>
       <div data-x="mfds"><table class="fm" id="x-mf"></table></div>
@@ -164,7 +159,7 @@
       <div class="grid" id="g-ext" tabindex="0"></div>
     </section>
 
-    <section class="scr" id="s-impact">
+    <section class="scr pg" id="s-impact">
       <div class="cond">
         <span class="fi"><span class="lb">이전판</span><select id="m-a"></select></span>
         <span class="fi"><span class="lb">신규판</span><select id="m-b"></select></span>
@@ -178,7 +173,7 @@
       <div class="gh"><b>지금까지 비교한 기록</b><span style="color:#6B7B8F">줄을 고르면 병원 영향 품목이 나옵니다.</span></div>
       <div class="grid" id="g-impact" tabindex="0" style="flex:none;height:100px"></div>
       <div class="gh"><b id="af-t">병원 영향 품목</b><i class="sp"></i><span class="cnt">총 <em id="af-cnt">0</em> 건</span></div>
-      <div class="grid" id="g-aff" tabindex="0"></div>
+      <div class="grid" id="g-aff" tabindex="0" style="height:300px"></div>
     </section>
 
     <!-- 처리이력 조회 -->
@@ -201,14 +196,13 @@
         <span class="fi"><span class="lb">표준코드 CSV</span><input type="file" id="b-file" accept=".csv" style="width:260px"></span>
         <span class="fi"><span class="lb">기준일</span><input type="date" id="b-date"></span>
         <button class="b" id="b-up">올리기</button>
-        <span style="color:#6B7B8F">관리자만 올립니다. 기준일을 비우면 파일 이름에서 읽습니다.</span>
       </div>
       <div class="gh"><b>심평원 의약품 표준코드 판</b></div>
       <div class="grid" id="g-base" tabindex="0"></div>
     </section>
 
     <!-- 설정·계정 -->
-    <section class="scr" id="s-set">
+    <section class="scr pg" id="s-set">
       <div class="gh"><b>로그인 잠금</b><i class="sp"></i><span style="color:#6B7B8F">관리자만 바꿉니다. 바꾼 내용은 처리이력에 남습니다.</span></div>
       <div class="grid" id="g-set" style="flex:none;min-height:0"></div>
       <div class="gh"><b>계정</b><i class="sp"></i><span style="color:#6B7B8F">로그인에 여러 번 실패해 잠긴 계정은 [잠금 풀기]로 풉니다.</span></div>
@@ -216,7 +210,7 @@
       <div class="gh"><b>식약처 수집</b><i class="sp"></i><button class="b sm" id="mf-go">지금 수집</button></div>
       <div class="pn" style="flex:none"><div class="pb"><table class="fm" id="g-mf"></table></div></div>
       <div class="gh"><b>점검 규칙</b></div>
-      <div class="grid" id="g-rules" tabindex="0"></div>
+      <div class="grid" id="g-rules" tabindex="0" style="height:360px"></div>
     </section>
 
     <!-- 점검 정확도 -->
