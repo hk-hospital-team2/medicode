@@ -158,6 +158,36 @@ class StdCompareTests {
                 .satisfies(e -> assertThat(((StdLoadException) e).status()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
+    /**
+     * 해마다 바뀐 양(MDC-003 ⑤): 지난 판을 나중에 올려도 앞뒤 판과 자동으로 비교돼, 기준일 순으로 이웃한 판끼리 이어진다.
+     * 새 판(2094) → 지난 판(2093-01) → 가운데 판(2093-07) 순서로 올린다.
+     */
+    @Test
+    @WithMockUser(username = "admin1", roles = "ADMIN")
+    void olderVersionsLoadedLaterStillChainYearByYear() throws Exception {
+        long newId = load(NEW, NEW_ROWS);
+        long oldId = load(OLD, OLD_ROWS);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM std_compare WHERE from_version_id = ? AND to_version_id = ?",
+                Integer.class, oldId, newId)).isEqualTo(1);                    // 뒤 판과 비교됨
+        assertThat(jdbc.queryForObject("SELECT is_current FROM std_code_version WHERE version_id = ?", Boolean.class, oldId))
+                .isFalse();                                                      // 지난 판은 현재 판이 되지 않음
+
+        long midId = load("2093-07-31", OLD_ROWS);
+        List<StdYearStep> steps = service.yearSteps(loader.versions()).stream()
+                .filter(s -> s.from().baseDate().getYear() >= 2093).toList();
+        assertThat(steps).extracting(s -> s.from().versionId() + ">" + s.to().versionId())
+                .containsExactly(oldId + ">" + midId, midId + ">" + newId);
+        assertThat(steps).allSatisfy(s -> assertThat(s.compare()).isNotNull());
+        assertThat(steps.get(0).compare().changedTotal()).isZero();            // 같은 행
+        assertThat(steps.get(1).compare().changedTotal()).isEqualTo(4);
+        assertThat(steps.get(0).days()).isEqualTo(181);
+
+        mvc.perform(get("/std/versions").with(user("admin1").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("해마다 바뀐 양")))
+                .andExpect(content().string(containsString("2093-07-31 → " + NEW)));
+    }
+
     @Test
     @WithMockUser(username = "admin1", roles = "ADMIN")
     void apiAndScreenShowTheResultForAdminsOnly() throws Exception {
@@ -179,5 +209,35 @@ class StdCompareTests {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(OLD + " → " + NEW)))
                 .andExpect(content().string(containsString("66.67%")));
+    }
+
+    /**
+     * 판 관리 화면에서 "병원 영향 품목" 숫자를 누르면 어떤 품목이 무엇 때문에 걸렸는지 보인다(12-07 U-07).
+     * 실제처럼 지금 연결은 새 판 기준으로 있고, 지난 판과 비교한다.
+     */
+    @Test
+    @WithMockUser(username = "admin1", roles = "ADMIN")
+    void affectedCountOpensTheItemList() throws Exception {
+        long oldId = load(OLD, OLD_ROWS);
+        long newId = load(NEW, NEW_ROWS);
+        linkedItem("TCMP01", newId, "010000002", null, "PRODUCT");          // B 취소
+        linkedItem("TCMP02", newId, "010000006", null, "PRODUCT");          // F 그대로 → 목록에 없음
+        linkedItem("TCMP03", newId, null, "8800400000000", "REP");          // D 제거
+        linkedItem("TCMP04", newId, "010000002", null, "NONE");             // 연결 안 됨 → 목록에 없음
+        linkedItem("TCMP05", newId, "010000001", null, "PRODUCT");          // A 업체명 표기만 → 흐리게 맨 뒤
+        StdCompare c = service.compare(oldId, newId, "admin1");
+        assertThat(c.hospitalAffected()).isEqualTo(3);
+
+        String page = mvc.perform(get("/std/versions").with(user("admin1").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("/std/versions?affected=" + c.compareId() + "#affected");
+
+        String list = mvc.perform(get("/std/versions").param("affected", String.valueOf(c.compareId()))
+                        .with(user("admin1").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(list).contains("병원 영향 품목", "TCMP01", "TCMP03", "TCMP05", "새 판에서 빠짐", "업체명 표기만 바뀜",
+                        "먼저 볼 품목 2개", "지금 연결 기준 3개")
+                .doesNotContain("TCMP02", "TCMP04", "집계할 때는");
+        assertThat(list.indexOf("TCMP05")).isGreaterThan(list.indexOf("TCMP03"));   // 표기만 바뀐 것은 뒤로
     }
 }

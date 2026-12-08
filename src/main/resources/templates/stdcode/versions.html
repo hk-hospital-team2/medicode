@@ -67,6 +67,43 @@
         </table>
         <p class="note">현재 판이 바뀌면 검색·연결·점검이 그 판을 기준으로 합니다.</p>
 
+        <!-- 해마다 바뀐 양(MDC-003 ⑤): 적재가 끝난 판을 기준일 순으로, 이웃한 두 판의 비교 -->
+        <h2 id="years">해마다 바뀐 양</h2>
+        <p class="empty" th:if="${yearSteps.isEmpty()}">적재가 끝난 판이 두 개 이상이면 기준일 순으로 이웃한 판끼리 바뀐 양을 보여 줍니다.
+            지난 판(예: 2024-10-14, 2025-10-31)은 공공데이터포털 과거 판 목록에서 받아 올리면 앞뒤 판과 자동으로 비교됩니다.</p>
+        <table class="grid" th:unless="${yearSteps.isEmpty()}">
+            <thead>
+            <tr class="nowrap"><th>기간</th><th>날 수</th><th>행 수</th><th>바뀐 코드</th><th>비율</th><th>신규</th><th>제거</th>
+                <th>취소</th><th>양도양수 종료</th><th>병원 영향 품목</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${yearSteps}">
+                <td class="code nowrap" th:text="${s.from.baseDate} + ' → ' + ${s.to.baseDate}">2024-10-14 → 2025-10-31</td>
+                <td class="num" th:text="${s.days()}">382</td>
+                <td class="num nowrap" th:text="${#numbers.formatInteger(s.to.rowCount, 1, 'COMMA')} + ' (' + (${s.rowDelta()} >= 0 ? '+' : '') + ${#numbers.formatInteger(s.rowDelta(), 1, 'COMMA')} + ')'">0</td>
+                <th:block th:if="${s.compare != null}" th:with="c=${s.compare}">
+                    <td class="num"><strong th:text="${#numbers.formatInteger(c.changedTotal, 1, 'COMMA')}">0</strong></td>
+                    <td class="num" th:text="${c.changedRatio} + '%'">0%</td>
+                    <td class="num" th:text="${#numbers.formatInteger(c.added, 1, 'COMMA')}">0</td>
+                    <td class="num" th:text="${#numbers.formatInteger(c.removed, 1, 'COMMA')}">0</td>
+                    <td class="num" th:text="${#numbers.formatInteger(c.cancelled, 1, 'COMMA')}">0</td>
+                    <td class="num" th:text="${#numbers.formatInteger(c.transferEnded, 1, 'COMMA')}">0</td>
+                    <td class="num"><a th:if="${c.hospitalAffected > 0}" th:href="@{/std/versions(affected=${c.compareId})} + '#affected'"
+                       title="어떤 품목인지 보기" th:text="${#numbers.formatInteger(c.hospitalAffected, 1, 'COMMA')}">0</a><span
+                       th:unless="${c.hospitalAffected > 0}">0</span></td>
+                </th:block>
+                <td th:if="${s.compare == null}" colspan="7">
+                    <form th:action="@{/std/versions/compare}" method="post">
+                        <input type="hidden" name="fromId" th:value="${s.from.versionId}">
+                        <input type="hidden" name="toId" th:value="${s.to.versionId}">
+                        <span class="muted">아직 비교하지 않았습니다.</span> <button type="submit" class="btn">이 두 판 비교</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="note" th:unless="${yearSteps.isEmpty()}">바뀐 코드·비율은 두 판 비교와 같은 기준입니다. 병원 영향은 지금 연결 기준이라 지난 기간도 지금 원내 품목으로 셉니다.</p>
+
         <!-- ③ 두 판 비교 집계(MDC-004). 적재가 끝나면 바로 앞 판과 자동으로 비교한다 -->
         <h2 id="compare">두 판 비교</h2>
         <p class="empty" th:if="${comparable.size() < 2}">적재가 끝난 판이 두 개 이상이면 비교할 수 있습니다.</p>
@@ -107,11 +144,37 @@
                     <span class="muted" th:text="'(실제 업체 ' + ${#numbers.formatInteger(c.companyNormChanged, 1, 'COMMA')} + ')'"
                           title="(주)·주식회사·공백 같은 표기 차이를 빼고도 다른 것">(실제 업체 0)</span>
                 </td>
-                <td class="num" th:text="${#numbers.formatInteger(c.hospitalAffected, 1, 'COMMA')}">0</td>
+                <td class="num"><a th:if="${c.hospitalAffected > 0}" th:href="@{/std/versions(affected=${c.compareId})} + '#affected'"
+                       title="어떤 품목인지 보기" th:text="${#numbers.formatInteger(c.hospitalAffected, 1, 'COMMA')}">0</a><span
+                       th:unless="${c.hospitalAffected > 0}">0</span></td>
                 <td class="nowrap" th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}">-</td>
             </tr>
             </tbody>
         </table>
+
+        <!-- 병원 영향 품목 목록(12-07 U-07). 비교 표의 숫자를 누르면 나온다 -->
+        <th:block th:if="${affected != null}" th:with="ac=${affected.compare}">
+            <h2 id="affected">병원 영향 품목 <span class="muted" th:text="${ac.fromBaseDate} + ' → ' + ${ac.toBaseDate}">판</span></h2>
+            <p class="note">지금 연결된 코드가 이전 판에서 무엇이 바뀌었는지입니다. 빠짐·취소·양도양수 종료·업체 바뀜을 먼저, 업체명 표기만 바뀐 것((주)·공백 차이)은 흐리게 뒤에 둡니다.
+                원내코드를 누르면 품목 화면의 점검 탭으로 갑니다.
+                <span th:with="n=${affected.items.?[!notationOnly()].size()}" th:text="'먼저 볼 품목 ' + ${n} + '개 · '">먼저 볼 품목 0개 · </span>
+                <span th:text="'지금 연결 기준 ' + ${affected.items.size()} + '개'">0개</span><span
+                      th:if="${affected.items.size() != ac.hospitalAffected}"
+                      th:text="' (집계할 때는 ' + ${ac.hospitalAffected} + '개 — 그 뒤 연결이 바뀌었습니다. [비교]를 다시 누르면 숫자가 맞춰집니다)'"></span></p>
+            <p class="empty" th:if="${affected.items.isEmpty()}">지금 연결 기준으로는 영향받는 품목이 없습니다.</p>
+            <table class="grid" th:unless="${affected.items.isEmpty()}">
+                <thead><tr><th>원내코드</th><th>성분명 · 규격</th><th>연결 코드</th><th>바뀐 점</th></tr></thead>
+                <tbody>
+                <tr th:each="a : ${affected.items}" th:classappend="${a.notationOnly()} ? 'muted'">
+                    <td><a class="code" th:href="@{/items(q=${a.hospCode}, id=${a.itemId}, tab='check')}" th:text="${a.hospCode}">X</a></td>
+                    <td><span th:text="${a.ingredient}">성분</span> <span class="muted" th:text="${a.spec}">규격</span></td>
+                    <td class="code" th:text="${a.insCode} ?: '-'">-</td>
+                    <td><span th:each="ch : ${a.changes()}" class="tag"
+                              th:classappend="${ch == '업체명 표기만 바뀜'} ? 'ref' : 'danger'" th:text="${ch}">취소</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </th:block>
     </main>
 </div>
 <footer th:replace="~{fragments/layout :: footer}"></footer>

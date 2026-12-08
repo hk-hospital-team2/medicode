@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,8 +26,11 @@ import kr.medicode.check.CheckService;
 import kr.medicode.external.MfdsMatcher.Stored;
 import kr.medicode.external.MfdsViews.CollectResult;
 import kr.medicode.external.MfdsViews.Fetch;
+import kr.medicode.external.MfdsViews.FetchStep;
 import kr.medicode.external.MfdsViews.HitPage;
 import kr.medicode.external.MfdsViews.MatchResult;
+import kr.medicode.external.MfdsViews.NewNotice;
+import kr.medicode.external.MfdsViews.RunCount;
 import kr.medicode.external.MfdsViews.Status;
 import kr.medicode.external.MfdsViews.StoredRow;
 import tools.jackson.core.type.TypeReference;
@@ -120,7 +125,7 @@ public class MfdsService {
     }
 
     private CollectResult store(long fetchId, List<Map<String, Object>> supply, List<Map<String, Object>> recall) {
-        int inserted = save(MfdsNotice.SUPPLY, supply) + save(MfdsNotice.RECALL, recall);
+        int inserted = save(fetchId, MfdsNotice.SUPPLY, supply) + save(fetchId, MfdsNotice.RECALL, recall);
         if (!hasCurrentVersion()) {
             return new CollectResult(fetchId, supply.size(), recall.size(), inserted, 0, 0, 0, 0, 0, 0);
         }
@@ -130,7 +135,7 @@ public class MfdsService {
                 c.keepCnt(), c.reopenCnt(), c.resolvedCnt());
     }
 
-    private int save(String source, List<Map<String, Object>> rows) {
+    private int save(long fetchId, String source, List<Map<String, Object>> rows) {
         int inserted = 0;
         for (Map<String, Object> raw : rows) {
             MfdsNotice n = MfdsNotice.of(source, raw);
@@ -138,7 +143,7 @@ public class MfdsService {
                 continue;
             }
             inserted += mapper.insertIgnore(n.source(), n.noticeKey(), n.itemSeq(), n.firstStdCode(), n.productName(),
-                    n.company(), n.reason(), n.reportDate(), json.writeValueAsString(raw));
+                    n.company(), n.reason(), n.reportDate(), json.writeValueAsString(raw), fetchId);
         }
         return inserted;
     }
@@ -200,6 +205,39 @@ public class MfdsService {
     @Transactional(readOnly = true)
     public List<Fetch> recentFetches() {
         return mapper.recentFetches(RECENT_FETCHES);
+    }
+
+    /**
+     * 최근 수집마다 바로 앞 성공 수집과 비교(MDC-027 ① 전날과 비교). 맨 끝 줄의 앞 수집까지 보려고 하나 더 읽는다.
+     */
+    @Transactional(readOnly = true)
+    public List<FetchStep> recentSteps() {
+        List<Fetch> all = mapper.recentFetches(RECENT_FETCHES + 1);
+        List<Long> runIds = all.stream().map(Fetch::runId).filter(Objects::nonNull).toList();
+        Map<Long, RunCount> runs = runIds.isEmpty() ? Map.of()
+                : mapper.runCounts(runIds).stream().collect(Collectors.toMap(RunCount::runId, r -> r));
+        List<FetchStep> steps = new ArrayList<>();
+        for (int i = 0; i < Math.min(all.size(), RECENT_FETCHES); i++) {
+            Fetch f = all.get(i);
+            Fetch prev = null;
+            for (int j = i + 1; j < all.size() && prev == null; j++) {
+                prev = all.get(j).success() ? all.get(j) : null;
+            }
+            RunCount run = f.runId() == null ? null : runs.get(f.runId());
+            boolean both = f.success() && prev != null && f.supplyTotal() != null && prev.supplyTotal() != null;
+            steps.add(new FetchStep(f, prev,
+                    both ? f.supplyTotal() - prev.supplyTotal() : null,
+                    both ? f.recallTotal() - prev.recallTotal() : null,
+                    run == null ? null : run.newCnt() + run.reopenCnt(),
+                    run == null ? null : run.resolvedCnt()));
+        }
+        return steps;
+    }
+
+    /** 한 수집에서 처음 저장한 공지(원내 품목에 걸린 것 먼저) limit 건까지 */
+    @Transactional(readOnly = true)
+    public List<NewNotice> newNotices(long fetchId, int limit) {
+        return mapper.newNotices(fetchId, limit);
     }
 
     /** 탭 목록: ruleId(EXT-001·002, 그 밖은 둘 다)의 해소 안 된 원내 품목을 limit 건까지 */

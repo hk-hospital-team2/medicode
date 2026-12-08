@@ -1,7 +1,9 @@
 package kr.medicode.external;
 
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.text.DecimalFormat;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -38,6 +40,35 @@ public class HiraClient {
     /** 약가 목록 한 줄(적용 시작일마다) */
     public record PayRow(String startDate, String payType, String maxPrice, String name, String company, String spec,
                          String unit, String route, String rxType, String changedFrom, String changedTo) {
+
+        /** 화면용 상한금액: 1117646 → "1,117,646". 숫자가 아니면 받은 그대로, 없으면 "-" */
+        public String maxPriceText() {
+            if (maxPrice == null || maxPrice.isBlank()) {
+                return "-";
+            }
+            try {
+                return new DecimalFormat("#,##0.##").format(new BigDecimal(maxPrice.strip()));
+            } catch (NumberFormatException e) {
+                return maxPrice;
+            }
+        }
+
+        /** 화면용 적용 시작일: 20260601 → "2026-06-01". 8자리 숫자가 아니면 받은 그대로, 없으면 "-" */
+        public String startDateText() {
+            if (startDate == null || startDate.isBlank()) {
+                return "-";
+            }
+            String d = startDate.strip();
+            return d.matches("\\d{8}") ? d.substring(0, 4) + "-" + d.substring(4, 6) + "-" + d.substring(6) : d;
+        }
+    }
+
+    /** 응답 JSON은 코드를 숫자로 준다(실측 "chgBfMdsCd": 653102470). 앞자리 0이 빠진 값을 9자리로 되돌린다(MDC-029) */
+    static String code9(String v) {
+        if (v == null || !v.strip().matches("\\d{1,8}")) {
+            return v;
+        }
+        return "0".repeat(9 - v.strip().length()) + v.strip();
     }
 
     private final String key;
@@ -102,8 +133,8 @@ public class HiraClient {
         List<PayRow> out = new ArrayList<>();
         for (Map<String, String> m : items) {
             out.add(new PayRow(m.get("adtStaDd"), m.get("payTpNm"), m.get("mxCprc"), m.get("itmNm"), m.get("mnfEntpNm"),
-                    m.get("nomNm"), m.get("unit"), m.get("injcPthNm"), m.get("spcGnlTpNm"), m.get("chgBfMdsCd"),
-                    m.get("chgAfMdsCd")));
+                    m.get("nomNm"), m.get("unit"), m.get("injcPthNm"), m.get("spcGnlTpNm"), code9(m.get("chgBfMdsCd")),
+                    code9(m.get("chgAfMdsCd"))));
         }
         out.sort((x, y) -> String.valueOf(y.startDate()).compareTo(String.valueOf(x.startDate())));
         return out;

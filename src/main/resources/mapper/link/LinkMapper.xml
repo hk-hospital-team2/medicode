@@ -124,6 +124,6 @@
           FROM item_link l
           JOIN hospital_item h ON h.item_id = l.item_id
          WHERE l.is_current = TRUE AND l.link_method = 'NONE'
-         ORDER BY h.hosp_code
+         ORDER BY h.is_demo, h.hosp_code
     </select>
 </mapper>

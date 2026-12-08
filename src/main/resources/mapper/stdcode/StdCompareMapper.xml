@@ -63,6 +63,45 @@
                               AND f.rep9 = SUBSTRING(l.rep_code, 4, 9) AND f.rep_code = l.rep_code))
     </select>
 
+    <!--
+      위 countHospitalAffected 와 같은 기준으로 품목 목록을 뽑는다(판 관리 화면에서 숫자를 누르면 보여 줌, 12-07 U-07).
+      맞춘 방법(9자리·제품코드·대표코드) 셋을 UNION ALL 로 모아 품목마다 무엇이 바뀌었는지 묶는다.
+      업체명 표기만 바뀐 것((주)·공백 등)은 뒤로 보낸다(130개 중 대부분이 표기 차이라 진짜 변화가 묻힘).
+    -->
+    <sql id="changedFlags">
+        (t.std_id IS NULL) AS removed,
+        (t.std_id IS NOT NULL AND <include refid="cancelledNow"/>) AS cancelled,
+        (t.std_id IS NOT NULL AND <include refid="transferEndedNow"/>) AS transfer_ended,
+        (t.std_id IS NOT NULL AND <include refid="companyChanged"/>) AS company_changed,
+        (t.std_id IS NOT NULL AND NOT (BINARY f.company_norm &lt;=&gt; BINARY t.company_norm)) AS company_norm_changed
+    </sql>
+    <sql id="currentLinks">
+        FROM item_link l
+        JOIN std_code f ON f.version_id = #{from}
+    </sql>
+    <select id="listHospitalAffected" resultType="kr.medicode.stdcode.StdAffectedItem">
+        SELECT i.item_id, i.hosp_code, i.ingredient, i.spec, x.ins_code,
+               MAX(x.removed) AS removed, MAX(x.cancelled) AS cancelled,
+               MAX(x.transfer_ended) AS transfer_ended, MAX(x.company_changed) AS company_changed,
+               MAX(x.company_norm_changed) AS company_norm_changed
+          FROM (
+                SELECT l.item_id, l.ins_code, <include refid="changedFlags"/>
+                  <include refid="currentLinks"/> AND f.std9 = l.ins_code
+                  <include refid="changedSince"/> AND l.is_current = TRUE AND l.link_method NOT IN ('NONE', 'PACK_CHECK')
+                UNION ALL
+                SELECT l.item_id, l.ins_code, <include refid="changedFlags"/>
+                  <include refid="currentLinks"/> AND f.product_code = l.ins_code
+                  <include refid="changedSince"/> AND l.is_current = TRUE AND l.link_method NOT IN ('NONE', 'PACK_CHECK')
+                UNION ALL
+                SELECT l.item_id, l.ins_code, <include refid="changedFlags"/>
+                  <include refid="currentLinks"/> AND f.rep9 = SUBSTRING(l.rep_code, 4, 9) AND f.rep_code = l.rep_code
+                  <include refid="changedSince"/> AND l.is_current = TRUE AND l.link_method NOT IN ('NONE', 'PACK_CHECK')
+               ) x
+          JOIN hospital_item i ON i.item_id = x.item_id
+         GROUP BY i.item_id, i.hosp_code, i.ingredient, i.spec, x.ins_code
+         ORDER BY MAX(x.removed OR x.cancelled OR x.transfer_ended OR x.company_norm_changed) DESC, i.hosp_code
+    </select>
+
     <insert id="upsert">
         INSERT INTO std_compare (from_version_id, to_version_id, added, removed, cancelled, transfer_ended,
                                  company_changed, company_norm_changed, changed_total, changed_ratio,
@@ -107,6 +146,15 @@
           JOIN std_code_version p ON p.base_date &lt; v.base_date
          WHERE v.version_id = #{versionId}
          ORDER BY p.base_date DESC
+         LIMIT 1
+    </select>
+
+    <select id="findNextVersionId" resultType="long">
+        SELECT n.version_id
+          FROM std_code_version v
+          JOIN std_code_version n ON n.base_date &gt; v.base_date
+         WHERE v.version_id = #{versionId}
+         ORDER BY n.base_date
          LIMIT 1
     </select>
 </mapper>

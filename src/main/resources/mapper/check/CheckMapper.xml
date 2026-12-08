@@ -66,7 +66,8 @@
            AND s.item_seq IN <foreach collection="seqs" item="q" open="(" separator="," close=")">#{q}</foreach>
     </select>
 
-    <!-- CHK-006(MDC-017): 공고 행마다 '표준코드' 열 값(9자리로 맞춘 값, 아니면 원본). 오류 행은 뺀다 -->
+    <!-- CHK-006(MDC-017): 공고 행마다 '표준코드' 열 값(9자리로 맞춘 값, 아니면 원본). 오류 행은 뺀다.
+         병합(MDC-007)처럼 가장 늦은 해 공고만 본다. 지난해 공고는 연도별 비교(MDC-009)용이라 해가 바뀌며 코드가 바뀐 것까지 세면 안 된다 -->
     <select id="bidCodes" resultType="kr.medicode.check.CheckRecords$BidCode">
         SELECT h.item_id, n.notice_no, n.posted_date,
                COALESCE(b.ins_code, NULLIF(TRIM(b.ins_code_raw), '')) AS code
@@ -74,6 +75,7 @@
           JOIN bid_notice n ON n.notice_id = b.notice_id
           JOIN hospital_item h ON h.hosp_code = b.hosp_code
          WHERE b.error_reason IS NULL
+           AND n.bid_year = (SELECT MAX(bid_year) FROM bid_notice)
          ORDER BY h.item_id, n.posted_date, b.bid_item_id
     </select>
 
@@ -156,6 +158,8 @@
                r.resolved_cnt
           FROM check_run r
           JOIN std_code_version v ON v.version_id = r.version_id
+         -- 식약처 대조(MFDS)는 EXT 규칙만 다시 맞춘 것이라 빼고, CHK 점검을 보여 준다(바깥 변경 화면에 따로 나옴, 12-07 리허설)
+         WHERE r.trigger_type &lt;&gt; 'MFDS'
          ORDER BY r.run_id DESC
          LIMIT 1
     </select>

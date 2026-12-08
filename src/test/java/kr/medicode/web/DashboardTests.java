@@ -127,7 +127,7 @@ class DashboardTests {
                          WHERE r.counts_in_dashboard AND r.count_by_group AND c.run_state <> 'RESOLVED' AND c.status = 'OPEN')
                 """, Integer.class));
 
-        assertThat(d.latestRun().triggerLabel()).isEqualTo("표준코드 적재");
+        assertThat(d.latestRun().triggerLabel()).isEqualTo("자동(판 적재·판 바꿈·공고 병합)");
         assertThat(d.latestRun().baseDate()).hasToString("2092-03-31");
         assertThat(d.latestRun()).extracting(LatestRun::newCnt, LatestRun::keepCnt, LatestRun::reopenCnt, LatestRun::resolvedCnt)
                 .containsExactly(5, 2, 1, 3);

@@ -1,6 +1,7 @@
 package kr.medicode.stdcode;
 
 import java.io.IOException;
+import java.io.Reader;
 import java.io.StringReader;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -33,6 +34,43 @@ public final class StdCsvFormat {
     private static final LocalDate NO_END = LocalDate.of(9999, 12, 31);
 
     private StdCsvFormat() {
+    }
+
+    /**
+     * 적재 전에 표준코드 열을 훑는다(MDC-003 ②). 13자리 표준코드 가운데 절반 넘게 뒤 7자리가 0이면(예: 8806420000000)
+     * 엑셀에서 열었다 저장해 코드가 숫자로 바뀐(앞 6자리만 남은) 파일로 보고 문제를 돌려준다. 비어 있으면 맞는 것.
+     * 실제 원본(2025-10-31·2026-08-31판)에는 이런 코드가 한 행도 없다.
+     */
+    public static List<String> checkCodes(Reader in) throws IOException {
+        long codes = 0;
+        long zeroTail = 0;
+        String example = null;
+        try (CSVParser p = CSVParser.parse(in, FORMAT)) {
+            boolean header = true;
+            for (CSVRecord r : p) {
+                if (header) {
+                    header = false;
+                    continue;
+                }
+                if (r.size() != HEADER.size()) {
+                    continue;
+                }
+                String code = r.get(STD_CODE).strip();
+                if (isDigits(code, 13)) {
+                    codes++;
+                    if (code.endsWith("0000000")) {
+                        zeroTail++;
+                        example = example == null ? code : example;
+                    }
+                }
+            }
+        }
+        if (codes > 0 && zeroTail * 2 > codes) {
+            return List.of(String.format("표준코드 %,d개 중 %,d개(%.1f%%)가 뒤 7자리가 0입니다(예: %s). 엑셀에서 열었다 저장하면 13자리 코드가 "
+                    + "숫자로 바뀌어 이렇게 됩니다. 공공데이터포털에서 받은 원본 CSV를 그대로 올려 주세요.",
+                    codes, zeroTail, zeroTail * 100.0 / codes, example));
+        }
+        return List.of();
     }
 
     /** 머리글이 기존 형식과 다르면 무엇이 다른지 돌려준다. 비어 있으면 맞는 것. */

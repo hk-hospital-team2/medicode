@@ -331,4 +331,49 @@ class ProposalTests {
                         .param("reason", "x").with(user("approver1").roles("APPROVER")).with(csrf()))
                 .andExpect(status().isForbidden());
     }
+
+    /** 12-07 업무 흐름 점검(U-01~05): 점검 → 제안 → 돌아가기 → 승인함까지 담당자·승인자가 헤매지 않게 */
+    @Test
+    void workflowFromCheckToApprovalIsEasyToFollow() throws Exception {
+        long i16 = item("DEMO16");
+        long src = result("CHK-004", "DEMO16");
+
+        // 점검 목록: 제안 링크가 돌아갈 규칙과 근거 첫 줄을 넘기고, 처리 칸에 고른 건수 자리가 있다(U-01·U-05)
+        String checks = mvc.perform(get("/checks").param("rule", "CHK-004").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(checks).contains("back=CHK-004", "reason=CHK-004", "id=\"picked-count\"");
+
+        // 품목 상세: 근거를 미리 채우고 돌아갈 규칙을 폼에 싣는다. 규칙 번호 모양이 아니면 버린다(U-03·U-05)
+        mvc.perform(get("/items").param("id", String.valueOf(i16)).param("tab", "link").param("from", String.valueOf(src))
+                        .param("back", "CHK-004").param("reason", "CHK-004 양도양수 종료(2026-01-01), 후속 제품 시연약의 제품코드")
+                        .with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(containsString("CHK-004 양도양수 종료(2026-01-01), 후속 제품 시연약의 제품코드</textarea>")))
+                .andExpect(content().string(containsString("name=\"back\" value=\"CHK-004\"")));
+        mvc.perform(get("/items").param("id", String.valueOf(i16)).param("tab", "link").param("back", "javascript:alert(1)")
+                        .with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(not(containsString("name=\"back\""))));
+
+        // 제안을 내면 그 규칙 목록으로 돌아가는 링크(U-03)
+        mvc.perform(post("/proposals").param("itemId", String.valueOf(i16)).param("newInsCode", "990000669")
+                        .param("reason", "후속 제품코드").param("sourceResultId", String.valueOf(src)).param("back", "CHK-004")
+                        .with(user("staff1").roles("STAFF")).with(csrf()))
+                .andExpect(flash().attribute("backRule", "CHK-004"));
+        long id = jdbc.queryForObject("SELECT proposal_id FROM link_proposal WHERE item_id = ? AND status = 'PENDING'", Long.class, i16);
+        mvc.perform(get("/items").param("id", String.valueOf(i16)).param("tab", "link").flashAttr("proposed", id)
+                        .flashAttr("backRule", "CHK-004").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(containsString("점검 결과(CHK-004)로 돌아가기")));
+
+        // 점검 목록에는 '제안 #n 승인 대기'가 보이고 그 품목엔 제안 링크가 다시 안 나온다(U-02)
+        String after = mvc.perform(get("/checks").param("rule", "CHK-004").with(user("staff1").roles("STAFF")))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(after).contains("제안 #" + id + " 승인 대기")
+                .doesNotContain("id=" + i16 + "&amp;tab=link&amp;newCode");
+
+        // 승인함 목록에 성분명·출발 검토가 보인다(U-04)
+        String ingredient = jdbc.queryForObject("SELECT ingredient FROM hospital_item WHERE item_id = ?", String.class, i16);
+        mvc.perform(get("/approvals").with(user("approver1").roles("APPROVER")))
+                .andExpect(content().string(containsString("출발 검토")))
+                .andExpect(content().string(containsString(ingredient)))
+                .andExpect(content().string(containsString(">CHK-004</td>")));
+    }
 }

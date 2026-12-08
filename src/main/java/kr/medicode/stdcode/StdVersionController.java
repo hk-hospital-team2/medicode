@@ -51,12 +51,17 @@ public class StdVersionController {
     }
 
     @GetMapping("/std/versions")
-    public String page(Model model) {
+    public String page(@RequestParam(required = false) Long affected, Model model) {
         List<StdVersionView> versions = service.versions();
         List<StdVersionView> done = versions.stream().filter(v -> "COMPLETED".equals(v.jobStatus())).toList();
         model.addAttribute("versions", versions);
         model.addAttribute("comparable", done);
         model.addAttribute("compares", compareService.list());
+        model.addAttribute("yearSteps", compareService.yearSteps(versions));
+        // 비교 표의 "병원 영향 품목" 숫자를 누르면 그 품목 목록을 아래에 보여 준다(12-07 U-07)
+        if (affected != null) {
+            compareService.affected(affected).ifPresent(x -> model.addAttribute("affected", x));
+        }
         model.addAttribute("loading", service.isRunning() || versions.stream().anyMatch(StdVersionView::loading));
         return "stdcode/versions";
     }
@@ -112,7 +117,9 @@ public class StdVersionController {
     public String makeCurrent(@PathVariable long id, RedirectAttributes ra) {
         try {
             StdVersion v = service.makeCurrent(id);
-            ra.addFlashAttribute("info", "기준일 " + v.baseDate() + " 판을 현재 판으로 바꿨습니다.");
+            // 판이 바뀌면 자동 연결·재점검이 같은 요청 안에서(커밋 직후) 끝난다. 시연에서 "자동으로 돌았다"를 화면으로 보여 준다(12-07 리허설)
+            ra.addFlashAttribute("info", "기준일 " + v.baseDate() + " 판을 현재 판으로 바꿨습니다. "
+                    + "새 판으로 자동 연결과 재점검도 끝났습니다. 결과는 대시보드와 점검 결과(최근 점검)에서 볼 수 있습니다.");
         } catch (StdLoadException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
