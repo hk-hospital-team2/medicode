@@ -48,6 +48,9 @@ REFS = [
     ("심평원 DUR 공급중단 의약품 처방 알림 시행 보도, 데일리팜 2020-03-30(W-10)", "m.dailypharm.com/user/news/64192"),
     ("국민건강보험 일산병원 홈페이지 회원약관 제13조(저작권)(W-29)", "nhimc.or.kr/conts/108007000000000.do"),
     ("endoflife.date — Spring Boot 지원 기간(3.5 무료 지원 2026-06-30 종료)", "endoflife.date/spring-boot"),
+    # 아래는 발표 자료에만(임종서 최종발표 조사에서 가져옴)
+    ("데일리팜 2026-06-10, 서울대병원 품절·생산중단 공문 접수 2022~2025·대체약 안내(병원약사회지 논문 소개)", "기사 원문(팀 조사)"),
+    ("약업신문 기고 ②·③, 지영호 박사, 2026-09-30·10-01 — 병원 코드 매핑·검증·이력 관리 제안", "기사 원문(팀 조사)"),
 ]
 
 
@@ -249,7 +252,8 @@ class Deck:
             runs = [("✓  ", dict(bold=True, color=NAVY))] + ([(l, {})] if isinstance(l, str) else list(l))
             self.text(s, 1.22, yy, 10.98, h, runs, size=size, color=INK, anchor="m")
 
-    def table(self, s, x, y, widths, rows, head=15, body=14, row_h=None, head_h=0.35, first_bold=True, align=None, col_colors=None):
+    def table(self, s, x, y, widths, rows, head=15, body=14, row_h=None, head_h=0.35, first_bold=True, align=None, col_colors=None,
+              head_fill=TINT, head_color=NAVY, line=LINE, first_color=INK):
         """첫 줄 머리(연파랑·남색 굵게), 나머지 흰 칸·회색 선. rows 칸은 글 또는 [(글, 옵션)]"""
         nr, nc = len(rows), len(widths)
         gs = s.shapes.add_table(nr, nc, Inches(x), Inches(y), Inches(sum(widths)), Inches(head_h + (row_h or 0.5) * (nr - 1)))
@@ -267,7 +271,7 @@ class Deck:
             for j in range(nc):
                 c = tbl.cell(i, j)
                 v = rows[i][j]
-                c.fill.solid(); c.fill.fore_color.rgb = RGBColor.from_string(TINT if i == 0 else "FFFFFF")
+                c.fill.solid(); c.fill.fore_color.rgb = RGBColor.from_string(head_fill if i == 0 else "FFFFFF")
                 c.margin_left = c.margin_right = Inches(0.08)
                 c.margin_top = c.margin_bottom = Inches(0.03)
                 c.vertical_anchor = MSO_ANCHOR.MIDDLE
@@ -276,11 +280,11 @@ class Deck:
                 a = "c" if i == 0 else (align[j] if align else ("c" if j == 0 else "l"))
                 p.alignment = {"l": PP_ALIGN.LEFT, "c": PP_ALIGN.CENTER, "r": PP_ALIGN.RIGHT}[a]
                 if i == 0:
-                    self._runs(p, v, size=head, bold=True, color=NAVY)
+                    self._runs(p, v, size=head, bold=True, color=head_color)
                 else:
-                    col = (col_colors or {}).get(j, INK if j == 0 else BODY)
+                    col = (col_colors or {}).get(j, first_color if j == 0 else BODY)
                     self._runs(p, v, size=body, bold=(first_bold and j == 0), color=col)
-                self._borders(c)
+                self._borders(c, line)
         return gs
 
     @staticmethod
