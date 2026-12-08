@@ -73,6 +73,17 @@ class StdSearchTests {
     }
 
     @Test
+    void findsByRepresentativeCodeNineDigits() {
+        long v = version("2099-01-31", true);
+        jdbc.update("""
+                INSERT INTO std_code (version_id, std_code, rep_code, product_code, item_seq, product_name, company,
+                                      company_norm, spec, raw_line)
+                VALUES (?, '8800123456781', '8800777777770', NULL, '199900001', '가짜대표정', '가짜제약', '가짜제약', '10mg', '가짜')
+                """, v);
+        assertThat(service.search("077777777", 1).total()).isEqualTo(1);   // 대표코드 9자리
+    }
+
+    @Test
     void findsByPartOfProductOrCompanyName() {
         long v = version("2099-01-31", true);
         row(v, "8800123456781", "012345678", "가짜시험정10밀리그램", "(주)가짜제약", null);

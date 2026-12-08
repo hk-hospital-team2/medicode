@@ -4,9 +4,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
+
+import kr.medicode.item.ItemViews;
 
 /**
  * 급여 여부 조회(MDC-026). API(ITEM-005)는 JSON, 화면은 품목 상세의 [급여 여부 조회] → 같은 상세로 돌아가 결과를 보여 준다.
@@ -28,12 +31,16 @@ public class ReimbursementController {
     }
 
     @GetMapping("/items/{id}/reimbursement")
-    public String page(@PathVariable long id, RedirectAttributes ra) {
+    public String page(@PathVariable long id, @RequestParam(required = false) String ret, RedirectAttributes ra) {
         var r = service.lookup(id);
         if (r.isEmpty()) {
             return "redirect:/items";
         }
         ra.addFlashAttribute("pay", r.get());
+        String back = ItemViews.ItemFilter.back(ret);   // 보던 거르기·쪽 그대로
+        if (back != null) {
+            return "redirect:" + back;
+        }
         return "redirect:" + UriComponentsBuilder.fromPath("/items").queryParam("q", r.get().hospCode())
                 .queryParam("id", id).queryParam("tab", "basic").encode().build().toUriString();
     }

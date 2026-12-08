@@ -27,6 +27,7 @@ erDiagram
         DATE report_date "보고·공고일"
         JSON raw_json "원문"
         DATETIME fetched_at "수집 시각"
+        BIGINT first_fetch_id FK "처음 저장한 수집 → mfds_fetch"
     }
     mfds_fetch {
         BIGINT fetch_id PK "일련번호"
@@ -52,6 +53,7 @@ erDiagram
     style check_run fill:#F2F2F2,stroke:#BFBFBF
     mfds_notice ||--o{ check_result : "EXT 원문"
     check_run ||--o{ mfds_fetch : "대조 실행"
+    mfds_fetch ||--o{ mfds_notice : "처음 저장한 수집"
     style maker_change fill:#E0F7FA,stroke:#7F7F7F
     style mfds_notice fill:#E0F7FA,stroke:#7F7F7F
     style mfds_fetch fill:#E0F7FA,stroke:#7F7F7F

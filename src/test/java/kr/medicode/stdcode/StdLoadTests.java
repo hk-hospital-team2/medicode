@@ -302,4 +302,15 @@ class StdLoadTests {
     Long currentVersionId() {
         return jdbc.queryForObject("SELECT version_id FROM std_code_version WHERE is_current = TRUE", Long.class);
     }
+
+    /** 실행기가 일을 거절하면 run 의 finally 가 안 돌아 '적재 중' 잠금이 남았다. 이제 submit 이 푼다 */
+    @Test
+    void rejectedSubmitReleasesLoadLock() {
+        ((java.util.concurrent.atomic.AtomicBoolean) org.springframework.test.util.ReflectionTestUtils.getField(service, "running"))
+                .set(true);
+        StdLoadService.Ticket t = new StdLoadService.Ticket(0, java.time.LocalDate.of(2091, 1, 1), java.nio.file.Path.of("x.csv"));
+        assertThatThrownBy(() -> service.submit(r -> { throw new java.util.concurrent.RejectedExecutionException(); }, t, "admin1"))
+                .isInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+        assertThat(service.isRunning()).isFalse();
+    }
 }

@@ -142,6 +142,42 @@ def wire_frame(s, scr):
     # 위 막대
     box(s, x0, y0, w, 230000, "  MediCode   |   일산병원 공개 자료를 모델로 한 가상 병원", 7, NAVY, None, WHITE, True, PP_ALIGN.LEFT)
     text(s, x0 + w - 1500000, y0 + 20000, 1450000, 200000, "담당자(STAFF) · 로그아웃", 6.5, False, WHITE, PP_ALIGN.RIGHT)
+    if scr.get("layout") == "app":   # 업무 화면: 위쪽 탭 + 목록 + 아래 상세 양식(회색 업무형)
+        tabs = scr["tabs"]
+        ty0 = y0 + 260000
+        tw = (w - 80000) / 7
+        for i, t in enumerate(tabs):
+            on = i == 4
+            box(s, x0 + 40000 + (i % 7) * tw, ty0 + (i // 7) * 200000, tw - 20000, 180000, t, 6,
+                BLUE if on else LIGHT, LINE, NAVY if on else RGBColor(0x40, 0x40, 0x40), on)
+        band = ty0 + 430000
+        box(s, x0 + 40000, band, w - 80000, 200000, "오늘 할 일:  우선 검토 00 · 그 밖의 미처리 00 · 제조사 변경 연결 필요 00 · 승인 대기 00 · 식약처 수집 실패 0",
+            6.5, WHITE, LINE, RED, align=PP_ALIGN.LEFT)
+        cols = scr["columns"]
+        gy = band + 260000
+        gw = w - 80000
+        colw = gw / len(cols)
+        for j, c in enumerate(["☐"] + cols[1:]):
+            box(s, x0 + 40000 + j * colw, gy, colw, 180000, c if j else "☐ " + cols[0], 6, RGBColor(0xE0, 0xE0, 0xE0), LINE, RGBColor(0, 0, 0), True)
+        for i in range(6):
+            for j in range(len(cols)):
+                box(s, x0 + 40000 + j * colw, gy + 180000 + i * 160000, colw, 160000, "", 6,
+                    RGBColor(0xD9, 0xE8, 0xFB) if i == 1 else (WHITE if i % 2 else RGBColor(0xF5, 0xF5, 0xF5)), LINE)
+        dy = gy + 180000 + 6 * 160000 + 60000
+        dh = y0 + h - dy - 60000
+        box(s, x0 + 40000, dy, gw, dh, "", fill=RGBColor(0xFB, 0xFB, 0xFB), line=LINE)
+        dwid = (gw - 200000) / len(scr["detail"])
+        for i, d in enumerate(scr["detail"]):
+            box(s, x0 + 100000 + i * (dwid + 20000), dy + 60000, dwid, 240000, d, 6, WHITE, LINE, RGBColor(0x40, 0x40, 0x40))
+        bx = x0 + 100000
+        for b in scr["buttons"]:
+            bw = 130000 + len(b) * 75000
+            box(s, bx, dy + dh - 270000, bw, 210000, b, 6.5, NAVY, None, WHITE, True)
+            bx += bw + 50000
+        for n_, (mx, my_) in enumerate([(x0 + w - 200000, ty0), (x0 + w - 200000, band), (x0 + w - 200000, gy + 200000),
+                                        (x0 + w - 200000, dy + 60000)], 1):
+            marker(s, n_, mx, my_)
+        return
     # 왼쪽 메뉴
     mw = 980000
     my = y0 + 230000
@@ -227,7 +263,7 @@ def build_screen():
         return s
 
     # 정보구조도 + 유즈케이스
-    for title, png, desc in [("정보구조도(IA)", "ia.png", "전체 화면 흐름도 (로그인 → 대시보드 → 메뉴 10개)"),
+    for title, png, desc in [("정보구조도(IA)", "ia.png", "전체 화면 흐름도 (로그인 → 업무 화면 탭 14개 / 메뉴 화면 10개)"),
                              ("사용자별 사용 범위", "usecase.png", "역할(담당자·승인자·관리자)별 유즈케이스")]:
         s = new_slide()
         tb = paste(s, t_ia).table
@@ -274,7 +310,7 @@ def build_erd():
 
 # ── 8. System Architecture ──
 STACK = [
-    ("Frontend (화면)", ["Thymeleaf 3 (서버에서 HTML)", "HTML · CSS (app.css 공통 틀)", "JavaScript fetch (JSON API)"]),
+    ("Frontend (화면)", ["업무 화면 /app (정적 HTML · JavaScript fetch, 위쪽 탭 14개)", "Thymeleaf 3 메뉴 화면 (서버에서 HTML, app.css 공통 틀)", "JSON API (/api, CSRF 헤더)"]),
     ("Backend (서버)", ["Spring Boot 4.1.3", "Spring Web MVC", "Spring Security (세션 · CSRF)", "Spring Batch"]),
     ("Persistence (데이터 접근)", ["MyBatis 4.1.0 (SQL XML)", "HikariCP (연결 풀)", "Flyway (DB 변경)"]),
     ("Database (DB)", ["MariaDB 11.8 (Docker)", "앱 계정 · 관리 계정 분리", "audit_log 트리거 보호"]),

@@ -197,4 +197,56 @@ class DashboardTests {
                 .andExpect(content().string(containsString("아직 병합된 원내 품목이 없습니다")))
                 .andExpect(content().string(containsString("아직 재점검 기록이 없습니다")));
     }
+
+    /** 역할별 오늘 할 일: 담당자는 우선 검토, 승인자는 승인 대기, 관리자는 둘 다와 식약처. 우선 검토는 그 규칙 목록으로 바로 간다 */
+    @Test
+    void todoShowsWhatEachRoleHasToDo() throws Exception {
+        long[] it = setUp();
+        result("CHK-003", it[0], "", "URGENT", "NEW", "OPEN");
+
+        mvc.perform(get("/").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("오늘 할 일")))
+                .andExpect(content().string(containsString("우선 검토 미처리")))
+                .andExpect(content().string(containsString("/checks?rule=CHK-003&amp;urgent=true&amp;status=OPEN")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("다른 승인자가 결재합니다"))));
+        mvc.perform(get("/").with(user("approver1").roles("APPROVER")))
+                .andExpect(content().string(containsString("다른 승인자가 결재합니다")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("우선 검토 미처리"))));
+        mvc.perform(get("/").with(user("admin1").roles("ADMIN")))
+                .andExpect(content().string(containsString("우선 검토 미처리")))
+                .andExpect(content().string(containsString("다른 승인자가 결재합니다")))
+                .andExpect(content().string(containsString("식약처 공지에 걸린 원내 품목")));
+    }
+
+    /** 결재용 출력 머리: 모든 화면에 출력자·기준 판·결재란(담당·검토·승인)이 들어 있고, 화면에서는 숨긴다(app.css @media print) */
+    @Test
+    void everyScreenCarriesPrintOnlyApprovalHeader() throws Exception {
+        mvc.perform(get("/").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(containsString("class=\"print-head\"")))
+                .andExpect(content().string(containsString("<th>담당</th><th>검토</th><th>승인</th>")))
+                .andExpect(content().string(containsString("출력자 <span>staff1</span>")));
+    }
+
+    /** 식약처 수집 실패 알림 띠: 마지막 수집이 실패면 모든 화면 위에 까닭과 함께 */
+    @Test
+    void failedMfdsFetchShowsAlertBarUntilNextSuccess() throws Exception {
+        jdbc.update("""
+                INSERT INTO mfds_fetch (trigger_type, started_at, finished_at, success, message)
+                VALUES ('SCHEDULE', '2092-03-02 06:00:00', '2092-03-02 06:00:05', FALSE, '오류 응답 30: SERVICE KEY IS NOT REGISTERED')""");
+        mvc.perform(get("/checks").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(containsString("식약처 공지 수집 실패")))
+                .andExpect(content().string(containsString("SERVICE KEY IS NOT REGISTERED")));
+    }
+
+    /** 실패 뒤 다음 수집이 성공하면 띠가 사라진다(같은 트랜잭션의 MyBatis 캐시를 피하려고 따로 둔다) */
+    @Test
+    void alertBarDisappearsAfterNextSuccess() throws Exception {
+        jdbc.update("""
+                INSERT INTO mfds_fetch (trigger_type, started_at, finished_at, success, message) VALUES
+                  ('SCHEDULE', '2092-03-02 06:00:00', '2092-03-02 06:00:05', FALSE, '오류 응답 30'),
+                  ('MANUAL', '2092-03-02 09:00:00', '2092-03-02 09:01:00', TRUE, NULL)""");
+        mvc.perform(get("/checks").with(user("staff1").roles("STAFF")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("식약처 공지 수집 실패"))));
+    }
 }

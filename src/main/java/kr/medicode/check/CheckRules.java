@@ -111,17 +111,19 @@ final class CheckRules {
         return out;
     }
 
-    /** CHK-004 대상: 맞는 포장이 모두 기준일까지 양도양수 종료(모두 취소면 CHK-003으로) */
+    /** CHK-004 대상: 맞는 포장이 모두 기준일까지 양도양수 종료 또는 취소(모두 취소면 CHK-003으로) */
     static boolean transferEnded(List<StdRow> rows, LocalDate base) {
         return !rows.isEmpty() && !allCancelled(rows)
-                && rows.stream().allMatch(r -> r.transferEndDate() != null && !r.transferEndDate().isAfter(base));
+                && rows.stream().allMatch(r -> r.cancelDate() != null
+                        || r.transferEndDate() != null && !r.transferEndDate().isAfter(base));
     }
 
     /**
      * CHK-004 한 건. bySeq 는 같은 품목기준코드의 표준코드 행들(후속 제품 후보).
      */
     static Finding chk004(Subject s, List<StdRow> rows, List<StdRow> bySeq, LocalDate base) {
-        LocalDate end = rows.stream().map(StdRow::transferEndDate).max(Comparator.naturalOrder()).orElseThrow();
+        LocalDate end = rows.stream().filter(r -> r.cancelDate() == null)   // 취소 섞인 경우 취소 안 된 포장의 종료일
+                .map(StdRow::transferEndDate).max(Comparator.naturalOrder()).orElseThrow();
         List<String> cands = cands(s.candCodes());
         List<String> others = cands.stream().filter(c -> !c.equals(s.code())).toList();
         String flag = s.noticeDate() != null && !end.isBefore(s.noticeDate()) ? "AFTER"

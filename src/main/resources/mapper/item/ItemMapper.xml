@@ -81,7 +81,10 @@
                (SELECT GROUP_CONCAT(DISTINCT c.rule_id ORDER BY c.rule_id)
                   FROM check_result c WHERE c.item_id = k.item_id AND c.run_state &lt;&gt; 'RESOLVED') AS checks,
                EXISTS (SELECT 1 FROM check_result c
-                        WHERE c.item_id = k.item_id AND c.run_state &lt;&gt; 'RESOLVED' AND c.priority_flag = 'URGENT') AS urgent
+                        WHERE c.item_id = k.item_id AND c.run_state &lt;&gt; 'RESOLVED' AND c.priority_flag = 'URGENT') AS urgent,
+               (SELECT GROUP_CONCAT(DISTINCT c.rule_id ORDER BY c.rule_id)
+                  FROM check_result c WHERE c.item_id = k.item_id AND c.run_state &lt;&gt; 'RESOLVED'
+                   AND c.priority_flag = 'URGENT') AS urgent_checks
           FROM (SELECT h.item_id, h.hosp_code, <include refid="code"/> AS ins_code, h.ins_code AS hosp_ins_code,
                        h.ingredient, h.spec, h.bid_group, h.is_exit_prevent AS exit_prevent, h.is_demo AS demo,
                        l.link_method

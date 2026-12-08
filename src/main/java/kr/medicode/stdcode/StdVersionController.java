@@ -2,7 +2,6 @@ package kr.medicode.stdcode;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -84,11 +83,7 @@ public class StdVersionController {
     @PostMapping("/api/std/compare")
     @ResponseBody
     public ResponseEntity<Object> compareApi(@Valid @RequestBody CompareRequest req) {
-        try {
-            return ResponseEntity.ok(compareService.compare(req.fromId(), req.toId(), null));
-        } catch (StdLoadException e) {
-            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
-        }
+        return ResponseEntity.ok(compareService.compare(req.fromId(), req.toId(), null));
     }
 
     /** 지금까지 비교한 결과 목록 */
@@ -147,18 +142,14 @@ public class StdVersionController {
     @PostMapping("/api/std/versions/{id}/rerun")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> rerunApi(@PathVariable long id, Authentication auth) {
-        try {
-            StdLoadService.Ticket t = startRerun(id, auth);
-            return ResponseEntity.accepted().body(Map.of("versionId", t.versionId(), "baseDate", t.baseDate().toString()));
-        } catch (StdLoadException e) {
-            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
-        }
+        StdLoadService.Ticket t = startRerun(id, auth);
+        return ResponseEntity.accepted().body(Map.of("versionId", t.versionId(), "baseDate", t.baseDate().toString()));
     }
 
     private StdLoadService.Ticket startRerun(long id, Authentication auth) {
         StdLoadService.Ticket ticket = service.prepareRerun(id);
         String actor = auth.getName();
-        executor.execute(() -> service.run(ticket, actor));
+        service.submit(executor, ticket, actor);
         return ticket;
     }
 
@@ -175,27 +166,16 @@ public class StdVersionController {
     public ResponseEntity<Map<String, Object>> uploadApi(@RequestParam("file") MultipartFile file,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
             Authentication auth) throws IOException {
-        try {
-            StdLoadService.Ticket t = start(file, baseDate, auth);
-            return ResponseEntity.accepted().body(Map.of("versionId", t.versionId(), "baseDate", t.baseDate().toString()));
-        } catch (StdLoadException e) {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("message", e.getMessage());
-            body.put("reasons", e.reasons());
-            return ResponseEntity.status(e.status()).body(body);
-        }
+        StdLoadService.Ticket t = start(file, baseDate, auth);
+        return ResponseEntity.accepted().body(Map.of("versionId", t.versionId(), "baseDate", t.baseDate().toString()));
     }
 
     /** STD-004 현재 판 바꾸기 */
     @PostMapping("/api/std/versions/{id}/current")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> makeCurrentApi(@PathVariable long id) {
-        try {
-            StdVersion v = service.makeCurrent(id);
-            return ResponseEntity.ok(Map.of("versionId", v.versionId(), "baseDate", v.baseDate().toString()));
-        } catch (StdLoadException e) {
-            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
-        }
+        StdVersion v = service.makeCurrent(id);
+        return ResponseEntity.ok(Map.of("versionId", v.versionId(), "baseDate", v.baseDate().toString()));
     }
 
     private StdLoadService.Ticket start(MultipartFile file, LocalDate baseDate, Authentication auth) throws IOException {
@@ -204,7 +184,7 @@ public class StdVersionController {
         }
         StdLoadService.Ticket ticket = service.prepare(file.getInputStream(), file.getOriginalFilename(), baseDate);
         String actor = auth.getName();
-        executor.execute(() -> service.run(ticket, actor));   // prepare 가 커밋된 뒤 배경에서 적재
+        service.submit(executor, ticket, actor);   // prepare 가 커밋된 뒤 배경에서 적재
         return ticket;
     }
 }

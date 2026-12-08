@@ -57,6 +57,8 @@
         SELECT e.item_id, 'S' AS via, <include refid="stdCols"/>
           FROM (<include refid="effective"/>) e
           JOIN std_code s ON s.version_id = #{versionId} AND s.std9 = e.code
+         <!-- 규칙이 rows.get(0) 으로 대표 제품명·업체를 고르므로 순서를 고정한다(같은 판이면 같은 결과) -->
+         ORDER BY item_id, via, std_code
     </select>
 
     <select id="rowsBySeq" resultType="kr.medicode.check.CheckRecords$StdRow">
@@ -138,19 +140,31 @@
     <select id="results" resultType="kr.medicode.check.CheckViews$ResultRow">
         SELECT c.result_id, c.rule_id, c.item_id, c.group_key, c.cause_value, c.detail_json, c.priority_flag, c.run_state,
                c.status, h.hosp_code, h.ingredient, h.spec, h.bid_group, v.base_date, (c.is_demo OR h.is_demo) AS demo,
-               c.note, u.display_name AS handled_by_name, c.handled_at
+               c.note, u.display_name AS handled_by_name, c.handled_at, fr.started_at AS first_seen_at
           FROM check_result c
           JOIN hospital_item h ON h.item_id = c.item_id
           JOIN check_run r ON r.run_id = c.last_run_id
+          JOIN check_run fr ON fr.run_id = c.first_run_id
           JOIN std_code_version v ON v.version_id = r.version_id
           LEFT JOIN app_user u ON u.user_id = c.handled_by
+         <include refid="resultWhere"/>
+         ORDER BY (c.run_state = 'RESOLVED'),
+                  <if test="oldest">fr.started_at, c.result_id,</if>
+                  FIELD(c.priority_flag, 'URGENT', 'SWITCHING', 'AFTER', 'INFO'), c.group_key, h.hosp_code, c.result_id
+         <!-- 화면은 쪽(limit)으로 끊고, CSV 내보내기는 limit 없이 모두(말없이 잘리지 않게) -->
+         <if test="limit != null">LIMIT #{limit} OFFSET #{offset}</if>
+    </select>
+
+    <sql id="resultWhere">
          WHERE c.rule_id = #{ruleId}
            <if test="!all">AND c.run_state &lt;&gt; 'RESOLVED'</if>
            <if test="status != null">AND c.status = #{status}</if>
            <if test="urgent">AND c.priority_flag = 'URGENT'</if>
-         ORDER BY (c.run_state = 'RESOLVED'),
-                  FIELD(c.priority_flag, 'URGENT', 'SWITCHING', 'AFTER', 'INFO'), c.group_key, h.hosp_code
-         LIMIT 1000
+           <if test="q != null">AND (h.hosp_code LIKE CONCAT('%', #{q}, '%') OR h.ingredient LIKE CONCAT('%', #{q}, '%'))</if>
+    </sql>
+
+    <select id="resultCount" resultType="long">
+        SELECT COUNT(*) FROM check_result c JOIN hospital_item h ON h.item_id = c.item_id <include refid="resultWhere"/>
     </select>
 
     <select id="latestRun" resultType="kr.medicode.check.CheckViews$RunView">

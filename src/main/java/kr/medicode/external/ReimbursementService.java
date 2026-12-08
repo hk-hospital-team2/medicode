@@ -38,6 +38,8 @@ public class ReimbursementService {
     private final ReimbursementMapper mapper;
     private final HiraClient client;
     private final Duration ttl;
+    /** 원내 품목 수(수천)보다 넉넉한 상한. 넘으면 비운다 */
+    static final int CACHE_MAX = 10_000;
     private final Map<String, Result> cache = new ConcurrentHashMap<>();
 
     public ReimbursementService(ReimbursementMapper mapper, HiraClient client,
@@ -66,6 +68,12 @@ public class ReimbursementService {
             Result r = new Result(item.itemId(), item.hospCode(), code, true,
                     rows.isEmpty() ? "심평원 약가 목록에서 이 코드를 찾지 못했습니다(급여 목록에 없거나 삭제된 코드일 수 있음)." : "",
                     List.copyOf(rows), LocalDateTime.now(), false);
+            if (cache.size() >= CACHE_MAX) {   // 지난 것을 버리고도 차 있으면 통째로 비운다
+                cache.values().removeIf(c -> !c.checkedAt().plus(ttl).isAfter(LocalDateTime.now()));
+                if (cache.size() >= CACHE_MAX) {
+                    cache.clear();   // ponytail: 통째 비움, 적중률이 문제 되면 Caffeine(LRU)으로
+                }
+            }
             cache.put(code, r);
             return r;
         } catch (MfdsException e) {

@@ -39,6 +39,10 @@ public interface CheckMapper {
 
     long lastInsertId();
 
+    /** 점검 실행·결과 기록을 차례로(app_lock 행 잠금, 트랜잭션이 끝나면 풀림) */
+    @Select("SELECT name FROM app_lock WHERE name = 'check_run' FOR UPDATE")
+    String lockChecks();
+
     int insertResult(@Param("runId") long runId, @Param("ruleId") String ruleId, @Param("itemId") long itemId,
                      @Param("groupKey") String groupKey, @Param("cause") String cause, @Param("detail") String detailJson,
                      @Param("flag") String flag, @Param("mfdsNoticeId") Long mfdsNoticeId);
@@ -55,9 +59,17 @@ public interface CheckMapper {
 
     List<RuleTab> ruleTabs();
 
-    /** status: OPEN·DONE·EXCEPT 중 하나면 그 상태만, urgent 면 우선 검토만 */
+    /**
+     * status: OPEN·DONE·EXCEPT 중 하나면 그 상태만, urgent 면 우선 검토만, oldest 면 처음 걸린 날이 이른 것부터, q 면 원내코드·성분명에 그 글자가 든 것만.
+     * limit 가 null 이면 모두(CSV), 아니면 offset 부터 limit 건(화면 한 쪽)
+     */
     List<ResultRow> results(@Param("ruleId") String ruleId, @Param("all") boolean includeResolved,
-                            @Param("status") String status, @Param("urgent") boolean urgent);
+                            @Param("status") String status, @Param("urgent") boolean urgent, @Param("oldest") boolean oldest,
+                            @Param("q") String q, @Param("offset") Integer offset, @Param("limit") Integer limit);
+
+    /** results 와 같은 조건의 건수 */
+    long resultCount(@Param("ruleId") String ruleId, @Param("all") boolean includeResolved,
+                     @Param("status") String status, @Param("urgent") boolean urgent, @Param("q") String q);
 
     Optional<RunView> latestRun();
 

@@ -280,7 +280,7 @@ def build_issue_risk():
     sheets = [("이슈", ["ID", "날짜", "내용", "영향", "담당", "기한", "상태", "조치", "근거"], [6, 7, 44, 20, 9, 7, 10, 44, 22], D.ISSUES),
               ("리스크", ["ID", "리스크", "가능성", "영향", "등급", "대응", "징후(이게 보이면 대응 시작)", "담당", "상태"], [6, 34, 7, 6, 7, 50, 26, 9, 8], D.RISKS),
               ("변경 요청", ["ID", "날짜", "요청", "결정", "반영 문서"], [7, 7, 60, 14, 34], D.CHANGES),
-              ("결함", ["ID", "발견 시험", "내용", "심각도", "담당", "상태"], [8, 12, 60, 8, 10, 8], [("", "", "(통합테스트 12-09~10에 기록)", "", "", "")])]
+              ("결함", ["ID", "발견 시험", "내용", "심각도", "담당", "상태"], [8, 12, 60, 8, 10, 12], D.DEFECTS)]
     for k, (name, heads, ws_w, rows) in enumerate(sheets):
         ws = wb.active if k == 0 else wb.create_sheet()
         ws.title = name
@@ -297,6 +297,39 @@ def build_issue_risk():
     wb.save(out("11.이슈리스크관리대장.xlsx"))
 
 
+# ───────────── 12. 통합테스트 결과 (학원 양식 없음 → 기능정의서 서식, 시나리오 v1.0 3절 기록 양식) ─────────────
+BUG_OF = {"T-09": "BUG-03", "T-15": "BUG-01", "T-24": "BUG-01", "T-32": "BUG-04", "T-33": "BUG-02"}
+
+
+def build_itest():
+    title, head, cen, left = plain_styles()
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "통합테스트"
+    heads = ["번호", "시험", "기대 결과", "날짜", "실행자", "판정", "실제 값", "결함 번호", "메모"]
+    widths(ws, [6, 16, 30, 7, 7, 6, 60, 8, 34])
+    put(ws, 2, 1, "통합테스트 결과", title)
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(heads))
+    for i, h in enumerate(heads, 1):
+        put(ws, 3, i, h, head)
+    day = D.ITEST_DATE[5:]
+    for r, (tid, name, expect, actual, res, note) in enumerate(D.ITEST, 4):
+        row = [tid, name, expect, day, D.AUTHOR, res, actual, BUG_OF.get(tid, ""), note]
+        for c, v in enumerate(row, 1):
+            put(ws, r, c, v, left if len(str(v)) > 12 else cen, True)
+    r = 4 + len(D.ITEST)
+    ok = sum(x[4] == "통과" for x in D.ITEST)
+    put(ws, r + 1, 1, f"합계: {len(D.ITEST)}개 중 통과 {ok} · 부분 {len(D.ITEST) - ok}. 데이터: 실데이터 복사본(검증용 DB), 앱 localhost. "
+                       f"계정: staff1·approver1·admin1(비밀번호는 .env에만). 실데이터에 없는 경우(오류 행, 식약처 실패)는 JUnit 시험으로 확인", left, True)
+    ws.merge_cells(start_row=r + 1, start_column=1, end_row=r + 1, end_column=len(heads))
+    fit_heights(ws, 4)
+    ws.freeze_panes = "A4"
+    ws.page_setup.orientation = "landscape"                 # 인쇄: 가로, 너비 한 장
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    wb.save(out("12.통합테스트결과.xlsx"))
+
+
 if __name__ == "__main__":
     check_ids()
     build_func_def()
@@ -305,4 +338,5 @@ if __name__ == "__main__":
     build_api_spec()
     p, e = build_wbs()
     build_issue_risk()
+    build_itest()
     print(f"xlsx 6종 완료 · 요구사항 Must {m} Should {s} · WBS 계획 {p:.0%} 실적 {e:.0%}")

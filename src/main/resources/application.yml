@@ -29,6 +29,9 @@ spring:
 
 server:
   port: 8081   # 8080은 다른 프로젝트와 겹치기 쉬워 피한다
+  servlet:
+    session:
+      timeout: 30m   # 공용 업무 PC에서 자리를 비우면 30분 뒤 다시 로그인(값은 팀 확인 후 조정)
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml

@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import kr.medicode.common.Concurrency;
+
 /** 입찰 공고 API(BID-002~004). 담당자·관리자. */
 @RestController
 @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
@@ -44,15 +46,11 @@ public class BidController {
                                          @RequestParam(required = false) String noticeNo,
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate postedDate,
                                          @RequestParam(required = false) String kind) throws IOException {
-        try {
-            if (file == null || file.isEmpty()) {
-                throw new BidException(HttpStatus.BAD_REQUEST, "올릴 엑셀 파일을 골라 주세요.");
-            }
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(upload.upload(file.getInputStream(), file.getOriginalFilename(), noticeNo, postedDate, kind));
-        } catch (BidException e) {
-            return error(e);
+        if (file == null || file.isEmpty()) {
+            throw new BidException(HttpStatus.BAD_REQUEST, "올릴 파일(xlsx 또는 csv)을 골라 주세요.");
         }
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(upload.upload(file.getInputStream(), file.getOriginalFilename(), noticeNo, postedDate, kind));
     }
 
     /** BID-003 공고 목록 */
@@ -64,11 +62,7 @@ public class BidController {
     /** BID-004 공고 병합: 200 결과 / 400 그 해 공고 없음 */
     @PostMapping("/api/bids/merge")
     public ResponseEntity<Object> merge(@Valid @RequestBody MergeRequest req) {
-        try {
-            return ResponseEntity.ok(merge.merge(req.year()));
-        } catch (BidException e) {
-            return error(e);
-        }
+        return ResponseEntity.ok(Concurrency.retry(() -> merge.merge(req.year())));
     }
 
     /**
@@ -78,24 +72,13 @@ public class BidController {
     @GetMapping("/api/bids/year-diff")
     public ResponseEntity<Object> yearDiff(@RequestParam(required = false) Integer from,
                                            @RequestParam(required = false) Integer to) {
-        try {
-            int[] pair = YearComparePage.pick(years.years(), from, to);
-            YearDiff d = years.compare(pair[0], pair[1]);
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("counts", d.counts());
-            body.put("kept", d.kept());
-            body.put("gone", d.gone());
-            body.put("added", d.added());
-            return ResponseEntity.ok(body);
-        } catch (BidException e) {
-            return error(e);
-        }
-    }
-
-    private static ResponseEntity<Object> error(BidException e) {
+        int[] pair = YearComparePage.pick(years.years(), from, to);
+        YearDiff d = years.compare(pair[0], pair[1]);
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("message", e.getMessage());
-        body.put("reasons", e.reasons());
-        return ResponseEntity.status(e.status()).body(body);
+        body.put("counts", d.counts());
+        body.put("kept", d.kept());
+        body.put("gone", d.gone());
+        body.put("added", d.added());
+        return ResponseEntity.ok(body);
     }
 }

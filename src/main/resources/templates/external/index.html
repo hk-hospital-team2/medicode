@@ -85,6 +85,7 @@
                 </nav>
 
                 <p class="empty" th:if="${rows.isEmpty()}">해당하는 안내 행이 없습니다.</p>
+                <div class="table-scroll">
                 <table class="grid" th:unless="${rows.isEmpty()}">
                     <thead>
                     <tr class="nowrap"><th>행</th><th>변경 전(보험코드 · 제품 · 업체)</th><th></th><th>변경 후(보험코드 · 제품 · 업체)</th>
@@ -123,6 +124,7 @@
                     </tr>
                     </tbody>
                 </table>
+                </div>
             </th:block>
         </th:block>
 
@@ -186,7 +188,8 @@
                 </table>
             </section>
 
-            <form sec:authorize="hasRole('ADMIN')" class="upload" th:action="@{/external/mfds/collect}" method="post">
+            <form sec:authorize="hasRole('ADMIN')" class="upload" th:action="@{/external/mfds/collect}" method="post"
+                  onsubmit="var b = this.querySelector('button'); b.disabled = true; b.textContent = '수집 중… (1~2분)';">
                 <button type="submit" class="btn" th:disabled="${!s.enabled}">지금 수집</button>
                 <p class="note">공공데이터포털의 식약처 의약품 공급중단 보고·회수(판매중지) API를 끝까지 받아(1~2분) 같은 공지는 한 번만 저장하고,
                     원내 품목과 대조합니다. 공급중단은 품목기준코드 → 표준코드 → 제품명·업체명, 회수는 표준코드 → 품목기준코드 순서로 맞춥니다.</p>
@@ -220,6 +223,7 @@
                         <td><span th:text="${h.ingredient}">성분</span> <span class="note" th:text="${h.spec}">규격</span></td>
                         <td class="code"><a th:if="${h.code != null}" th:href="@{/std/search(q=${h.code})}" th:text="${h.code}">000000000</a></td>
                         <td class="nowrap"><a th:href="@{/checks(rule=${h.ruleId})}" th:text="${h.kindLabel()}">공급중단</a>
+                            <a class="note" th:if="${h.ruleId == 'EXT-001'}" th:href="@{/links/alternatives(item=${h.itemId})}">대체 후보</a>
                             <span class="note" th:text="${h.reportDate}">2026-11-27</span>
                             <span class="note" th:if="${h.noticeCount != null and h.noticeCount > 1}" th:text="'공지 ' + ${h.noticeCount} + '건'">공지 2건</span></td>
                         <td><span th:text="${@text.name(h.productName)}">제품</span> <span class="muted" th:text="'(' + ${h.company} + ')'">(업체)</span>

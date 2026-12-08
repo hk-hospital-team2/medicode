@@ -13,14 +13,40 @@
                 <span th:text="${#numbers.formatInteger(d.std.rowCount, 1, 'COMMA')}">0</span>행
             </span>
             <span class="tag ref" th:if="${d.cards.hasDemo}">시연용 데이터 포함</span>
+            <a th:href="@{/reports/summary}">보고용 요약(인쇄)</a>
         </div>
+
+        <!-- ⓪ 역할별 오늘 할 일(주제제안서 6.4): 이미 센 숫자만 다시 보여 주고, 누르면 그 목록으로 간다 -->
+        <section class="todo" aria-label="오늘 할 일"
+                 th:with="urgent=${#aggregates.sum(d.rules.?[countsInDashboard].![urgentOpen]) ?: 0},
+                          firstUrgent=${d.rules.^[countsInDashboard and urgentOpen > 0]}">
+            <h2>오늘 할 일</h2>
+            <ul>
+                <li sec:authorize="hasAnyRole('STAFF','ADMIN')">
+                    <a th:href="${firstUrgent != null} ? @{/checks(rule=${firstUrgent.ruleId}, urgent=true, status='OPEN')} : @{/checks}">
+                        우선 검토 미처리 <strong th:classappend="${urgent > 0} ? 'danger'" th:text="${#numbers.formatInteger(urgent, 1, 'COMMA')}">0</strong>건</a>
+                    <span class="note" th:if="${firstUrgent != null}" th:text="'· ' + ${firstUrgent.ruleId} + ' 탭부터 엽니다(다른 규칙은 점검 결과 탭에서)'">· 첫 규칙부터</span>
+                    <span class="note">· 미처리 검토 대상 전체 <span th:text="${#numbers.formatInteger(d.problemCount, 1, 'COMMA')}">0</span>건</span>
+                </li>
+                <li sec:authorize="hasAnyRole('APPROVER','ADMIN')">
+                    <a th:href="@{/approvals}">승인 대기 <strong th:classappend="${d.cards.pendingProposals > 0} ? 'danger'"
+                        th:text="${#numbers.formatInteger(d.cards.pendingProposals, 1, 'COMMA')}">0</strong>건</a>
+                    <span class="note">· 본인이 낸 제안은 다른 승인자가 결재합니다</span>
+                </li>
+                <li sec:authorize="hasRole('ADMIN')">
+                    <a th:href="@{/external(tab='mfds')}">식약처 공지에 걸린 원내 품목 <strong
+                        th:text="${#numbers.formatInteger(d.mfdsItems, 1, 'COMMA')}">0</strong>개</a>
+                    <span class="note">· 매일 06:00 자동 수집, 실패하면 바깥 변경 확인에 표시</span>
+                </li>
+            </ul>
+        </section>
 
         <!-- ① 핵심 숫자 5개 -->
         <section class="cards" aria-label="핵심 숫자">
-            <div class="card">
+            <a class="card" th:href="@{/items}">
                 <div class="label">원내코드 수</div>
                 <div class="value" th:text="${#numbers.formatInteger(d.cards.itemCount, 1, 'COMMA')}">0</div>
-            </div>
+            </a>
             <a class="card" th:href="@{/links}">
                 <div class="label">공식 코드 연결률</div>
                 <div class="value" th:text="${d.cards.linkRate == null ? '—' : d.cards.linkRate + '%'}">—</div>
@@ -109,7 +135,8 @@
                 <tbody>
                 <tr th:each="m : ${d.mfdsAlerts}">
                     <td class="nowrap" th:text="${m.noticeDate} ?: '-'">2026-11-27</td>
-                    <td class="nowrap" th:text="${m.sourceLabel()}">공급중단</td>
+                    <td class="nowrap"><span th:text="${m.sourceLabel()}">공급중단</span>
+                        <a th:if="${m.ruleId == 'EXT-001'}" th:href="@{/links/alternatives(item=${m.itemId})}">대체 후보</a></td>
                     <td class="code"><a th:href="@{/items(q=${m.hospCode}, id=${m.itemId}, tab='check')}" th:text="${m.hospCode}">A001</a></td>
                     <td th:text="${m.ingredient}">성분</td>
                     <td th:text="${@text.name(m.productName)}">제품</td>
@@ -131,6 +158,9 @@
             (<span th:text="${d.std.changedRatio}">0</span>%, 취소·양도양수 종료·업체명 변경).
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/std/versions#compare}">판 비교 보기</a>
         </p>
+        <p th:if="${d.std != null and d.std.changedTotal == null}">
+            현재 판 <span class="code" th:text="${d.std.baseDate}">2026-08-31</span> 하나만 있어 비교할 앞 판이 없습니다.
+            다음 판을 적재하면 바뀐 코드 수가 여기에 나옵니다.</p>
         <p class="note">숫자는 모두 DB에서 바로 센 값입니다. 결과 표기는 '오류'가 아니라 '검토 대상'입니다.</p>
     </main>
 </div>

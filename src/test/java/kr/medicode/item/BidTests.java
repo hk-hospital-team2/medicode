@@ -284,12 +284,13 @@ class BidTests {
                 .isEqualTo(new BidUploadService.Guess("11658", LocalDate.of(2026, 6, 5), "ADD"));
         assertThat(BidExcelReader.insCode(" 53102471 ")).isEqualTo("053102471");
         assertThat(BidExcelReader.insCode("A03900711")).isNull();
+        assertThat(BidExcelReader.insCode("５３１０２４７１")).isNull();   // 전각 숫자는 코드로 보지 않는다
     }
 
-    /** 엑셀이 아닌 파일은 글 번호를 묻기 전에 파일 종류로 거절한다(12-07 흐름 점검 U-17) */
+    /** 엑셀·CSV가 아닌 파일은 글 번호를 묻기 전에 파일 종류로 거절한다(12-07 흐름 점검 U-17, CSV는 BID-002 CSV 올리기가 받는다) */
     @Test
     void rejectsNonExcelFileBeforeAskingNoticeNumber() {
-        assertThatThrownBy(() -> upload.upload(new ByteArrayInputStream(new byte[] {1, 2}), "std_code_20251031.csv", null, null, null))
+        assertThatThrownBy(() -> upload.upload(new ByteArrayInputStream(new byte[] {1, 2}), "std_code_20251031.pdf", null, null, null))
                 .isInstanceOf(BidException.class).hasMessageContaining(".xlsx");
     }
 }

@@ -29,7 +29,7 @@ public class YearComparePage {
     static int[] pick(List<Integer> years, Integer from, Integer to) {
         if (years.size() < 2 && (from == null || to == null)) {
             throw new BidException(HttpStatus.NOT_FOUND, "정기 본공고·퇴장방지 내역서가 있는 해가 두 해 이상이어야 비교할 수 있습니다. "
-                    + "지금 있는 해: " + (years.isEmpty() ? "없음" : years) + ". 지난해 내역서를 올리는 법은 data/README.md 3절에 있습니다.");
+                    + "지금 있는 해: " + (years.isEmpty() ? "없음" : years) + ". 입찰 공고 관리 화면에서 지난해 내역서를 올리세요.");
         }
         int t = to != null ? to : years.get(0);
         int f = from != null ? from : years.stream().filter(y -> y < t).findFirst().orElse(years.get(1));

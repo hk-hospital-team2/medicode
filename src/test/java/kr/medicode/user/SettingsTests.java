@@ -57,7 +57,8 @@ class SettingsTests {
                 .andExpect(jsonPath("$.value").value(3));
         mvc.perform(put("/api/settings").with(csrf()).with(user("admin1").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"login.max_fail\",\"value\":\"99\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("3")));     // /app 에 사유가 보이게(허용 범위)
         mvc.perform(put("/api/settings").with(csrf()).with(user("admin1").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"mfds.cron\",\"value\":\"1\"}"))
                 .andExpect(status().isBadRequest());
@@ -66,9 +67,11 @@ class SettingsTests {
                 String.class)).isEqualTo("로그인 실패 허용 횟수: 5회 → 3회");
 
         jdbc.update("INSERT INTO app_user (login_id, display_name, password_hash, role) VALUES ('lock-tester', '잠금 시험', 'x', 'STAFF')");
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2; i++) {
             mvc.perform(formLogin("/login").user("lock-tester").password("wrong")).andExpect(redirectedUrl("/login?error=bad"));
         }
+        // 잠기는 그 실패에서 바로 잠금 안내
+        mvc.perform(formLogin("/login").user("lock-tester").password("wrong")).andExpect(redirectedUrl("/login?error=locked"));
         assertThat(jdbc.queryForObject("SELECT locked_until IS NOT NULL FROM app_user WHERE login_id = 'lock-tester'", Boolean.class))
                 .isTrue();
         mvc.perform(formLogin("/login").user("lock-tester").password("wrong")).andExpect(redirectedUrl("/login?error=locked"));

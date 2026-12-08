@@ -14,7 +14,18 @@ import kr.medicode.review.ProposalViews.ProposalRow;
 @Mapper
 public interface ProposalMapper {
 
+    /** item_link 쓰기 차례 잡기(V20261208_0900). 트랜잭션이 끝날 때까지 자동 연결·승인 중 하나만 돈다 */
+    @Select("SELECT name FROM app_lock WHERE name = 'item_link' FOR UPDATE")
+    String lockLinks();
+
     Optional<ItemTarget> item(@Param("itemId") long itemId);
+
+    /**
+     * 같은 품목 제안을 한 줄로 세운다(12-08 동시성 QA: 동시에 세 번 누르면 대기 제안이 셋 생김).
+     * 거래의 첫 읽기여야 한다. 먼저 읽으면 그 시점 스냅샷에 묶여 앞 사람이 넣은 제안을 못 본다.
+     */
+    @Select("SELECT item_id FROM hospital_item WHERE item_id = #{itemId} FOR UPDATE")
+    Optional<Long> lockItem(@Param("itemId") long itemId);
 
     /** 이 품목의 대기 제안(있으면 새 제안을 받지 않는다) */
     Optional<Long> pendingId(@Param("itemId") long itemId);

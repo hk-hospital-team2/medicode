@@ -83,7 +83,7 @@
         SELECT i.item_id, i.hosp_code, i.ingredient, i.spec, x.ins_code,
                MAX(x.removed) AS removed, MAX(x.cancelled) AS cancelled,
                MAX(x.transfer_ended) AS transfer_ended, MAX(x.company_changed) AS company_changed,
-               MAX(x.company_norm_changed) AS company_norm_changed
+               MAX(x.company_norm_changed) AS company_norm_changed, MAX(i.is_demo) AS demo
           FROM (
                 SELECT l.item_id, l.ins_code, <include refid="changedFlags"/>
                   <include refid="currentLinks"/> AND f.std9 = l.ins_code

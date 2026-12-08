@@ -44,6 +44,15 @@ public interface StdLoadMapper {
             """)
     int finishVersion(@Param("versionId") long versionId, @Param("skipped") long skipped);
 
+    /** 같은 작업(JobInstance)의 모든 실행에서 건너뛴 행 합계. [다시 실행]은 멈춘 곳부터 이어 하므로 앞 실행 몫도 더한다 */
+    @Select("""
+            SELECT COALESCE(SUM(s.FILTER_COUNT), 0)
+              FROM BATCH_STEP_EXECUTION s
+              JOIN BATCH_JOB_EXECUTION j ON j.JOB_EXECUTION_ID = s.JOB_EXECUTION_ID
+             WHERE j.JOB_INSTANCE_ID = (SELECT JOB_INSTANCE_ID FROM BATCH_JOB_EXECUTION WHERE JOB_EXECUTION_ID = #{executionId})
+            """)
+    long skippedTotal(@Param("executionId") long executionId);
+
     @Select("SELECT version_id, base_date, row_count FROM std_code_version WHERE is_current = TRUE LIMIT 1")
     Optional<StdVersion> findCurrent();
 

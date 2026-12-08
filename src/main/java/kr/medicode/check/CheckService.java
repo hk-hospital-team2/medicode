@@ -41,6 +41,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class CheckService {
 
+    /** 점검 결과 화면 한 쪽 건수 */
+    public static final int PAGE_SIZE = 100;
+
     private static final int CHUNK = 500;
     private static final Set<String> STATUSES = Set.of("OPEN", "DONE", "EXCEPT");
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
@@ -59,6 +62,7 @@ public class CheckService {
     /** trigger: LOAD(판 적재) / APPROVE(연결 승인) / MFDS / MANUAL(화면). versionId 가 null 이면 현재 판 */
     @Transactional
     public CheckRunResult run(String trigger, Long versionId) {
+        mapper.lockChecks();   // 먼저 잡아야 아래 읽기가 앞선 점검 결과를 본다
         Version v = mapper.findVersion(versionId).orElseThrow(() -> versionId == null
                 ? new CheckException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요.")
                 : new CheckException(HttpStatus.NOT_FOUND, "그런 표준코드 판이 없습니다."));
@@ -101,6 +105,7 @@ public class CheckService {
      */
     @Transactional
     public CheckRunResult record(String trigger, List<String> rules, List<Finding> findings) {
+        mapper.lockChecks();
         Version v = mapper.findVersion(null).orElseThrow(() ->
                 new CheckException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요."));
         for (Finding f : findings) {
@@ -211,8 +216,36 @@ public class CheckService {
     /** 처리 상태(OPEN·DONE·EXCEPT, 그 밖은 거르지 않음)와 우선 검토로 거른다(SCR-07 거르기) */
     @Transactional(readOnly = true)
     public List<ResultItem> results(String ruleId, boolean includeResolved, String status, boolean urgent) {
+        return results(ruleId, includeResolved, status, urgent, false, null);
+    }
+
+    /** oldest: 처음 걸린 날이 이른 것부터(며칠째 미처리인지 보고 오래된 것부터 처리) */
+    @Transactional(readOnly = true)
+    public List<ResultItem> results(String ruleId, boolean includeResolved, String status, boolean urgent, boolean oldest,
+                                    String q) {
         String st = status != null && STATUSES.contains(status) ? status : null;
-        return mapper.results(ruleId, includeResolved, st, urgent).stream().map(r -> new ResultItem(r, detail(r))).toList();
+        return mapper.results(ruleId, includeResolved, st, urgent, oldest, query(q), null, null).stream()
+                .map(r -> new ResultItem(r, detail(r))).toList();
+    }
+
+    /** 화면 한 쪽(PAGE_SIZE 건). 쪽 번호는 1 ~ 마지막 쪽으로 맞춘다. CHK-005 그룹이 쪽 경계에서 나뉠 수 있다(처리는 그룹 전체) */
+    @Transactional(readOnly = true)
+    public CheckViews.ResultPage resultPage(String ruleId, boolean includeResolved, String status, boolean urgent,
+                                            boolean oldest, String q, int page) {
+        String st = status != null && STATUSES.contains(status) ? status : null;
+        String qq = query(q);
+        long total = mapper.resultCount(ruleId, includeResolved, st, urgent, qq);
+        int pages = (int) Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+        int p = Math.min(Math.max(1, page), pages);
+        List<ResultItem> items = mapper.results(ruleId, includeResolved, st, urgent, oldest, qq, (p - 1) * PAGE_SIZE, PAGE_SIZE)
+                .stream().map(r -> new ResultItem(r, detail(r))).toList();
+        return new CheckViews.ResultPage(items, total, p, PAGE_SIZE);
+    }
+
+    /** 원내코드·성분명 검색어: 앞뒤 공백을 빼고, 비었으면 null(거르지 않음) */
+    static String query(String q) {
+        // LIKE 특수문자(\ % _)는 글자 그대로 찾는다
+        return q == null || q.isBlank() ? null : q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Transactional(readOnly = true)

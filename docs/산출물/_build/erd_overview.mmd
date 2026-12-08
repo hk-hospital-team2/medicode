@@ -73,6 +73,7 @@ erDiagram
     std_code_version ||--o{ check_run : "기준 판"
     app_user ||--o{ app_setting : "바꾼 사람"
     check_run ||--o{ mfds_fetch : "대조 실행"
+    mfds_fetch ||--o{ mfds_notice : "처음 저장한 수집"
     style app_user fill:#DDEBF7,stroke:#7F7F7F
     style audit_log fill:#DDEBF7,stroke:#7F7F7F
     style std_code_version fill:#E2EFDA,stroke:#7F7F7F

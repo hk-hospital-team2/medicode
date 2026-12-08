@@ -76,6 +76,7 @@ public class CandidateService {
          * 성분 이름만 같은 다른 제품이 "가장 높은 후보"로 보여 믿기 어려웠다.
          * 90점 이상 = 성분 + 규격까지 맞음, 65점 이상 = 성분 + 규격 비슷·농도 등, 그 아래 = 성분 이름만 맞음.
          */
+        @com.fasterxml.jackson.annotation.JsonProperty   // /app 후보 표에도 같은 말로 보낸다
         public String strength() {
             return score >= 90 ? "유력" : score >= 65 ? "참고" : "이름만 비슷";
         }

@@ -13,12 +13,14 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import kr.medicode.common.Concurrency;
 import kr.medicode.audit.AuditService;
 import kr.medicode.check.CheckRecords.Finding;
 import kr.medicode.check.CheckRunResult;
@@ -87,15 +89,18 @@ public class MfdsService {
     /** 받아 오는 곳을 바꿔 넣을 수 있게(시험) 나눈 본체 */
     public CollectResult collect(String trigger, String requestedBy, MfdsSource source) {
         if (!running.compareAndSet(false, true)) {
-            throw new MfdsException("이미 수집 중입니다. 끝난 뒤 다시 누르세요.");
+            throw new MfdsException(HttpStatus.CONFLICT, "이미 수집 중입니다. 끝난 뒤 다시 누르세요.");
         }
         try {
-            mapper.insertFetch(trigger, requestedBy);
-            long fetchId = mapper.lastInsertId();
+            // 같은 커넥션에서 LAST_INSERT_ID()를 읽도록 한 트랜잭션으로 묶는다
+            long fetchId = tx.execute(s -> {
+                mapper.insertFetch(trigger, requestedBy);
+                return mapper.lastInsertId();
+            });
             try {
                 List<Map<String, Object>> supply = source.fetch(MfdsNotice.SUPPLY);
                 List<Map<String, Object>> recall = source.fetch(MfdsNotice.RECALL);
-                CollectResult r = tx.execute(s -> store(fetchId, supply, recall));
+                CollectResult r = Concurrency.retry(() -> tx.execute(s -> store(fetchId, supply, recall)));
                 mapper.finishFetch(fetchId, true, r.supplyTotal(), r.recallTotal(), r.inserted(),
                         r.runId() == 0 ? null : r.matchedItems(), r.runId() == 0 ? null : r.runId(),
                         r.runId() == 0 ? "현재 표준코드 판이 없어 대조는 건너뜀" : null);
@@ -173,7 +178,7 @@ public class MfdsService {
     @Transactional
     public MatchResult rematch() {
         if (!hasCurrentVersion()) {
-            throw new MfdsException("현재 표준코드 판이 없어 대조할 수 없습니다. 표준코드를 먼저 적재하세요.");
+            throw new MfdsException(HttpStatus.CONFLICT, "현재 표준코드 판이 없어 대조할 수 없습니다. 표준코드를 먼저 적재하세요.");
         }
         Matched m = matchAndRecord();
         CheckRunResult c = m.run();
@@ -200,6 +205,12 @@ public class MfdsService {
                 mapper.lastFetch(false).orElse(null), mapper.countNotices(MfdsNotice.SUPPLY),
                 mapper.countNotices(MfdsNotice.RECALL), mapper.countHits(MfdsMatcher.SUPPLY_RULE),
                 mapper.countHits(MfdsMatcher.RECALL_RULE));
+    }
+
+    /** 가장 최근 수집이 실패했으면 그 수집(모든 화면 위 알림용, 한 줄 조회). 다음 수집이 성공하면 사라진다 */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Fetch> lastFailure() {
+        return mapper.lastFetch(false).filter(f -> !f.success());
     }
 
     @Transactional(readOnly = true)

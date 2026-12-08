@@ -3,7 +3,7 @@ flowchart LR
     subgraph APP["Spring Boot 4.1.3 앱 (Java 17, 내장 Tomcat)"]
         direction TB
         SEC["Spring Security<br/>세션 로그인 · 역할 · CSRF · 제안자≠승인자"]
-        WEB["Controller<br/>Thymeleaf 화면(GET) · JSON API(/api, fetch)"]
+        WEB["Controller<br/>업무 화면 /app(정적 HTML·JS, fetch) · Thymeleaf 메뉴 화면 · JSON API(/api)"]
         SVC["Service<br/>연결 · 점검 · 재점검 · 승인 규칙<br/>@Transactional · AuditService"]
         MAP["MyBatis Mapper<br/>SQL(XML)"]
         JOB["Spring Batch 작업<br/>STD_LOAD · BID_MERGE · LINK_AUTO<br/>RECHECK · MFDS_COLLECT"]

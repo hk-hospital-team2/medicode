@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import kr.medicode.MedicodeTest;
 
 /** 로그인·잠금·역할별 접근(MDC-001, MDC-002). */
 @MedicodeTest
+@Transactional   // 실패 횟수·잠금이 공유 시험 DB에 남지 않게
 class LoginTests {
 
     @Autowired
@@ -27,7 +29,7 @@ class LoginTests {
     @Test
     void demoUserCanLogIn() throws Exception {
         mvc.perform(formLogin("/login").user("staff1").password(MedicodeTest.DEMO_PASSWORD))
-                .andExpect(redirectedUrl("/"));
+                .andExpect(redirectedUrl("/app"));
     }
 
     @Test
@@ -49,7 +51,9 @@ class LoginTests {
 
     @Test
     void staffCannotOpenAdminPages() throws Exception {
-        mvc.perform(get("/admin/audit").with(user("staff1").roles("STAFF")))
-                .andExpect(status().isForbidden());
+        // 실제로 있는 관리자·승인자 전용 주소로 확인한다(없는 주소는 404라 시험이 의미 없음)
+        for (String url : new String[] {"/settings", "/std/versions", "/api/jobs", "/approvals", "/export/changes.csv"}) {
+            mvc.perform(get(url).with(user("staff1").roles("STAFF"))).andExpect(status().isForbidden());
+        }
     }
 }
