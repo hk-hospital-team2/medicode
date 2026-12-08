@@ -29,6 +29,7 @@ public final class AuditViews {
             Map.entry("LINK_AUTO", "자동 연결"),
             Map.entry("CHECK_RUN", "점검 실행"),
             Map.entry("CHECK_HANDLE", "점검 결과 처리"),
+            Map.entry("CHECK_REOPEN", "처리 되돌리기"),
             Map.entry("PROPOSAL_CREATE", "연결 변경 제안"),
             Map.entry("PROPOSAL_APPROVE", "제안 승인"),
             Map.entry("PROPOSAL_REJECT", "제안 반려"),

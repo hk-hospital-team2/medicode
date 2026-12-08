@@ -189,6 +189,34 @@ class HandleTests {
         assertThat(failure(() -> service.handle(after, "DONE", "근거"))).isEqualTo(HttpStatus.CONFLICT);
     }
 
+    /** 잘못 처리한 것은 관리자가 사유를 적고 미처리로 되돌린다(그룹은 함께). 처리 기록은 감사 이력에 남는다 */
+    @Test
+    void adminReopensWrongHandlingWithReason() throws Exception {
+        long g19 = result("CHK-005", "DEMO19");
+        long g20 = result("CHK-005", "DEMO20");
+        service.handle(g19, "EXCEPT", "잘못 누름");
+        assertThat(row(g20)).containsEntry("status", "EXCEPT");
+
+        mvc.perform(put("/api/checks/{id}/reopen", g19).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"잘못 처리\"}")
+                        .with(user("staff1").roles("STAFF")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/checks/{id}/reopen", g19).contentType(MediaType.APPLICATION_JSON).content("{}")
+                        .with(user("admin1").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/checks/{id}/reopen", g19).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"정상(예외)로 잘못 닫음\"}").with(user("admin1").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.handled").value(2));
+        assertThat(row(g19)).containsEntry("status", "OPEN").containsEntry("note", null).containsEntry("handled_by", null);
+        assertThat(row(g20)).containsEntry("status", "OPEN");
+        assertThat(audits(String.valueOf(g19))).isEqualTo(1);   // 처리 기록은 그대로
+        assertThat(jdbc.queryForObject("SELECT detail FROM audit_log WHERE action = 'CHECK_REOPEN' AND target_id = ?",
+                String.class, String.valueOf(g20))).contains("정상(예외) → 미처리", "잘못 닫음");
+        mvc.perform(put("/api/checks/{id}/reopen", g19).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"한 번 더\"}").with(user("admin1").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isConflict());
+    }
+
     @Test
     void bulkHandlesEachAndGroupsTogether() {
         long g19 = result("CHK-005", "DEMO19");

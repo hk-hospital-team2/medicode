@@ -42,7 +42,7 @@ public interface ProposalMapper {
 
     Optional<ProposalRow> find(@Param("id") long id);
 
-    List<ProposalRow> list(@Param("status") String status);
+    List<ProposalRow> list(@Param("status") String status, @Param("login") String login);
 
     /** CSV 내보내기용: 개수 제한 없음. status 가 null 이면 모두 */
     List<ProposalRow> exportRows(@Param("status") String status);

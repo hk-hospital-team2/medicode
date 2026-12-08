@@ -78,6 +78,44 @@ public class HandleService {
         return apply(expand(found), st, n, true, distinct.size() - found.size());
     }
 
+    /**
+     * 잘못 처리한 검토 대상을 미처리로 되돌린다(관리자, 사유 필수). 그룹 규칙이면 같은 그룹의 처리된 줄을 함께 되돌린다.
+     * 처리 때의 근거·처리자는 감사 이력(CHECK_HANDLE)에 그대로 남고, 되돌린 사실과 사유를 CHECK_REOPEN 으로 더 남긴다.
+     * 200 / 400 사유 없음 / 404 없음 / 409 미처리·해소된 대상
+     */
+    @Transactional
+    public HandleResult reopen(long resultId, String reason) {
+        String why = reason == null ? "" : reason.strip();
+        if (why.isEmpty()) {
+            throw new HandleException(HttpStatus.BAD_REQUEST, "되돌리는 사유를 적어 주세요.");
+        }
+        if (why.length() > MAX_NOTE) {
+            throw new HandleException(HttpStatus.BAD_REQUEST, "사유는 " + MAX_NOTE + "자까지 적을 수 있습니다.");
+        }
+        Target t = mapper.find(resultId)
+                .orElseThrow(() -> new HandleException(HttpStatus.NOT_FOUND, "그런 검토 대상이 없습니다."));
+        if ("RESOLVED".equals(t.runState())) {
+            throw new HandleException(HttpStatus.CONFLICT, "이미 해소된 대상은 되돌릴 수 없습니다. 다시 나오면 재발로 미처리가 됩니다.");
+        }
+        if ("OPEN".equals(t.status())) {
+            throw new HandleException(HttpStatus.CONFLICT, "아직 처리하지 않은 대상입니다.");
+        }
+        List<Target> targets = t.grouped() ? mapper.group(t.ruleId(), t.groupKey()) : List.of(t);
+        List<Long> done = new ArrayList<>();
+        for (Target m : targets) {
+            if (!"OPEN".equals(m.status()) && mapper.reopen(m.resultId()) == 1) {
+                done.add(m.resultId());
+                audit.record("CHECK_REOPEN", "CHECK_RESULT", String.valueOf(m.resultId()),
+                        m.ruleId() + " " + m.hospCode() + (t.grouped() ? " (그룹 " + t.groupKey() + ")" : "")
+                                + " " + label(m.status()) + " → 미처리, 사유: " + why);
+            }
+        }
+        if (done.isEmpty()) {
+            throw new HandleException(HttpStatus.CONFLICT, "그사이 상태가 바뀌었습니다. 다시 조회해 주세요.");
+        }
+        return new HandleResult("OPEN", done.size(), targets.size() - done.size(), List.copyOf(done));
+    }
+
     /** 그룹 규칙의 대상은 같은 그룹의 해소되지 않은 대상 모두로 넓힌다(검토 대상 번호로 중복 제거) */
     private List<Target> expand(List<Target> picked) {
         Map<Long, Target> all = new LinkedHashMap<>();

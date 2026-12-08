@@ -260,8 +260,14 @@ class ProposalTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message", containsString("#" + id)));
 
+        // 담당자는 내가 낸 제안만 본다(결과·반려 사유 확인). 다른 담당자에게는 보이지 않는다
         mvc.perform(get("/api/proposals").with(user("staff1").roles("STAFF")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.proposalId == " + id + ")]").exists())
+                .andExpect(jsonPath("$[?(@.proposedByLogin != 'staff1')]").isEmpty());
+        mvc.perform(get("/api/proposals").with(user("staff9").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/proposals").param("status", "PENDING").with(user("approver1").roles("APPROVER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].proposalId").value(id));

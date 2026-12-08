@@ -57,6 +57,12 @@ class HistoryTests {
                 .andExpect(jsonPath("$.rows[0].actionLabel").value("로그인 실패"))
                 .andExpect(jsonPath("$.rows[0].targetLabel").exists())
                 .andExpect(jsonPath("$.rows[0].detailText").value("이력 시험 HIST-MARK"));
+        // 업무만(WORK): 로그인·로그인 실패는 빼고 본다(/app 처리이력 기본)
+        audit.recordAs("hist-tester", "CHECK_HANDLE", "이력 시험 업무 HIST-MARK", "10.0.0.9");
+        mvc.perform(get("/api/audit").param("user", "hist-tester").param("action", "WORK")
+                        .with(user("staff1").roles("STAFF")))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.rows[0].action").value("CHECK_HANDLE"));
         // /app 처리이력의 작업 고르기: 남은 작업 종류를 화면 이름과 함께
         mvc.perform(get("/api/audit/actions").with(user("staff1").roles("STAFF")))
                 .andExpect(status().isOk())
@@ -74,7 +80,7 @@ class HistoryTests {
         assertThat(query.logs(AuditQueryService.filter("hist-tester", null, today.minusDays(3), today.minusDays(2), null), 1)
                 .total()).isZero();
         assertThat(query.logs(AuditQueryService.filter("hist-tester", null, today, today.minusDays(1), null), 1)
-                .total()).isEqualTo(1);
+                .total()).isEqualTo(2);   // 로그인 실패 1 + 업무 1
     }
 
     @Test
