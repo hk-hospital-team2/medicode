@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(+n||0).toLocaleString('ko-KR');
 const sbmsg=t=>{$('#sb-msg').textContent=t};
 const LINK={PRODUCT:'① 제품코드',REP:'②-1 대표코드',PACK_OK:'②-2 포장코드',PACK_CHECK:'②-2 확인 필요',NONE:'③ 연결 없음',MANUAL:'승인으로 바꿈'};
@@ -721,7 +721,7 @@ async function drawMfdsList(){
   $('#x-sum').textContent=(mf.enabled?'':'인증 키가 없어 수집이 꺼져 있습니다. ')+'해소되지 않은 걸린 원내 품목만 보입니다. 처리는 점검대상 관리에서 점검항목 EXT-001·EXT-002를 고르세요.'+fail;
   $('#x-title').textContent='식약처 공지에 걸린 원내 품목';$('#x-cnt').textContent=fmt(rows.length);
   grid($('#g-ext'),[
-    {t:'구분',w:110,v:r=>r.kind},{t:'원내코드',w:100,v:r=>r.x.row.hospCode},{t:'성분명·제품명',w:300,v:r=>r.x.row.ingredient,h:r=>esc(r.x.row.ingredient)+(r.x.row.demo?DEMO_TAG:'')},
+    {t:'구분',w:130,v:r=>r.kind,h:r=>esc(r.kind)+(r.kind==='공급중단'&&r.x.row.itemId?' <a href="/links/alternatives?item='+r.x.row.itemId+'" target="_blank" rel="noopener">대체 후보</a>':'')},{t:'원내코드',w:100,v:r=>r.x.row.hospCode},{t:'성분명·제품명',w:300,v:r=>r.x.row.ingredient,h:r=>esc(r.x.row.ingredient)+(r.x.row.demo?DEMO_TAG:'')},
     {t:'규격',w:110,v:r=>r.x.row.spec||''},{t:'우선',w:70,a:'c',v:r=>r.x.row.priorityFlag==='URGENT'?'우선검토':'',cls:r=>r.x.row.priorityFlag==='URGENT'?'red':''},
     {t:'처리상태',w:90,a:'c',v:r=>ST[r.x.row.status]||r.x.row.status,cls:r=>r.x.row.status==='OPEN'?'red':''},
     {t:'단계',w:60,a:'c',v:r=>RUN[r.x.row.runState]||r.x.row.runState},{t:'근거',w:380,v:r=>(r.x.row.causeValue||'').replace(/\|/g,' · ')}
