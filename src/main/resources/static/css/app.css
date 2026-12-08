@@ -88,6 +88,8 @@ td.num, table.grid th.num, table.grid td.num { text-align: right; font-variant-n
 a.tag { color: #fff; text-decoration: none; }
 .tag.danger { background: var(--danger); } .tag.ok { background: var(--ok); } .tag.ref { background: var(--ref); }
 .tag.warn { background: var(--warn); } .tag.info { background: var(--info-c); }
+.tag + .tag { margin-left: 3px; }
+strong.danger { color: var(--danger); }
 /* 규칙 우선순위(필수·권장)는 상태가 아니라 분류라 빨강을 쓰지 않는다 */
 .tag.must { background: var(--panel); color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
 
@@ -100,17 +102,18 @@ a.tag { color: #fff; text-decoration: none; }
 .btn:hover { background: var(--brand-deep); }
 .btn:disabled { background: var(--disabled); border-color: var(--disabled-line); cursor: not-allowed; }
 .btn.small { height: 24px; padding: 0 9px; font-size: 12px; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }   /* 링크 단추도 높이가 먹게 */
 button.primary { margin-top: 14px; width: 100%; height: 34px; background: var(--brand); color: #fff; border: 1px solid var(--brand-deep); border-radius: var(--radius); cursor: pointer; font: inherit; font-size: 14px; }
 button.primary:hover { background: var(--brand-deep); }
 
 /* 입력 */
-input[type=text], input[type=password], input[type=search], input:not([type]), select, textarea {
+input[type=text], input[type=password], input[type=search], input[type=date], input[type=number], input:not([type]), select, textarea {
     font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--text); }
-input[type=text], input[type=password], input[type=search], input:not([type]), select { min-height: 26px; }
+input[type=text], input[type=password], input[type=search], input[type=date], input[type=number], input:not([type]), select { min-height: 26px; }
 
 /* 로그인 */
 .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg); }
-.login-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 28px; width: 360px; }
+.login-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 28px; width: 360px; max-width: 100%; }
 .login-box h1 { margin: 0; color: var(--brand); font-size: 20px; }
 .login-box .sub { margin: 4px 0 0; color: var(--muted); }
 .login-box .hospital-note { font-size: 12px; color: var(--muted); }
@@ -190,6 +193,7 @@ table.grid td.detail-text { max-width: 36rem; word-break: break-all; }
 .topbar:has(.alert-bar) { flex-wrap: wrap; height: auto; min-height: 40px; padding-bottom: 0; }
 .alert-bar { flex-basis: calc(100% + 32px); margin: 6px -16px 0; padding: 5px 16px; background: var(--danger); color: #fff; font-size: 12px; text-decoration: none; }
 .alert-bar:hover, .alert-bar:focus-visible { text-decoration: underline; }
+@media (max-width: 760px) { .alert-bar { flex-basis: calc(100% + 24px); margin: 6px -12px 0; padding: 5px 12px; } }   /* 좁은 화면 위쪽 띠 여백 12px 에 맞춤 */
 
 /* 결재용 출력 머리: 화면에서는 숨기고 인쇄할 때만 */
 .print-head { display: none; }
