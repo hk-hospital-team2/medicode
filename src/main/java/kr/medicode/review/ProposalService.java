@@ -19,6 +19,7 @@ import kr.medicode.audit.AuditService;
 import kr.medicode.check.CheckRunResult;
 import kr.medicode.check.CheckService;
 import kr.medicode.item.ItemMapper;
+import kr.medicode.external.MfdsService;
 import kr.medicode.item.ItemService;
 import kr.medicode.item.ItemViews.StdInfo;
 import kr.medicode.review.ProposalViews.ApproveResult;
@@ -53,14 +54,16 @@ public class ProposalService {
     private final CheckService check;
     private final AuditService audit;
     private final JsonMapper json;
+    private final MfdsService mfds;
 
     public ProposalService(ProposalMapper mapper, ItemMapper items, CheckService check, AuditService audit,
-                           JsonMapper json) {
+                           JsonMapper json, MfdsService mfds) {
         this.mapper = mapper;
         this.items = items;
         this.check = check;
         this.audit = audit;
         this.json = json;
+        this.mfds = mfds;
     }
 
     /** REVIEW-001: 201 제안 번호 / 400 입력 / 404 품목 없음 / 409 대기 제안 있음 */
@@ -151,6 +154,9 @@ public class ProposalService {
                 + (p.oldInsCode() == null ? "(없음)" : p.oldInsCode()) + " → " + p.newInsCode()
                 + " (MANUAL, 이전 연결 보존, 제안 " + p.proposedByName() + ")");
         CheckRunResult run = check.run("APPROVE", null);
+        if (mfds.hasNotices()) {   // 같은 트랜잭션에서 식약처 공지(EXT-001·002)도 다시 대조해 바로 해소되게
+            mfds.rematch();
+        }
         return new ApproveResult(id, p.itemId(), p.hospCode(), p.oldInsCode(), p.newInsCode(), run,
                 mapper.activeRules(p.itemId()));
     }
