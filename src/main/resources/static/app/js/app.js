@@ -5,6 +5,8 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(+n||0).toLocaleString('ko-KR');
 const sbmsg=t=>{$('#sb-msg').textContent=t};
+// 점검항목 이름 끝의 설명 괄호('(9자리 숫자 아님)' 등)는 화면에서 뺀다. 목록이 짧아지고 이름만 보고 고른다(12-08)
+const rname=n=>String(n==null?'':n).replace(/\s*\([^()]*\)\s*$/,'');
 const LINK={PRODUCT:'① 제품코드',REP:'②-1 대표코드',PACK_OK:'②-2 포장코드',PACK_CHECK:'②-2 확인 필요',NONE:'③ 연결 없음',MANUAL:'승인으로 바꿈'};
 const linkLabel=m=>m?(LINK[m]||m):'연결 전';
 const ST={OPEN:'미처리',DONE:'조치완료',EXCEPT:'정상(예외)'};
@@ -131,7 +133,7 @@ async function drawHome(){
     const T={ruleId:'',name:'합계',total:cnt.reduce((s,r)=>s+r.total,0),openCount:cnt.reduce((s,r)=>s+r.openCount,0),urgentOpen:urgent,tot:1};
     const pct=r=>r.total?Math.round((r.total-r.openCount)*1000/r.total)/10+'%':'-';
     grid($('#g-home'),[
-      {t:'코드',w:90,a:'c',v:r=>r.ruleId},{t:'점검항목',w:420,v:r=>r.name+(r.countByGroup?' (그룹 수)':'')},
+      {t:'코드',w:90,a:'c',v:r=>r.ruleId},{t:'점검항목',w:420,v:r=>rname(r.name)},
       {t:'대상',w:90,a:'r',v:r=>fmt(r.total)},{t:'미처리',w:90,a:'r',v:r=>fmt(r.openCount),cls:r=>r.openCount?'red':''},
       {t:'우선검토',w:90,a:'r',v:r=>fmt(r.urgentOpen),cls:r=>r.urgentOpen?'red':''},
       {t:'처리 끝남',w:90,a:'r',v:r=>fmt(r.total-r.openCount)},{t:'처리율',w:90,a:'r',v:pct}
@@ -150,7 +152,7 @@ async function drawTodo(d){
     CAN_PROPOSE?api('/api/links').catch(()=>null):null]);
   if(CAN_PROPOSE){
     d.rules.filter(r=>r.countsInDashboard&&r.urgentOpen>0).sort((a,b)=>b.urgentOpen-a.urgentOpen)
-      .forEach(r=>items.push({cls:'red',t:`${r.ruleId} 우선 검토 ${fmt(r.urgentOpen)}건`,tip:r.name,go:()=>openReview(r.ruleId,true)}));
+      .forEach(r=>items.push({cls:'red',t:`${r.ruleId} 우선 검토 ${fmt(r.urgentOpen)}건`,tip:rname(r.name),go:()=>openReview(r.ruleId,true)}));
     const rest=d.rules.filter(r=>r.countsInDashboard&&r.openCount>r.urgentOpen).reduce((s,r)=>s+r.openCount-r.urgentOpen,0);
     if(rest)items.push({t:`그 밖의 미처리 ${fmt(rest)}건`,tip:'우선 검토가 아닌 미처리',go:()=>{const r=d.rules.find(x=>x.countsInDashboard&&x.openCount>x.urgentOpen);openReview(r.ruleId,false)}});
     // 포장코드로 이었지만 업체명이 달라 사람이 봐야 하는 연결(보험코드 연결 탭의 '확인 필요')
@@ -171,7 +173,7 @@ function openReview(rule,urgent){
   $('#r-rule').innerHTML||($('#r-rule').innerHTML=reviewRuleOptions());
   $('#r-rule').value=rule;$('#r-st').value='OPEN';$('#r-urg').value=urgent?'1':'';$('#r-q').value='';go('review');
 }
-const ruleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(r.name)}</option>`).join('');
+const ruleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(rname(r.name))}</option>`).join('');
 function fillRuleOptions(){
   const s=$('#i-chk');if(s.options.length>3)return;
   s.insertAdjacentHTML('beforeend',ruleOptions());
@@ -253,7 +255,7 @@ function renderDetail(){
   ]);
   const B={
     std:()=>tbl([['표준코드',r=>r.stdCode,'c'],['제품명',r=>nm(r.productName)],['업체',r=>r.company],['규격',r=>r.spec],['취소일',r=>r.cancelDate||'','c'],['양도양수 종료',r=>r.transferEndDate||'','c']],d.std,'연결된 공식 코드가 없습니다.'),
-    chk:()=>tbl([['규칙',r=>r.ruleId,'c'],['점검항목',r=>r.ruleName],['근거',r=>(r.causeValue||'').replace(/\|/g,' · ')],['처리 상태',r=>ST[r.status]||r.status,'c'],['우선',r=>r.priorityFlag==='URGENT'?'우선 검토':'','c']],d.checks,'이 약품에 걸린 검토 대상이 없습니다.'),
+    chk:()=>tbl([['규칙',r=>r.ruleId,'c'],['점검항목',r=>rname(r.ruleName)],['근거',r=>(r.causeValue||'').replace(/\|/g,' · ')],['처리 상태',r=>ST[r.status]||r.status,'c'],['우선',r=>r.priorityFlag==='URGENT'?'우선 검토':'','c']],d.checks,'이 약품에 걸린 검토 대상이 없습니다.'),
     notice:()=>tbl([['공고번호',r=>r.noticeNo,'c'],['공고일',r=>r.postedDate,'c'],['구분',r=>KIND[r.kind]||r.kind,'c'],['행',r=>r.rowNo,'r'],['공고 보험코드',r=>r.insCodeRaw||'','c'],['업체',r=>r.company||'']],d.notices,'공고 이력이 없습니다.'),
     link:()=>{const l=d.currentLink,p=d.pastLinks||[];
       return tbl([['구분',r=>r.k,'c'],['연결 방식',r=>linkLabel(r.linkMethod)],['보험코드',r=>r.insCode||'','c'],['기준판',r=>r.baseDate||'','c'],['만든 시각',r=>dt(r.createdAt),'c']],
@@ -380,7 +382,7 @@ $('#l-run').onclick=()=>dialog('확인',esc('현재 표준코드 판으로 보�
 
 /* 점검대상 관리 */
 /* 규칙 고르기에 미처리·우선 수를 붙인다(대시보드에서 받은 값이 있을 때) */
-const reviewRuleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(r.name)}${r.openCount!=null?` (미처리 ${fmt(r.openCount)}${r.urgentOpen?' · 우선 '+fmt(r.urgentOpen):''})`:''}</option>`).join('');
+const reviewRuleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(rname(r.name))}${r.openCount!=null?` · 미처리 ${fmt(r.openCount)}${r.urgentOpen?' · 우선 '+fmt(r.urgentOpen):''}`:''}</option>`).join('');
 async function refreshRuleCounts(){
   try{const d=await api('/api/dashboard');RULES=d.rules;OPEN=d.problemCount;drawStatus();
     const sel=$('#r-rule'),v=sel.value;sel.innerHTML=reviewRuleOptions();sel.value=v}catch(e){}
@@ -914,7 +916,7 @@ async function drawSet(){
       {t:'잠금',w:160,a:'c',v:a=>a.locked?'잠김 ('+dt(a.lockedUntil)+'까지)':'',cls:a=>a.locked?'red':''},
       {t:'관리',w:110,a:'c',v:a=>'',h:a=>a.locked||a.failedCount>0?`<button class="b sm" data-unlock="${esc(a.loginId)}">잠금 풀기</button>`:''}
     ],accs,{empty:'계정을 볼 권한이 없습니다(관리자만).'});
-    grid($('#g-rules'),[{t:'코드',w:90,a:'c',v:r=>r.ruleId},{t:'점검항목',w:420,v:r=>r.name},{t:'중요도',w:70,a:'c',v:r=>({M:'필수',S:'권장'}[r.priority]||r.priority)},{t:'세는 단위',w:90,a:'c',v:r=>r.countByGroup?'그룹':'품목'},{t:'지금 대상',w:90,a:'r',v:r=>fmt(r.active)}],sum,{});
+    grid($('#g-rules'),[{t:'코드',w:90,a:'c',v:r=>r.ruleId},{t:'점검항목',w:420,v:r=>rname(r.name)},{t:'중요도',w:70,a:'c',v:r=>({M:'필수',S:'권장'}[r.priority]||r.priority)},{t:'세는 단위',w:90,a:'c',v:r=>r.countByGroup?'그룹':'품목'},{t:'지금 대상',w:90,a:'r',v:r=>fmt(r.active)}],sum,{});
   }catch(e){msg(e.message)}
 }
 $('#g-user').addEventListener('click',e=>{
