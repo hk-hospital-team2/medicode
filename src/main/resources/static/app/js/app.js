@@ -149,8 +149,9 @@ async function drawTodo(d){
   const box=$('#h-todo'),items=[];
   if(!box.querySelector('button'))box.innerHTML='<b>오늘 할 일</b><span class="none">확인 중…</span>';
   // 제조사 변경·식약처 수집 상태는 따로 물어야 하므로 한꺼번에 보낸다
-  const [mk,mf,lk]=await Promise.all([CAN_PROPOSE?api('/api/maker-changes').catch(()=>null):null,api('/api/mfds/status').catch(()=>null),
-    CAN_PROPOSE?api('/api/links').catch(()=>null):null]);
+  const [mk,mf,lk,pend]=await Promise.all([CAN_PROPOSE?api('/api/maker-changes').catch(()=>null):null,api('/api/mfds/status').catch(()=>null),
+    CAN_PROPOSE?api('/api/links').catch(()=>null):null,
+    CAN_DECIDE&&d.cards.pendingProposals>0?api('/api/proposals?status=PENDING').catch(()=>null):null]);
   if(CAN_PROPOSE){
     d.rules.filter(r=>r.countsInDashboard&&r.urgentOpen>0).sort((a,b)=>b.urgentOpen-a.urgentOpen)
       .forEach(r=>items.push({cls:'red',t:`${r.ruleId} 우선 검토 ${fmt(r.urgentOpen)}건`,tip:rname(r.name),go:()=>openReview(r.ruleId,true)}));
@@ -163,8 +164,10 @@ async function drawTodo(d){
     const n=mk?mk.filter(r=>xstate(r)==='TODO').length:0;
     if(n)items.push({t:`제조사 변경 연결 필요 ${fmt(n)}건`,tip:'병원 게시판 제조사 변경 안내 중 아직 새 코드로 바꾸지 않은 약',go:()=>{$('#x-kind').value='maker';$('#x-st').value='TODO';go('ext')}});
   }
-  if(IS_ADMIN||!CAN_PROPOSE){
-    if(d.cards.pendingProposals>0)items.push({cls:'red',t:`승인 대기 ${fmt(d.cards.pendingProposals)}건`,tip:'승인함에서 결재',go:()=>{$('#p-st').value='PENDING';go('prop')}});
+  if(CAN_DECIDE&&d.cards.pendingProposals>0){
+    // 내가 낸 제안은 내가 결재할 수 없다(MDC-002). 할 일에는 내가 결재할 수 있는 것만 센다
+    const mine=pend?pend.filter(p=>p.proposedByLogin===ME.name).length:0,n=d.cards.pendingProposals-mine;
+    if(n>0)items.push({cls:'red',t:`승인 대기 ${fmt(n)}건`,tip:'승인함에서 결재'+(mine?` (내가 낸 ${fmt(mine)}건은 다른 승인자가 결재)`:''),go:()=>{$('#p-st').value='PENDING';go('prop')}});
   }
   if(mf&&mf.enabled&&mf.lastFetch&&!mf.lastFetch.success)items.push({cls:'red',t:`식약처 수집 실패 ${dt(mf.lastFetch.finishedAt||mf.lastFetch.startedAt)}`,tip:mf.lastFetch.message||'',go:()=>{$('#x-kind').value='mfds';go('ext')}});
   box.innerHTML='<b>오늘 할 일</b>'+(items.length?items.map((x,i)=>`<button class="b sm${x.cls?' '+x.cls:''}" data-i="${i}" title="${esc(x.tip||'')}">${esc(x.t)}</button>`).join(''):'<span class="none">지금 급하게 손댈 일이 없습니다.</span>');
@@ -972,17 +975,30 @@ $('#mf-go').onclick=()=>collectMfds(drawSet);
 
 
 /* 점검 정확도 */
-async function drawAcc(){
-  $('#acc-sum').textContent='측정 중입니다. 가상 품목으로 점검을 직접 돌려 재므로 15초쯤 걸립니다…';sbmsg('점검 정확도를 측정하는 중입니다…');
+// 측정은 몇 초 걸린다. 탭을 열 때마다 다시 재지 않고 마지막 결과를 보여 주고, [다시 재기]·[조회]를 누를 때만 잰다
+let ACC=null,ACC_RUN=false;
+async function drawAcc(force){
+  if(ACC&&!force&&STD&&ACC.version.baseDate===STD.baseDate)return showAcc(ACC,false);
+  if(ACC_RUN)return;
+  ACC_RUN=true;$('#acc-go').disabled=true;
+  $('#acc-sum').textContent='측정 중입니다. 가상 품목으로 점검을 직접 돌려 재므로 몇 초 걸립니다…';sbmsg('점검 정확도를 측정하는 중입니다…');
   try{
     const d=await api('/api/checks/accuracy');
-    $('#acc-sum').textContent=`기준판 ${d.version.baseDate} · 측정 ${dt(d.measuredAt)}`;sbmsg('측정을 마쳤습니다.');
+    if(!d||!d.version){$('#acc-sum').textContent='표준코드 현재판이 없어 잴 수 없습니다.';return}
+    ACC=d;showAcc(d,true);
+  }catch(e){msg(e.message)}
+  finally{ACC_RUN=false;$('#acc-go').disabled=false}
+}
+$('#acc-go').onclick=()=>drawAcc(true);
+function showAcc(d,fresh){
+  {
+    $('#acc-sum').textContent=`기준판 ${d.version.baseDate} · 측정 ${dt(d.measuredAt)}`+(fresh?'':' · 앞서 잰 결과입니다. 규칙을 바꿨으면 [다시 재기]');sbmsg(fresh?'측정을 마쳤습니다.':'앞서 잰 결과입니다. 규칙을 바꿨으면 [다시 재기]를 누르세요.');
     const pc=(a,b)=>a+b?Math.round(a*1000/(a+b))/10+'%':'-';
     grid($('#g-accr'),[{t:'규칙',w:90,a:'c',v:r=>r.ruleId},{t:'정탐',w:80,a:'r',v:r=>r.tp},{t:'오탐',w:80,a:'r',v:r=>r.fp,cls:r=>r.fp?'red':''},{t:'놓침',w:80,a:'r',v:r=>r.fn,cls:r=>r.fn?'red':''},{t:'정상',w:80,a:'r',v:r=>r.tn},
       {t:'정밀도',w:90,a:'r',v:r=>pc(r.tp,r.fp)},{t:'재현율',w:90,a:'r',v:r=>pc(r.tp,r.fn)}],d.rules,{});
     grid($('#g-acci'),[{t:'코드',w:100,v:r=>r.scenario.code},{t:'가상 품목',w:380,v:r=>r.scenario.title},{t:'기대',w:140,v:r=>r.scenario.expected.join(', ')},
       {t:'검출',w:140,v:r=>r.detected.join(', ')},{t:'놓침',w:110,v:r=>r.missed.join(', '),cls:()=>'red'},{t:'잘못 걸림',w:110,v:r=>r.extra.join(', '),cls:()=>'red'}],d.items,{});
-  }catch(e){msg(e.message)}
+  }
 }
 
 /* 위·아래 띠 */
@@ -1002,7 +1018,7 @@ function clock(){const n=new Date(),p=x=>String(x).padStart(2,'0');
 setInterval(clock,30000);clock();
 
 /* 도구줄 */
-$('#tb-find').onclick=()=>{PAGE=1;SPAGE=1;draw();sbmsg('조회되었습니다.')};
+$('#tb-find').onclick=()=>{PAGE=1;SPAGE=1;if(cur==='acc')return drawAcc(true);draw();sbmsg('조회되었습니다.')};
 $('#tb-reset').onclick=()=>{
   if(cur==='items'){['#i-q','#i-g','#i-link','#i-chk','#i-tj'].forEach(id=>{$(id).value=''});PAGE=1;drawItems();sbmsg('조건을 처음 상태로 돌렸습니다.')}
   else if(cur==='std'){$('#sd-q').value='';SPAGE=1;drawStd();sbmsg('조건을 처음 상태로 돌렸습니다.')}
