@@ -52,4 +52,5 @@ if __name__ == "__main__":
     run("build_pptx.py")
     run("build_docx.py")
     run("build_report.py")
+    run("build_slides.py")
     clean_props()

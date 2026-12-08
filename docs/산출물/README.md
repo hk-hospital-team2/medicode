@@ -18,7 +18,8 @@
 | 6.3 | 쿼리테스트 | `6.3.쿼리테스트.docx` | 1.0 | 쿼리 23개(제약·핵심 조회·속도), 실데이터 복사본에서 실행(12-07) |
 | 11 | 이슈·리스크 관리대장 | `11.이슈리스크관리대장.xlsx` | - | 이슈 · 리스크 · 변경 요청 · 결함(BUG-01~12, 12-08 QA까지) |
 | 12 | 통합테스트 결과 | `12.통합테스트결과.xlsx` | 1.1 | T-01~T-36 실데이터: 통과 35 · 부분 1, 결함 번호 연결 |
-| 13 | 결과보고서 | `13.결과보고서.pptx` | 0.3 | 학원 양식 12장 초안. 팀명·역할·멘토·자체 점수·느낀 점은 "(팀 확인)" 칸으로 남김 |
+| 13 | 결과보고서 | `13.결과보고서.pptx` | 0.4 | 금융 프로젝트 결과보고서 모양 25장. 멘토·완성도 점수·느낀 점은 ○○○ / [각자 작성]으로 남김 |
+| 13.1 | 발표 자료 | `13.1.발표PPT.pptx` | 1.0 | 21장(예비 2장 포함), 장마다 발표자 메모. 근거 번호는 결과보고서와 같음 |
 
 - 파일에는 학원 양식에 있는 칸만 씁니다(금융 프로젝트 때와 같은 모양). 표지·개요 시트·개정 이력 장은 넣지 않습니다. 개정 이력은 요구사항 명세서의 Revision History에만 있고, 나머지 판 번호는 `meta.py` 와 슬랙에 올리는 파일 이름에만 씁니다.
 - 요구사항 명세서는 팀 공식본 파일 `src/요구사항명세서_v0.2.0.docx` 를 그대로 복사해 판·Revision History·바뀐 칸만 고칩니다. 내용을 바꾸려면 `data.py` 의 `REQ_EDIT` 에 그 칸을 적고 `meta.py` 의 `MDC-02` 에 한 줄 더합니다.
@@ -39,7 +40,7 @@ python build_all.py
 - Python 3 + `pip install openpyxl python-docx python-pptx pillow`
 - 그림: Node.js + `npm install -g @mermaid-js/mermaid-cli@12.0.0`, Chrome (`puppeteer.json` 의 경로)
 - 학원 양식: 받은 양식 파일을 `docs/산출물/_template/` 에 복사(저장소에는 올리지 않음). 다른 곳에 두었으면 `$env:MDC_TEMPLATE_DIR` 로 지정
-  - 필요한 양식: `0.개발예정보고서.docx`(.doc를 Word로 docx 저장) · `2.요구사항명세서.docx` · `3.기능정의서.xlsx` · `4.WBS.xlsx` · `5.화면설계서.pptx` · `6.1.테이블정의서.xlsx` · `6.2.테이블ERD.pptx` · `7.api명세서.xlsx` · `8.System_Architecture.pptx` · `13.결과보고서.pptx`(결과보고서 양식 pptx)
+  - 필요한 양식: `0.개발예정보고서.docx`(.doc를 Word로 docx 저장) · `2.요구사항명세서.docx` · `3.기능정의서.xlsx` · `4.WBS.xlsx` · `5.화면설계서.pptx` · `6.1.테이블정의서.xlsx` · `6.2.테이블ERD.pptx` · `7.api명세서.xlsx` · `8.System_Architecture.pptx` · `발표_기본틀.pptx`(금융 프로젝트 발표 파일에서 장만 비운 것, 13·13.1 공용)
 
 | 스크립트 | 하는 일 |
 |---|---|
@@ -49,7 +50,9 @@ python build_all.py
 | `build_xlsx.py` | 2.1 · 3 · 4 · 6.1 · 7 · 11 · 12 (ID 빠짐 자동 검사) |
 | `build_pptx.py` | 5 · 6.2 · 8 |
 | `build_docx.py` | 0 · 2(팀 공식본 파일을 바탕으로) · 6.3 |
-| `build_report.py` | 13 (화면 그림은 `_build/shots/`, 실데이터 화면에서 집계 부분만 잘라 둔 것) |
+| `deck.py` | 13·13.1 공통 모양(색·글꼴·표·숫자 칸·카드)과 근거 번호 [1]~[15] |
+| `build_report.py` | 13 (화면 그림은 `_build/shots/app_*.png`, 업무 화면에서 집계 부분만 자르고 품목 칸은 흐리게) |
+| `build_slides.py` | 13.1 발표 자료 |
 | `build_all.py` | 위를 차례로 + 파일 속성 작성자를 팀 이름으로 |
 | `parse_req_v100.py` | 요구사항 v1.0.0 PDF 글자 → `src/requirements_v1.0.0.json` (원본이 바뀔 때만) |
 | `render.ps1` · `render_xlsx.ps1` | 확인용 그림(PowerPoint·Excel 필요) |
@@ -57,4 +60,4 @@ python build_all.py
 ## 다음 단계
 
 - 기준 코드: `feature/ui-practical` 0a91632(develop b155896 + 업무 화면 /app·QA 수정), 12-08 시험 164개 통과
-- 남은 것(사람이 할 일): 13 결과보고서의 "(팀 확인)" 칸과 학원 양식의 시연 영상 칸, 15 개발소스 zip·16 형상관리보고서·17 기준선 목록(제출 때 main v1.0.0 기준)
+- 남은 것(사람이 할 일): 13 결과보고서의 멘토·완성도 점수·느낀 점 칸, 시연 영상 파일, 15 개발소스 zip·16 형상관리보고서·17 기준선 목록(제출 때 main v1.0.0 기준)
