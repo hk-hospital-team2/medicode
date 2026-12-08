@@ -177,9 +177,8 @@ table.fm th,table.fm td{height:29px}
 .sbody{overflow:auto}
 .mdi{overflow-x:auto;overflow-y:hidden}
 .mdi button{white-space:nowrap;flex:none;padding-left:11px;padding-right:11px}
-/* 기존 화면으로 가는 링크(도구줄 오른쪽, 로그아웃 앞) */
+/* 탭이 없는 기능을 여는 링크(도구줄 오른쪽, 로그아웃 앞). 쓰는 사람이 알아듣게 '무엇을 보는지'만 적는다 */
 .mdi-links{display:flex;gap:3px;align-items:center;margin-right:10px}
-.mdi-links::before{content:'기존 화면';color:#555;font-size:12px;margin-right:4px}
 .mdi-links a{padding:3px 10px;border:1px dashed #8A8A8A;background:#F7F7F7;color:#1F4E8C;text-decoration:none;font-size:12px;white-space:nowrap}
 .mdi-links a:hover,.mdi-links a:focus-visible{background:#E4EEF9;text-decoration:underline}
 /* 시연용 가짜 데이터 표시(MDC-028) */
