@@ -85,7 +85,7 @@ function go(p){
   DET.mode=p;DET.id=null;DET.data=null;DET.res=null;DET.tab=p==='review'?'handle':p==='prop'?'check':'std';
   draw();sbmsg('준비');
 }
-const draw=()=>({home:drawHome,items:drawItems,std:drawStd,review:drawReview,prop:drawProp,bids:drawBids,ext:drawExt,impact:drawImpact,log:drawLog,base:drawBase,set:drawSet,acc:drawAcc})[cur]();
+const draw=()=>({home:drawHome,items:drawItems,std:drawStd,review:drawReview,prop:drawProp,bids:drawBids,ext:drawExt,year:drawYear,impact:drawImpact,log:drawLog,base:drawBase,set:drawSet,acc:drawAcc})[cur]();
 
 /* 점검현황 */
 async function drawHome(){
@@ -452,6 +452,41 @@ $('#bd-merge').onclick=async()=>{
   }],['아니오']]);
 };
 
+/* 연도별 입찰 비교: 정기 공고가 있는 두 해의 원내코드를 견준다(담당자·관리자) */
+let YDIFF=null;
+async function drawYear(){
+  const q=new URLSearchParams();
+  if($('#y-from').value)q.set('from',$('#y-from').value);
+  if($('#y-to').value)q.set('to',$('#y-to').value);
+  try{YDIFF=await api('/api/bids/year-diff?'+q)}
+  catch(e){
+    YDIFF=null;$('#y-sum').textContent=e.message;$('#y-cnt').textContent='0';
+    grid($('#g-year'),[{t:'안내',w:600,v:r=>r}],[],{empty:'비교할 수 없습니다.'});return;
+  }
+  const c=YDIFF.counts;
+  $('#y-from').placeholder=c.from;$('#y-to').placeholder=c.to;
+  $('#y-sum').textContent=`${c.from}년 ${fmt(c.fromTotal)}개 → ${c.to}년 ${fmt(c.toTotal)}개 · 이어짐 ${fmt(c.kept)}(보험코드가 바뀜 ${fmt(c.keptCodeChanged)}) · 빠짐 ${fmt(c.gone)} · 새로 생김 ${fmt(c.added)}`;
+  drawYearRows();
+}
+function drawYearRows(){
+  if(!YDIFF)return;
+  const v=$('#y-view').value,d=YDIFF;
+  const one=[
+    {t:'원내코드',w:100,v:r=>r.hospCode},{t:'보험코드',w:90,a:'c',v:r=>r.insCode||''},{t:'성분명',w:320,v:r=>r.ingredient},
+    {t:'규격',w:120,v:r=>r.spec||''},{t:'입찰그룹',w:140,v:r=>r.bidGroup||''},{t:'퇴장방지',w:70,a:'c',v:r=>r.exitPrevent?'Y':''},{t:'공고번호',w:90,a:'c',v:r=>r.noticeNo||''}
+  ];
+  const two=[
+    {t:'원내코드',w:100,v:r=>r.after.hospCode},{t:'성분명',w:320,v:r=>r.after.ingredient},{t:'규격',w:120,v:r=>r.after.spec||''},
+    {t:d.counts.from+'년 보험코드',w:110,a:'c',v:r=>r.before.insCode||''},{t:d.counts.to+'년 보험코드',w:110,a:'c',v:r=>r.after.insCode||''},
+    {t:'코드 바뀜',w:80,a:'c',v:r=>r.codeChanged?'바뀜':'',cls:r=>r.codeChanged?'red':''}
+  ];
+  const rows=v==='changed'?d.kept.filter(r=>r.codeChanged):v==='kept'?d.kept:d[v];
+  $('#y-title').textContent=$('#y-view').selectedOptions[0].textContent;$('#y-cnt').textContent=fmt(rows.length);
+  grid($('#g-year'),v==='changed'||v==='kept'?two:one,rows,{empty:'해당하는 품목이 없습니다.',dbl:r=>{const c=(r.after||r).hospCode;$('#i-q').value=c;PAGE=1;go('items')}});
+}
+$('#y-go').onclick=drawYear;
+$('#y-view').addEventListener('change',drawYearRows);
+
 /* 바깥 변경 확인: 제조사 변경(병원 게시판 안내)·식약처 공지 */
 const XSTATE={APPLIED:'새 코드로 연결됨',PENDING:'제안 대기',TODO:'연결 변경 필요',NOT_IN_LIST:'병원 목록에 없음'};
 const xstate=r=>r.itemId==null?'NOT_IN_LIST':r.insCodeNew&&r.insCodeNew===r.currentCode?'APPLIED':r.pendingProposalId!=null?'PENDING':'TODO';
@@ -704,6 +739,7 @@ $$('#mdi button').forEach(b=>b.onclick=()=>go(b.dataset.s));
     $('#i-link').insertAdjacentHTML('beforeend',Object.entries(LINK).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')+'<option value="UNLINKED">연결 전</option>');
     CAN_PROPOSE=ME.roles.some(r=>r==='STAFF'||r==='ADMIN');
     const hide=(tab,on)=>{if(!on)$('[data-s='+tab+']').style.display='none'};
+    hide('year',CAN_PROPOSE);
     hide('bids',CAN_PROPOSE);if(!CAN_PROPOSE)$('#lk-years').style.display='none';  // 입찰 올리기·병합·연도별 비교: 담당자·관리자
     hide('prop',ME.roles.some(r=>r==='APPROVER'||r==='ADMIN'));  // 승인함: 승인자·관리자
     ['impact','base','set'].forEach(t=>hide(t,IS_ADMIN));        // 판 비교·기준판·설정: 관리자만
