@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  대시보드 집계(MDC-024). 화면의 숫자는 모두 여기서 센다.
+  검토 대상은 재점검에서 해소(RESOLVED)되지 않은 것만, 미처리는 그중 status = 'OPEN'.
+-->
+<mapper namespace="kr.medicode.web.DashboardMapper">
+
+    <select id="cards" resultType="kr.medicode.web.DashboardCards">
+        SELECT (SELECT COUNT(*) FROM hospital_item) AS item_count,
+               (SELECT COUNT(DISTINCT l.item_id)
+                  FROM item_link l
+                 WHERE l.is_current = TRUE AND l.link_method NOT IN ('NONE', 'PACK_CHECK')) AS linked_count,
+               (SELECT COUNT(DISTINCT c.item_id)
+                  FROM check_result c
+                 WHERE c.rule_id IN ('CHK-003', 'CHK-004')
+                   AND c.priority_flag = 'URGENT'
+                   AND c.run_state &lt;&gt; 'RESOLVED'
+                   AND c.status = 'OPEN') AS before_notice_count,
+               (SELECT COUNT(*) FROM link_proposal WHERE status = 'PENDING') AS pending_proposals,
+               (EXISTS (SELECT 1 FROM hospital_item WHERE is_demo = TRUE)
+                   OR EXISTS (SELECT 1 FROM check_result WHERE is_demo = TRUE)) AS has_demo
+    </select>
+
+    <!-- 규칙 10개 모두(검토 대상이 없어도 0으로). CHK-005처럼 그룹으로 세는 규칙은 group_key 하나가 한 건 -->
+    <select id="ruleCards" resultType="kr.medicode.web.RuleCard">
+        SELECT r.rule_id, r.name, r.priority, r.counts_in_dashboard, r.count_by_group,
+               COUNT(u.unit_key) AS total,
+               COALESCE(SUM(u.open_rows > 0), 0) AS open_count,
+               COALESCE(SUM(u.urgent_rows > 0), 0) AS urgent_open
+          FROM check_rule r
+          LEFT JOIN (
+                SELECT c.rule_id,
+                       CASE WHEN cr.count_by_group THEN CONCAT('G', c.group_key) ELSE CONCAT('R', c.result_id) END AS unit_key,
+                       SUM(c.status = 'OPEN') AS open_rows,
+                       SUM(c.status = 'OPEN' AND c.priority_flag = 'URGENT') AS urgent_rows
+                  FROM check_result c
+                  JOIN check_rule cr ON cr.rule_id = c.rule_id
+                 WHERE c.run_state &lt;&gt; 'RESOLVED'
+                 GROUP BY c.rule_id, unit_key
+               ) u ON u.rule_id = r.rule_id
+         GROUP BY r.rule_id, r.name, r.priority, r.counts_in_dashboard, r.count_by_group
+         ORDER BY r.rule_id
+    </select>
+
+    <select id="latestRun" resultType="kr.medicode.web.LatestRun">
+        SELECT r.run_id, r.trigger_type, r.started_at, r.finished_at, v.base_date,
+               r.new_cnt, r.keep_cnt, r.reopen_cnt, r.resolved_cnt
+          FROM check_run r
+          JOIN std_code_version v ON v.version_id = r.version_id
+         ORDER BY r.started_at DESC, r.run_id DESC
+         LIMIT 1
+    </select>
+
+    <select id="stdSummary" resultType="kr.medicode.web.StdSummary">
+        SELECT v.base_date, v.row_count,
+               (SELECT vf.base_date
+                  FROM std_compare c JOIN std_code_version vf ON vf.version_id = c.from_version_id
+                 WHERE c.to_version_id = v.version_id
+                 ORDER BY vf.base_date DESC LIMIT 1) AS compare_from_date,
+               (SELECT c.changed_total
+                  FROM std_compare c JOIN std_code_version vf ON vf.version_id = c.from_version_id
+                 WHERE c.to_version_id = v.version_id
+                 ORDER BY vf.base_date DESC LIMIT 1) AS changed_total,
+               (SELECT c.changed_ratio
+                  FROM std_compare c JOIN std_code_version vf ON vf.version_id = c.from_version_id
+                 WHERE c.to_version_id = v.version_id
+                 ORDER BY vf.base_date DESC LIMIT 1) AS changed_ratio
+          FROM std_code_version v
+         WHERE v.is_current = TRUE
+         LIMIT 1
+    </select>
+    <!-- 식약처 공지에 걸린 원내 품목(MDC-027 ③): 해소되지 않은 EXT-001·002, 공지 일자가 최근인 것부터 -->
+    <select id="mfdsAlerts" resultType="kr.medicode.web.MfdsAlert">
+        SELECT h.item_id, h.hosp_code, h.ingredient, c.rule_id, n.report_date AS notice_date,
+               n.product_name, n.reason, (c.priority_flag = 'URGENT') AS urgent, (c.status = 'OPEN') AS open
+          FROM check_result c
+          JOIN hospital_item h ON h.item_id = c.item_id
+          JOIN mfds_notice n ON n.notice_id = c.mfds_notice_id
+         WHERE c.rule_id IN ('EXT-001', 'EXT-002')
+           AND c.run_state &lt;&gt; 'RESOLVED'
+         ORDER BY n.report_date DESC, c.result_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="mfdsItems" resultType="int">
+        SELECT COUNT(DISTINCT c.item_id)
+          FROM check_result c
+         WHERE c.rule_id IN ('EXT-001', 'EXT-002')
+           AND c.run_state &lt;&gt; 'RESOLVED'
+    </select>
+</mapper>

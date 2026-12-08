@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('보험코드 자동 연결')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content" th:with="s=${summary}">
+        <div class="page-head">
+            <h1>보험코드 자동 연결</h1>
+            <span class="muted">원내 품목의 9자리 보험코드를 현재 표준코드 판에 맞춥니다. ① 제품코드 → ②-1 대표코드 → ②-2 포장코드(업체명이 같을 때만) → ③ 연결 없음.</span>
+        </div>
+
+        <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+
+        <div class="info" th:if="${ran}" role="status" th:with="r=${ran}">
+            기준일 <strong th:text="${r.baseDate}">2026-08-31</strong> 판으로 원내 품목
+            <strong th:text="${#numbers.formatInteger(r.total, 1, 'COMMA')}">0</strong>개를 연결했습니다.
+            자동 연결 <strong th:text="${#numbers.formatInteger(r.autoLinked, 1, 'COMMA')}">0</strong>,
+            확인 필요 <strong th:text="${r.packCheck}">0</strong>(업체명 다름 <span th:text="${r.packMismatch}">0</span>·비교 불가 <span th:text="${r.packUncomparable}">0</span>),
+            연결 없음 <strong th:text="${r.none}">0</strong>,
+            승인 연결 그대로 <span th:text="${r.manualKept}">0</span>.
+            바뀐 연결 <span th:text="${#numbers.formatInteger(r.changed, 1, 'COMMA')}">0</span>, 그대로 <span th:text="${#numbers.formatInteger(r.unchanged, 1, 'COMMA')}">0</span>.
+        </div>
+
+        <!-- ① 요약과 실행 -->
+        <p class="muted">
+            현재 표준코드 판 <strong th:text="${s.currentBaseDate} ?: '없음'">2026-08-31</strong>
+            <th:block th:unless="${s.linkBaseDates.isEmpty()}">
+                · 연결에 쓴 판 <span th:text="${#strings.listJoin(s.linkBaseDates, ', ')}">2026-08-31</span>
+            </th:block>
+            · 원내 품목 <strong th:text="${#numbers.formatInteger(s.itemCount, 1, 'COMMA')}">0</strong>개
+            <span class="tag danger" th:if="${s.stale}">현재 판과 다른 판으로 연결된 품목이 있음 — 다시 돌려 주세요</span>
+            <span class="tag danger" th:if="${s.notRun > 0 and s.itemCount > 0}"
+                  th:text="'아직 연결하지 않은 품목 ' + ${s.notRun} + '개'">아직 연결하지 않은 품목</span>
+        </p>
+        <form sec:authorize="hasAnyRole('STAFF','ADMIN')" th:action="@{/links/auto}" method="post" class="upload">
+            <button type="submit" class="btn" th:disabled="${s.currentBaseDate == null or s.itemCount == 0}">자동 연결</button>
+            <p class="note">공고를 병합한 뒤나 표준코드 판이 바뀐 뒤에 누릅니다(판이 바뀌면 저절로도 돕니다).
+                승인으로 바꾼 연결은 건드리지 않고, 결과가 그대로인 연결은 행을 늘리지 않습니다.</p>
+        </form>
+
+        <table class="grid" aria-label="방식별 품목 수">
+            <thead><tr class="nowrap"><th>연결 방식</th><th>품목 수</th><th>뜻</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${s.counts}">
+                <td class="nowrap" th:text="${c.label}">① 제품코드</td>
+                <td class="num"><strong th:text="${#numbers.formatInteger(c.itemCount, 1, 'COMMA')}">0</strong></td>
+                <td th:text="${c.meaning}">뜻</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- ② 확인 필요 -->
+        <h2>확인 필요(②-2 포장코드로만 맞음) <span class="muted" th:text="${checks.size()} + '개'">0개</span></h2>
+        <p class="note">자동으로 연결하지 않았습니다. 표준코드 검색에서 맞는 코드를 찾아 연결 변경 제안(MDC-012)으로 처리합니다.</p>
+        <p class="empty" th:if="${checks.isEmpty()}">확인 필요한 품목이 없습니다.</p>
+        <table class="grid" th:unless="${checks.isEmpty()}">
+            <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>보험코드</th><th>병원 내역서 업체명</th><th>표준코드 업체명</th><th>사유</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${checks}">
+                <td class="code"><span th:text="${c.hospCode}">X</span>
+                    <span class="tag ref" th:if="${c.demo}">시연용 데이터</span></td>
+                <td th:text="${c.ingredient}">성분</td>
+                <td th:text="${c.spec}">규격</td>
+                <td class="code"><a th:href="@{/std/search(q=${c.insCode})}" th:text="${c.insCode}">000000000</a></td>
+                <td th:text="${c.hospCompany} ?: '-'">-</td>
+                <td th:text="${c.stdCompanies} ?: '-'">-</td>
+                <td><span class="tag" th:classappend="${c.uncomparable} ? 'ref' : 'danger'" th:text="${c.reason}">업체명 다름</span></td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- ③ 연결 없음 -->
+        <h2>연결 없음 <span class="muted" th:text="${nones.size()} + '개'">0개</span></h2>
+        <p class="note">보험코드가 9자리 숫자가 아니거나 표준코드 파일에 없는 품목입니다. 점검 CHK-001에서 처리합니다.
+            후보는 병원 성분명(영문)을 심평원 제품명의 한글 성분명과 맞추고 규격·농도로 점수를 매긴 것입니다. 자동으로 연결하지 않고, 고르면 연결 변경 제안으로 갑니다.</p>
+        <p class="empty" th:if="${nones.isEmpty()}">연결 없는 품목이 없습니다.</p>
+        <table class="grid" th:unless="${nones.isEmpty()}">
+            <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>내역서 '표준코드' 값</th><th>가장 높은 후보(점수)</th></tr></thead>
+            <tbody>
+            <tr th:each="n : ${nones}">
+                <td class="code"><span th:text="${n.hospCode}">X</span>
+                    <span class="tag ref" th:if="${n.demo}">시연용 데이터</span></td>
+                <td th:text="${n.ingredient}">성분</td>
+                <td th:text="${n.spec}">규격</td>
+                <td class="code" th:text="${n.insCode} ?: (${n.insCodeRaw} ?: '(빈칸)')">없음</td>
+                <td th:with="u=${candidates[n.itemId]}, b=${u != null ? u.best() : null}">
+                    <th:block th:if="${b != null}">
+                        <span class="code" th:text="${b.code}">0</span> <span th:text="${b.productName}">제품</span>
+                        <span class="muted" th:text="'(' + ${b.score} + '점)'">(90점)</span>
+                        <a th:href="@{/items(q=${n.hospCode}, id=${n.itemId}, tab='link')}"
+                           th:text="${u.candidates.size() > 1} ? '후보 ' + ${u.candidates.size()} + '개 보기' : '보기'">후보 보기</a>
+                    </th:block>
+                    <span class="muted" th:if="${b == null}">후보 없음</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

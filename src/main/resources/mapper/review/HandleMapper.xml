@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 점검 결과 처리(MDC-020, CHECK-005·006). 미처리(OPEN)이고 해소(RESOLVED)되지 않은 대상만 조치 완료·정상(예외)로 바꾼다. -->
+<mapper namespace="kr.medicode.review.HandleMapper">
+
+    <sql id="target">
+        SELECT c.result_id, c.rule_id, c.group_key, c.run_state, c.status, r.count_by_group, h.hosp_code
+          FROM check_result c
+          JOIN check_rule r ON r.rule_id = c.rule_id
+          JOIN hospital_item h ON h.item_id = c.item_id
+    </sql>
+
+    <select id="find" resultType="kr.medicode.review.HandleViews$Target">
+        <include refid="target"/>
+         WHERE c.result_id = #{resultId}
+    </select>
+
+    <select id="findAll" resultType="kr.medicode.review.HandleViews$Target">
+        <include refid="target"/>
+         WHERE c.result_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY c.result_id
+    </select>
+
+    <select id="group" resultType="kr.medicode.review.HandleViews$Target">
+        <include refid="target"/>
+         WHERE c.rule_id = #{ruleId} AND c.group_key = #{groupKey} AND c.run_state &lt;&gt; 'RESOLVED'
+         ORDER BY h.hosp_code
+    </select>
+
+    <update id="handle">
+        UPDATE check_result
+           SET status = #{status}, note = #{note}, handled_by = #{userId}, handled_at = NOW()
+         WHERE result_id = #{resultId} AND status = 'OPEN' AND run_state &lt;&gt; 'RESOLVED'
+    </update>
+</mapper>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 표준코드 판 목록(MDC-003). 적재 작업 상태는 Spring Batch 기록 테이블에서 versionId 작업 인자로 찾는다. -->
+<mapper namespace="kr.medicode.stdcode.StdLoadMapper">
+
+    <sql id="lastJob">
+        (SELECT e.STATUS
+           FROM BATCH_JOB_EXECUTION e
+           JOIN BATCH_JOB_EXECUTION_PARAMS p ON p.JOB_EXECUTION_ID = e.JOB_EXECUTION_ID
+           JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID
+          WHERE i.JOB_NAME = 'stdCodeLoadJob'
+            AND p.PARAMETER_NAME = 'versionId'
+            AND p.PARAMETER_VALUE = CAST(v.version_id AS CHAR)
+          ORDER BY e.JOB_EXECUTION_ID DESC
+          LIMIT 1)
+    </sql>
+
+    <select id="listVersions" resultType="kr.medicode.stdcode.StdVersionView">
+        SELECT v.version_id, v.base_date, v.file_name, v.row_count, v.skipped_count,
+               v.is_current AS current, v.loaded_at, u.login_id AS loaded_by,
+               <include refid="lastJob"/> AS job_status
+          FROM std_code_version v
+          LEFT JOIN app_user u ON u.user_id = v.loaded_by
+         ORDER BY v.base_date DESC
+    </select>
+
+    <select id="lastJobStatus" resultType="string">
+        SELECT <include refid="lastJob"/> FROM std_code_version v WHERE v.version_id = #{versionId}
+    </select>
+</mapper>

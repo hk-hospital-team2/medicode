@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  연결 변경 제안·승인(MDC-012, REVIEW-001~006).
+  품목의 지금 보험코드 = 현재 연결이 있으면(연결 없음 제외) 그 코드, 없으면 병원 내역서 값(점검 엔진·품목 마스터와 같다).
+  승인·반려는 대기(PENDING)이고 제안자가 아닌 사람만 바꾼다(DB CHECK 도 제안자 = 결재자를 막는다).
+-->
+<mapper namespace="kr.medicode.review.ProposalMapper">
+
+    <select id="item" resultType="kr.medicode.review.ProposalViews$ItemTarget">
+        SELECT h.item_id, h.hosp_code,
+               CASE WHEN l.link_method IS NOT NULL AND l.link_method &lt;&gt; 'NONE' THEN l.ins_code ELSE h.ins_code END AS ins_code,
+               l.link_id, l.link_method, h.is_demo AS demo
+          FROM hospital_item h
+          LEFT JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE
+         WHERE h.item_id = #{itemId}
+    </select>
+
+    <select id="pendingId" resultType="long">
+        SELECT proposal_id FROM link_proposal WHERE item_id = #{itemId} AND status = 'PENDING' ORDER BY proposal_id LIMIT 1
+    </select>
+
+    <select id="resultItem" resultType="long">
+        SELECT item_id FROM check_result WHERE result_id = #{resultId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO link_proposal (item_id, old_ins_code, new_ins_code, reason, source_result_id, proposed_by)
+        VALUES (#{itemId}, #{oldInsCode}, #{newInsCode}, #{reason}, #{sourceResultId}, #{proposedBy})
+    </insert>
+
+    <sql id="row">
+        SELECT p.proposal_id, p.item_id, h.hosp_code, h.ingredient, h.spec, h.is_demo AS demo, p.old_ins_code, p.new_ins_code,
+               p.reason, p.source_result_id, c.rule_id AS source_rule_id, p.status, p.proposed_by,
+               pu.login_id AS proposed_by_login, pu.display_name AS proposed_by_name, p.proposed_at,
+               du.display_name AS decided_by_name, p.decided_at, p.reject_reason, p.precheck_json,
+               JSON_VALUE(p.precheck_json, '$.baseDate') AS precheck_base_date
+          FROM link_proposal p
+          JOIN hospital_item h ON h.item_id = p.item_id
+          JOIN app_user pu ON pu.user_id = p.proposed_by
+          LEFT JOIN app_user du ON du.user_id = p.decided_by
+          LEFT JOIN check_result c ON c.result_id = p.source_result_id
+    </sql>
+
+    <select id="find" resultType="kr.medicode.review.ProposalViews$ProposalRow">
+        <include refid="row"/>
+         WHERE p.proposal_id = #{id}
+    </select>
+
+    <!-- status 가 null 이면 모두. 대기는 오래된 것부터, 결재한 것은 최근 것부터 -->
+    <select id="list" resultType="kr.medicode.review.ProposalViews$ProposalRow">
+        <include refid="row"/>
+        <where><if test="status != null">p.status = #{status}</if></where>
+         ORDER BY (p.status = 'PENDING') DESC,
+                  CASE WHEN p.status = 'PENDING' THEN p.proposal_id END ASC,
+                  p.decided_at DESC, p.proposal_id DESC
+         LIMIT 500
+    </select>
+
+    <!-- CSV 내보내기(MDC-023): 목록과 같은 상태 조건, 개수 제한 없이 결재 순서대로 -->
+    <select id="exportRows" resultType="kr.medicode.review.ProposalViews$ProposalRow">
+        <include refid="row"/>
+        <where><if test="status != null">p.status = #{status}</if></where>
+         ORDER BY p.decided_at IS NULL, p.decided_at, p.proposal_id
+    </select>
+
+    <update id="savePrecheck">
+        UPDATE link_proposal SET precheck_json = #{json} WHERE proposal_id = #{id} AND status = 'PENDING'
+    </update>
+
+    <update id="approve">
+        UPDATE link_proposal
+           SET status = 'APPROVED', decided_by = #{userId}, decided_at = NOW(), precheck_json = #{json}
+         WHERE proposal_id = #{id} AND status = 'PENDING' AND proposed_by &lt;&gt; #{userId}
+    </update>
+
+    <update id="reject">
+        UPDATE link_proposal
+           SET status = 'REJECTED', decided_by = #{userId}, decided_at = NOW(), reject_reason = #{reason}
+         WHERE proposal_id = #{id} AND status = 'PENDING' AND proposed_by &lt;&gt; #{userId}
+    </update>
+
+    <select id="activeRules" resultType="string">
+        SELECT DISTINCT rule_id FROM check_result WHERE item_id = #{itemId} AND run_state &lt;&gt; 'RESOLVED' ORDER BY rule_id
+    </select>
+
+    <!-- 이전 연결은 지우지 않고 보존한다(is_current = FALSE, retired_at) -->
+    <update id="retireLink">
+        UPDATE item_link SET is_current = FALSE, retired_at = NOW() WHERE item_id = #{itemId} AND is_current = TRUE
+    </update>
+
+    <insert id="insertLink">
+        INSERT INTO item_link (item_id, version_id, ins_code, rep_code, item_seq, link_method, proposal_id)
+        VALUES (#{itemId}, #{versionId}, #{insCode}, #{repCode}, #{itemSeq}, 'MANUAL', #{proposalId})
+    </insert>
+</mapper>

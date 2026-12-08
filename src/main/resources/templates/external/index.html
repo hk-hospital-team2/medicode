@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('바깥 변경 확인')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content">
+        <style>
+            /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
+            .summary { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 0; font-size: 14px; }
+            table.grid td.change { min-width: 15rem; }
+            table.grid td.change .note { display: block; }
+        </style>
+
+        <div class="page-head">
+            <h1>바깥 변경 확인</h1>
+            <span class="muted">병원이 알린 제조사 변경과 식약처 공지를 원내 품목과 맞춰 봅니다. 확인할 품목은 품목 마스터에서 연결 변경을 제안합니다.</span>
+        </div>
+
+        <nav class="tabs" aria-label="바깥 변경 종류">
+            <a th:href="@{/external(tab='maker')}" th:attr="aria-current=${tab == 'maker'} ? 'page' : null">제조사 변경</a>
+            <a th:href="@{/external(tab='mfds')}" th:attr="aria-current=${tab == 'mfds'} ? 'page' : null">식약처 공지</a>
+        </nav>
+
+        <th:block th:if="${tab == 'maker'}">
+            <div class="alert" th:if="${error}" role="alert">
+                <strong th:text="${error}">오류</strong>
+                <ul th:if="${problems != null and !problems.isEmpty()}">
+                    <li th:each="p : ${problems}" th:text="${p}">원인</li>
+                </ul>
+            </div>
+            <div class="info" th:if="${judged != null}" role="status">안내 <strong th:text="${judged}">0</strong>행을 지금 원내 품목·입찰 내역으로 다시 판정했습니다.</div>
+            <div class="info" th:if="${uploaded}" role="status" th:with="u=${uploaded}">
+                <span class="code" th:text="${u.sourceFile}">파일</span>을 올렸습니다.
+                안내 <strong th:text="${u.total}">0</strong>행(새로 저장 <span th:text="${u.inserted}">0</span>, 이미 있음 <span th:text="${u.alreadyIn}">0</span>).
+                병원 목록에 있음 <strong th:text="${u.inHospitalList}">0</strong>,
+                입찰 후보에 있음 <strong th:text="${u.inCandidates}">0</strong>,
+                둘 다 <strong th:text="${u.both}">0</strong>.
+                <th:block th:unless="${u.problems.isEmpty()}">건너뛴 행 <span th:text="${u.problems.size()}">0</span>개:
+                    <span th:each="p : ${u.problems}" th:text="${p} + ' '">원인</span></th:block>
+            </div>
+
+            <form sec:authorize="hasAnyRole('STAFF','ADMIN')" class="upload" th:action="@{/external/maker-changes}" method="post" enctype="multipart/form-data">
+                <label>제조사 변경 안내 파일(xlsx)
+                    <input type="file" name="file" accept=".xlsx" required>
+                </label>
+                <button type="submit" class="btn">올리고 대조</button>
+                <p class="note">병원 입찰 게시판의 「제조사 변경 안내」 엑셀입니다. '변경 후'·'변경 전' 보험코드 열을 찾아 읽고, 같은 파일을 다시 올려도 행이 늘지 않습니다.
+                    변경 전 코드가 원내 품목에 있는지, 변경 후 코드가 입찰 내역서의 제품코드1~5에 있는지 봅니다.</p>
+            </form>
+            <form sec:authorize="hasAnyRole('STAFF','ADMIN')" th:if="${!files.isEmpty()}" class="upload" th:action="@{/external/maker-changes/judge}" method="post">
+                <button type="submit" class="btn">다시 판정</button>
+                <p class="note">입찰 내역서를 새로 합쳤거나 원내 품목이 바뀐 뒤에 누르면 올려 둔 안내를 모두 다시 맞춰 봅니다.</p>
+            </form>
+
+            <p class="empty" th:if="${files.isEmpty()}">아직 올린 제조사 변경 안내가 없습니다.</p>
+            <th:block th:unless="${files.isEmpty()}">
+                <form class="upload" th:action="@{/external}" method="get">
+                    <input type="hidden" name="tab" value="maker">
+                    <label>안내 파일
+                        <select name="file" onchange="this.form.submit()">
+                            <option value="">모든 파일</option>
+                            <option th:each="f : ${files}" th:value="${f}" th:text="${f}" th:selected="${f == file}">파일</option>
+                        </select>
+                    </label>
+                    <noscript><button type="submit" class="btn">보기</button></noscript>
+                </form>
+
+                <div class="summary" th:with="s=${summary}">
+                    <span>안내 <strong th:text="${s.total}">0</strong>행</span>
+                    <span>병원 목록에 있음 <strong th:text="${s.inHospitalList}">0</strong></span>
+                    <span>입찰 후보에 있음 <strong th:text="${s.inCandidates}">0</strong></span>
+                    <span>둘 다 <strong th:text="${s.both}">0</strong></span>
+                    <span>· 지금: 연결 변경 필요 <strong th:text="${s.todo}">0</strong>,
+                        제안 대기 <strong th:text="${s.pending}">0</strong>,
+                        새 코드로 연결됨 <strong th:text="${s.applied}">0</strong></span>
+                </div>
+
+                <nav class="tabs" aria-label="지금 상태">
+                    <a th:href="@{/external(tab='maker', file=${file})}" th:attr="aria-current=${state == null} ? 'page' : null">모두</a>
+                    <a th:each="st : ${ {'TODO','PENDING','APPLIED','NOT_IN_LIST'} }" th:href="@{/external(tab='maker', file=${file}, state=${st})}"
+                       th:attr="aria-current=${st == state} ? 'page' : null"
+                       th:text="${st == 'TODO'} ? '연결 변경 필요' : (${st == 'PENDING'} ? '제안 대기' : (${st == 'APPLIED'} ? '새 코드로 연결됨' : '병원 목록에 없음'))">상태</a>
+                </nav>
+
+                <p class="empty" th:if="${rows.isEmpty()}">해당하는 안내 행이 없습니다.</p>
+                <table class="grid" th:unless="${rows.isEmpty()}">
+                    <thead>
+                    <tr class="nowrap"><th>행</th><th>변경 전(보험코드 · 제품 · 업체)</th><th></th><th>변경 후(보험코드 · 제품 · 업체)</th>
+                        <th>병원 목록</th><th>입찰 후보</th><th>지금 상태</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${rows}">
+                        <td class="num" th:text="${r.rowNo}" th:title="${r.sourceFile}">3</td>
+                        <td class="change"><span class="code" th:text="${r.insCodeOld}">000000000</span>
+                            <span th:text="${r.productOld}">제품</span>
+                            <span class="note" th:text="${r.companyOld}">업체</span></td>
+                        <td class="arrow">→</td>
+                        <td class="change"><strong class="code" th:text="${r.insCodeNew}">000000000</strong>
+                            <span th:text="${r.productNew}">제품</span>
+                            <span class="note" th:text="${r.companyNew}">업체</span></td>
+                        <td class="nowrap">
+                            <span class="tag" th:classappend="${r.inHospitalList} ? 'ok' : 'danger'" th:text="${r.inHospitalList} ? '있음' : '없음'">있음</span>
+                            <a class="code" th:if="${r.itemId != null}" th:href="@{/items(q=${r.hospCodeOld}, id=${r.itemId}, tab='link')}" th:text="${r.hospCodeOld}">원내코드</a>
+                        </td>
+                        <td class="nowrap">
+                            <span class="tag" th:classappend="${r.inCandidates} ? 'ok' : 'danger'" th:text="${r.inCandidates} ? '있음' : '없음'">있음</span>
+                            <span class="code note" th:if="${r.hospCodeNew != null and r.hospCodeNew != r.hospCodeOld}" th:text="${r.hospCodeNew}">원내코드</span>
+                        </td>
+                        <td class="nowrap">
+                            <span class="tag" th:classappend="${r.state() == 'APPLIED'} ? 'ok' : (${r.state() == 'TODO'} ? 'danger' : 'ref')"
+                                  th:text="${r.stateLabel()}">연결 변경 필요</span>
+                            <div class="note" th:if="${r.itemId != null and r.state() != 'APPLIED'}">지금 <span class="code" th:text="${r.currentCode} ?: '(연결 없음)'">-</span></div>
+                            <a sec:authorize="hasAnyRole('STAFF','ADMIN')" th:if="${r.state() == 'TODO'}" class="propose"
+                               th:href="@{/items(q=${r.hospCodeOld}, id=${r.itemId}, tab='link', newCode=${r.insCodeNew}, reason=${'제조사 변경 안내(' + r.sourceFile + ' ' + r.rowNo + '행): ' + r.insCodeOld + ' → ' + r.insCodeNew})}">연결 변경 제안</a>
+                            <th:block th:if="${r.state() == 'PENDING'}">
+                                <a sec:authorize="hasAnyRole('APPROVER','ADMIN')" th:href="@{/approvals(id=${r.pendingProposalId})}"
+                                   th:text="'제안 #' + ${r.pendingProposalId}">제안 #1</a>
+                                <span sec:authorize="!hasAnyRole('APPROVER','ADMIN')" class="note" th:text="'제안 #' + ${r.pendingProposalId}">제안 #1</span>
+                            </th:block>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </th:block>
+        </th:block>
+
+        <th:block th:if="${tab == 'mfds'}" th:with="s=${status}">
+            <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+            <div class="info" th:if="${collected}" role="status" th:with="c=${collected}">
+                식약처 공지를 받았습니다. 공급중단 <strong th:text="${c.supplyTotal}">0</strong>행 · 회수·판매중지
+                <strong th:text="${c.recallTotal}">0</strong>행, 새로 저장 <strong th:text="${c.inserted}">0</strong>건(나머지는 이미 있음).
+                <th:block th:if="${c.runId != 0}">공지에 걸린 원내 품목 <strong th:text="${c.matchedItems}">0</strong>개,
+                    검토 대상(공급중단·회수 따로) 신규 <span th:text="${c.newCnt}">0</span>, 유지 <span th:text="${c.keepCnt}">0</span>,
+                    재발 <span th:text="${c.reopenCnt}">0</span>, 해소 <span th:text="${c.resolvedCnt}">0</span>.</th:block>
+                <th:block th:if="${c.runId == 0}">현재 표준코드 판이 없어 대조는 건너뛰었습니다.</th:block>
+            </div>
+            <div class="info" th:if="${matched}" role="status" th:with="m=${matched}">
+                저장된 공지 <strong th:text="${m.notices}">0</strong>건으로 다시 대조했습니다. 걸린 원내 품목 <strong th:text="${m.matchedItems}">0</strong>개,
+                검토 대상 신규 <span th:text="${m.newCnt}">0</span>, 유지 <span th:text="${m.keepCnt}">0</span>,
+                재발 <span th:text="${m.reopenCnt}">0</span>, 해소 <span th:text="${m.resolvedCnt}">0</span>.
+            </div>
+            <div class="alert" th:if="${s.lastFailed()}" role="alert">
+                마지막 수집(<span th:text="${#temporals.format(s.lastFetch.finishedAt, 'yyyy-MM-dd HH:mm')}">-</span>)이 실패했습니다:
+                <span th:text="${s.lastFetch.message}">까닭</span>. 이전에 받은 공지와 대조 결과는 그대로이고, 다음 수집에서 다시 받습니다.
+            </div>
+
+            <div class="summary">
+                <span>수집 <strong th:text="${s.enabled} ? ${s.schedule} : '꺼짐(인증 키 없음)'">매일 06:00</strong></span>
+                <span>마지막 성공 <strong th:text="${s.lastSuccess != null} ? ${#temporals.format(s.lastSuccess.finishedAt, 'yyyy-MM-dd HH:mm')} : '아직 없음'">-</strong></span>
+                <span>저장된 공지: 공급중단 <strong th:text="${s.supplyCount}">0</strong> · 회수·판매중지 <strong th:text="${s.recallCount}">0</strong></span>
+                <span>걸린 원내 품목:
+                    <a th:href="@{/checks(rule='EXT-001')}">공급중단 <strong th:text="${s.supplyItems}">0</strong></a> ·
+                    <a th:href="@{/checks(rule='EXT-002')}">회수·판매중지 <strong th:text="${s.recallItems}">0</strong></a></span>
+            </div>
+
+            <!-- 직전 수집과 비교(MDC-027 ① 전날과 비교): 마지막 성공 수집과 그 앞 성공 수집 -->
+            <section th:if="${latest != null and rule == null}" aria-labelledby="mfds-diff">
+                <h2 id="mfds-diff">직전 수집과 비교</h2>
+                <p th:with="f=${latest.fetch}, p=${latest.previous}">
+                    <span class="nowrap" th:text="${#temporals.format(f.finishedAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 06:00</span> 수집을
+                    <th:block th:if="${p != null}"><span class="nowrap" th:text="${#temporals.format(p.finishedAt, 'yyyy-MM-dd HH:mm')}">2026-12-07 06:00</span> 수집과 비교:</th:block>
+                    <th:block th:if="${p == null}">(앞선 성공 수집이 없어 처음 받은 것으로 봅니다)</th:block>
+                    받은 행 공급중단 <strong th:text="${#numbers.formatInteger(f.supplyTotal, 1, 'COMMA')}">0</strong><span class="note" th:if="${p != null}" th:text="'(' + ${latest.supplySigned()} + ')'">(+0)</span>
+                    · 회수·판매중지 <strong th:text="${#numbers.formatInteger(f.recallTotal, 1, 'COMMA')}">0</strong><span class="note" th:if="${p != null}" th:text="'(' + ${latest.recallSigned()} + ')'">(+0)</span>,
+                    새 공지 <strong th:text="${#numbers.formatInteger(f.inserted, 1, 'COMMA')}">0</strong>건
+                    <th:block th:if="${latest.newItems != null}">, 새로 걸린 원내 품목 <strong th:classappend="${latest.newItems > 0} ? 'danger'" th:text="${latest.newItems}">0</strong>건(재발 포함)
+                        · 해소 <strong th:text="${latest.resolvedItems}">0</strong>건</th:block>.
+                </p>
+                <p class="empty" th:if="${newNotices.isEmpty()}">이번 수집에서 새로 생긴 공지는 없습니다.</p>
+                <table class="grid" th:unless="${newNotices.isEmpty()}">
+                    <caption class="note" style="text-align: left"
+                             th:text="'이번 수집에서 새로 생긴 공지' + (${latest.fetch.inserted > maxNew} ? ' (' + ${latest.fetch.inserted} + '건 중 원내 품목에 걸린 것 먼저 ' + ${maxNew} + '건)' : '')">이번 수집에서 새로 생긴 공지</caption>
+                    <thead><tr class="nowrap"><th>공지 일자</th><th>구분</th><th>제품 · 업체</th><th>사유</th><th>걸린 원내코드</th></tr></thead>
+                    <tbody>
+                    <tr th:each="n : ${newNotices}">
+                        <td class="nowrap" th:text="${n.reportDate} ?: '-'">2026-12-08</td>
+                        <td class="nowrap" th:text="${n.kindLabel()}">공급중단</td>
+                        <td><span th:text="${n.productName}">제품</span> <span class="muted" th:text="'(' + ${n.company} + ')'">(업체)</span></td>
+                        <td th:text="${n.reason} ?: '-'">사유</td>
+                        <td class="code"><span th:if="${n.hospCodes != null}" class="tag danger" th:text="${n.hospCodes}">A001</span>
+                            <span th:if="${n.hospCodes == null}" class="muted">없음</span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <form sec:authorize="hasRole('ADMIN')" class="upload" th:action="@{/external/mfds/collect}" method="post">
+                <button type="submit" class="btn" th:disabled="${!s.enabled}">지금 수집</button>
+                <p class="note">공공데이터포털의 식약처 의약품 공급중단 보고·회수(판매중지) API를 끝까지 받아(1~2분) 같은 공지는 한 번만 저장하고,
+                    원내 품목과 대조합니다. 공급중단은 품목기준코드 → 표준코드 → 제품명·업체명, 회수는 표준코드 → 품목기준코드 순서로 맞춥니다.</p>
+            </form>
+            <form sec:authorize="hasAnyRole('STAFF','ADMIN')" th:if="${s.supplyCount + s.recallCount > 0}" class="upload"
+                  th:action="@{/external/mfds/match}" method="post">
+                <button type="submit" class="btn">다시 대조</button>
+                <p class="note">API를 부르지 않고 저장된 공지로만 다시 맞춥니다. 연결 변경을 승인한 뒤에 누르세요(판 변경·공고 병합 뒤에는 자동).</p>
+            </form>
+
+            <nav class="tabs" aria-label="공지 종류">
+                <a th:href="@{/external(tab='mfds')}" th:attr="aria-current=${rule == null} ? 'page' : null">모두</a>
+                <a th:href="@{/external(tab='mfds', state='EXT-001')}" th:attr="aria-current=${rule == 'EXT-001'} ? 'page' : null">공급중단(EXT-001)</a>
+                <a th:href="@{/external(tab='mfds', state='EXT-002')}" th:attr="aria-current=${rule == 'EXT-002'} ? 'page' : null">회수·판매중지(EXT-002)</a>
+            </nav>
+
+            <p class="empty" th:if="${hits.rows.isEmpty()}">공지에 걸린 원내 품목이 없습니다.</p>
+            <th:block th:unless="${hits.rows.isEmpty()}">
+                <p class="note">미처리·우선 검토(최근 1년 안 공지)·최근 공지 순. 공지가 여럿이면 가장 최근 것만 보이고, 전체는 품목 상세 점검 탭과
+                    점검 결과 화면에 있습니다. 조치 완료·정상(예외) 처리는 점검 결과 화면의 EXT 탭에서 합니다.
+                    <th:block th:if="${hits.total > hits.rows.size()}" th:text="'(' + ${hits.total} + '건 중 ' + ${hits.rows.size()} + '건)'"></th:block></p>
+                <table class="grid">
+                    <thead>
+                    <tr class="nowrap"><th>원내코드</th><th>성분 · 규격</th><th>보험코드</th><th>공지</th><th>가장 최근 공지(제품 · 업체 · 사유)</th>
+                        <th>구분</th><th>재점검</th><th>처리</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="h : ${hits.rows}">
+                        <td class="code nowrap"><a th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='check')}" th:text="${h.hospCode}">X</a>
+                            <span class="tag ref" th:if="${h.demo}">시연용 데이터</span></td>
+                        <td><span th:text="${h.ingredient}">성분</span> <span class="note" th:text="${h.spec}">규격</span></td>
+                        <td class="code"><a th:if="${h.code != null}" th:href="@{/std/search(q=${h.code})}" th:text="${h.code}">000000000</a></td>
+                        <td class="nowrap"><a th:href="@{/checks(rule=${h.ruleId})}" th:text="${h.kindLabel()}">공급중단</a>
+                            <span class="note" th:text="${h.reportDate}">2026-11-27</span>
+                            <span class="note" th:if="${h.noticeCount != null and h.noticeCount > 1}" th:text="'공지 ' + ${h.noticeCount} + '건'">공지 2건</span></td>
+                        <td><span th:text="${h.productName}">제품</span> <span class="muted" th:text="'(' + ${h.company} + ')'">(업체)</span>
+                            <span class="note" th:text="${h.reason}">사유</span></td>
+                        <td class="nowrap"><span class="tag" th:classappend="${h.priorityFlag == 'URGENT'} ? 'danger' : 'ref'" th:text="${h.flagLabel()}">우선 검토</span></td>
+                        <td class="nowrap"><span class="tag" th:classappend="${h.runState == 'RESOLVED'} ? 'ok' : (${h.runState == 'REOPEN'} ? 'danger' : 'ref')" th:text="${h.stateLabel()}">신규</span></td>
+                        <td class="nowrap" th:text="${h.statusLabel()}">미처리</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </th:block>
+
+            <details th:unless="${fetches.isEmpty()}">
+                <summary>최근 수집 기록</summary>
+                <table class="grid">
+                    <thead><tr class="nowrap"><th>시작</th><th>방식</th><th>결과</th><th>받은 행(공급중단 · 회수)</th><th>직전 성공과 차이</th>
+                        <th>새로 저장</th><th>걸린 원내 품목</th><th>새로 걸림 · 해소</th></tr></thead>
+                    <tbody>
+                    <tr th:each="s : ${fetches}" th:with="f=${s.fetch}">
+                        <td class="nowrap" th:text="${#temporals.format(f.startedAt, 'yyyy-MM-dd HH:mm')}">-</td>
+                        <td class="nowrap"><span th:text="${f.triggerLabel()}">지금 수집</span>
+                            <span class="note" th:if="${f.requestedBy != null}" th:text="${f.requestedBy}">admin1</span></td>
+                        <td><span class="tag" th:classappend="${f.success} ? 'ok' : (${f.finishedAt == null} ? 'ref' : 'danger')"
+                                  th:text="${f.success} ? '성공' : (${f.finishedAt == null} ? '진행 중' : '실패')">성공</span>
+                            <span class="note" th:if="${f.message != null}" th:text="${f.message}">까닭</span></td>
+                        <td class="num" th:text="${f.supplyTotal != null} ? ${f.supplyTotal} + ' · ' + ${f.recallTotal} : '-'">-</td>
+                        <td class="num nowrap" th:text="${s.supplyDelta != null} ? ${s.supplySigned()} + ' · ' + ${s.recallSigned()} : '-'">-</td>
+                        <td class="num" th:text="${f.inserted} ?: '-'">-</td>
+                        <td class="num" th:text="${f.matchedItems} ?: '-'">-</td>
+                        <td class="num nowrap" th:text="${s.newItems != null} ? ${s.newItems} + ' · ' + ${s.resolvedItems} : '-'">-</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </details>
+        </th:block>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
