@@ -45,6 +45,13 @@ class StdCsvFormatTests {
         List<String> shorter = StdCsvFormat.HEADER.subList(0, 21);
         assertThat(StdCsvFormat.checkHeader(String.join(",", shorter))).first().asString().contains("21개", "22개");
         assertThat(StdCsvFormat.checkHeader(null)).isNotEmpty();
+
+        List<String> older = new ArrayList<>(StdCsvFormat.HEADER);     // 2023-10-30판 열 이름
+        older.set(8, "전문_일반");
+        older.set(19, "ATC코드");
+        assertThat(StdCsvFormat.checkHeader(String.join(",", older))).isEmpty();
+        older.set(10, "ATC코드");                                         // 쓰는 열 자리에는 받지 않음
+        assertThat(StdCsvFormat.checkHeader(String.join(",", older))).isNotEmpty();
     }
 
     @Test
@@ -117,5 +124,14 @@ class StdCsvFormatTests {
         assertThat(CompanyNames.same("한국가짜제약", "(주)가짜제약")).isTrue();                        // 한쪽이 다른 쪽을 포함
         assertThat(CompanyNames.same("가짜제약", "다른제약")).isFalse();
         assertThat(CompanyNames.same(null, "가짜제약")).isFalse();
+    }
+
+    @Test
+    void decodesHtmlTextInProductName() {
+        assertThat(StdCsvFormat.htmlText("&nbsp;가짜&nbsp;정&nbsp;&nbsp;10mg")).isEqualTo("가짜 정 10mg");
+        assertThat(StdCsvFormat.htmlText("가짜엑스(20-&gt;1)")).isEqualTo("가짜엑스(20->1)");
+        assertThat(StdCsvFormat.htmlText("A&amp;B")).isEqualTo("A&B");
+        assertThat(StdCsvFormat.htmlText("  가짜정  ")).isEqualTo("가짜정");
+        assertThat(StdCsvFormat.htmlText(null)).isEmpty();
     }
 }

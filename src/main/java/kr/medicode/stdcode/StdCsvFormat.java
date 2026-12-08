@@ -21,12 +21,18 @@ import org.apache.commons.csv.CSVRecord;
  */
 public final class StdCsvFormat {
 
-    /** 세 판(2024-10-14, 2025-10-31, 2026-08-31) 모두 같은 머리글. 순서까지 맞아야 적재한다. */
+    /** 2024-10-14 이후 판의 머리글. 순서까지 맞아야 적재한다(예전 판의 다른 이름은 OLD_NAMES). */
     public static final List<String> HEADER = List.of(
             "한글상품명", "업체명", "약품규격", "제품총수량", "제형구분", "포장형태", "품목기준코드", "품목허가일자",
             "전문일반구분", "대표코드", "표준코드", "제품코드(개정후)", "일반명코드(성분명코드)", "비고", "취소일자",
             "양도양수적용(공고)일자", "양도양수종료일자", "일련번호생략여부", "일련번호생략사유", "국제표준코드(ATC코드)",
             "특수관리약품구분", "의약품판독장비구분");
+
+    /**
+     * 예전 판의 열 이름(2023-10-30판). 9번째 '전문_일반', 20번째 'ATC코드'만 다르고 순서·개수는 같다.
+     * 두 열 모두 적재에 쓰지 않는 열이라 옛 이름도 받는다.
+     */
+    static final java.util.Map<Integer, String> OLD_NAMES = java.util.Map.of(8, "전문_일반", 19, "ATC코드");
 
     static final int PRODUCT_NAME = 0, COMPANY = 1, SPEC = 2, ITEM_SEQ = 6, REP_CODE = 9, STD_CODE = 10,
             PRODUCT_CODE = 11, CANCEL_DATE = 14, TRANSFER_END_DATE = 16, SPECIAL_CLASS = 20;
@@ -95,7 +101,7 @@ public final class StdCsvFormat {
             problems.add("열 개수가 " + actual.size() + "개입니다(기존 형식 " + HEADER.size() + "개).");
         }
         for (int i = 0; i < Math.min(actual.size(), HEADER.size()); i++) {
-            if (!HEADER.get(i).equals(actual.get(i))) {
+            if (!HEADER.get(i).equals(actual.get(i)) && !OLD_NAMES.getOrDefault(i, "").equals(actual.get(i))) {
                 problems.add((i + 1) + "번째 열이 '" + actual.get(i) + "'입니다(기존 형식 '" + HEADER.get(i) + "').");
             }
         }
@@ -123,7 +129,7 @@ public final class StdCsvFormat {
             return null;
         }
         String repCode = f.get(REP_CODE).strip();
-        String productName = f.get(PRODUCT_NAME).strip();
+        String productName = htmlText(f.get(PRODUCT_NAME));
         String company = blankToNull(f.get(COMPANY));
         String spec = blankToNull(f.get(SPEC));
         String itemSeq = blankToNull(f.get(ITEM_SEQ));
@@ -146,6 +152,22 @@ public final class StdCsvFormat {
         return new StdCodeLoadRow(versionId, stdCode, isDigits(repCode, 13) ? repCode : null,
                 productCode(f.get(PRODUCT_CODE)), itemSeq, productName, company, CompanyNames.normalize(company), spec,
                 special, cancel, transferEnd, line.text());
+    }
+
+    /**
+     * 심평원 원본 제품명에 글자로 섞인 HTML 문자(2026-08-31판 기준 &amp;nbsp; 1,296행, &amp;gt; 22행)를 실제 글자로 바꾼다.
+     * 원본 줄(raw_line)은 그대로 두고, 겹친 공백은 하나로 줄인다.
+     */
+    static String htmlText(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String v = raw;
+        if (v.indexOf('&') >= 0) {
+            v = v.replace("&nbsp;", " ").replace("&gt;", ">").replace("&lt;", "<").replace("&quot;", "\"")
+                    .replace("&#39;", "'").replace("&amp;", "&");
+        }
+        return v.replaceAll("\\s{2,}", " ").strip();
     }
 
     /** 제품코드(보험코드) 9자리. 8자리면 앞에 0을 붙인다. 비었거나 숫자가 아니면 null. */
