@@ -53,6 +53,9 @@ erDiagram
     app_setting {
         VARCHAR setting_key PK "설정 (Should)"
     }
+    app_lock {
+        VARCHAR name PK "동시 실행 순서 잡기용 잠금 행"
+    }
     std_code_version ||--o{ std_code : "판"
     std_code_version ||--o{ std_compare : "비교"
     app_user ||--o{ std_code_version : "적재자"
@@ -92,3 +95,4 @@ erDiagram
     style mfds_fetch fill:#E0F7FA,stroke:#7F7F7F
     style year_list fill:#FFF2CC,stroke:#7F7F7F
     style app_setting fill:#DDEBF7,stroke:#7F7F7F
+    style app_lock fill:#DDEBF7,stroke:#7F7F7F
