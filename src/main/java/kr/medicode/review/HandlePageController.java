@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import kr.medicode.common.Concurrency;
+
 /**
  * 점검 결과 화면(SCR-07)의 [처리] 폼. 고른 대상(한 건이든 여러 건이든)을 같은 처리·근거로 바꾸고,
  * 보던 규칙 탭과 거르기 그대로 돌아간다. 담당자·관리자만(승인자는 보기만).
@@ -32,7 +34,7 @@ public class HandlePageController {
                          @RequestParam(defaultValue = "1") int page,
                          @RequestParam(required = false) String q, RedirectAttributes ra) {
         try {
-            ra.addFlashAttribute("handled", service.handleBulk(ids, status, note));
+            ra.addFlashAttribute("handled", Concurrency.retry(() -> service.handleBulk(ids, status, note)));
         } catch (HandleException e) {
             ra.addFlashAttribute("error", e.getMessage());
             ra.addFlashAttribute("draftStatus", status);

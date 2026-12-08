@@ -29,7 +29,7 @@ class LoginTests {
     @Test
     void demoUserCanLogIn() throws Exception {
         mvc.perform(formLogin("/login").user("staff1").password(MedicodeTest.DEMO_PASSWORD))
-                .andExpect(redirectedUrl("/"));
+                .andExpect(redirectedUrl("/app"));
     }
 
     @Test

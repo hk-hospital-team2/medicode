@@ -111,7 +111,7 @@ public class HiraClient {
         }
         List<PayRow> rows = parse(body, json);
         if (!status[0].startsWith("2")) {
-            throw new MfdsException("심평원 API가 HTTP " + status[0] + " 로 응답했습니다.");
+            throw new MfdsException("심평원 API가 " + MfdsClient.httpReason(Integer.parseInt(status[0])));
         }
         return rows;
     }

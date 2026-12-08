@@ -6,6 +6,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import kr.medicode.common.Concurrency;
 import kr.medicode.item.ItemsMergedEvent;
 import kr.medicode.stdcode.StdVersionActivatedEvent;
 
@@ -29,7 +30,7 @@ public class CheckListener {
     @TransactionalEventListener(fallbackExecution = true)
     public void on(StdVersionActivatedEvent e) {
         try {
-            CheckRunResult r = service.runAlone("LOAD", e.versionId());
+            CheckRunResult r = Concurrency.retry(() -> service.runAlone("LOAD", e.versionId()));
             log.info("현재 판 {} 으로 점검: {} / 신규 {}, 유지 {}, 재발 {}, 해소 {}", e.baseDate(), r.byRule(), r.newCnt(),
                     r.keepCnt(), r.reopenCnt(), r.resolvedCnt());
         } catch (RuntimeException ex) {
@@ -42,7 +43,7 @@ public class CheckListener {
     @TransactionalEventListener(fallbackExecution = true)
     public void on(ItemsMergedEvent e) {
         try {
-            CheckRunResult r = service.runAlone("LOAD", null);
+            CheckRunResult r = Concurrency.retry(() -> service.runAlone("LOAD", null));
             log.info("{}년 공고 병합 뒤 점검: 신규 {}, 유지 {}, 재발 {}, 해소 {}", e.year(), r.newCnt(), r.keepCnt(),
                     r.reopenCnt(), r.resolvedCnt());
         } catch (CheckException ex) {

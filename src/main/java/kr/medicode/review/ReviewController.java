@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import kr.medicode.common.Concurrency;
 import kr.medicode.review.HandleViews.BulkRequest;
 import kr.medicode.review.HandleViews.HandleRequest;
 
@@ -25,12 +26,12 @@ public class ReviewController {
     /** CHECK-005 {status: DONE|EXCEPT, note}: 200 / 400 근거 없음 / 404 없음 / 409 이미 처리·해소 */
     @PutMapping("/api/checks/{id}")
     public ResponseEntity<Object> handle(@PathVariable long id, @RequestBody HandleRequest body) {
-        return ResponseEntity.ok(service.handle(id, body.status(), body.note()));
+        return ResponseEntity.ok(Concurrency.retry(() -> service.handle(id, body.status(), body.note())));
     }
 
     /** CHECK-006 {ids, status, note}: 200 처리·건너뜀 건수 / 400 */
     @PutMapping("/api/checks/bulk")
     public ResponseEntity<Object> handleBulk(@RequestBody BulkRequest body) {
-        return ResponseEntity.ok(service.handleBulk(body.ids(), body.status(), body.note()));
+        return ResponseEntity.ok(Concurrency.retry(() -> service.handleBulk(body.ids(), body.status(), body.note())));
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import kr.medicode.common.Concurrency;
 import kr.medicode.review.ProposalViews.CreateRequest;
 import kr.medicode.review.ProposalViews.ProposalRow;
 import kr.medicode.review.ProposalViews.RejectRequest;
@@ -53,7 +54,7 @@ public class ProposalController {
     @PostMapping("/api/proposals/{id}/approve")
     @PreAuthorize("hasAnyRole('APPROVER','ADMIN')")
     public ResponseEntity<Object> approve(@PathVariable long id) {
-        return ResponseEntity.ok(service.approve(id));
+        return ResponseEntity.ok(Concurrency.retry(() -> service.approve(id)));
     }
 
     /** REVIEW-006 반려 {reason}: 200 / 400 사유 없음 / 403 본인 제안 / 409 이미 결재 */

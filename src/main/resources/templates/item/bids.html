@@ -41,8 +41,8 @@
 
         <!-- ① 내역서 올리기 -->
         <form class="upload" th:action="@{/bids}" method="post" enctype="multipart/form-data">
-            <label>내역서 파일(xlsx)
-                <input type="file" name="file" accept=".xlsx" required>
+            <label>파일(내역서 xlsx 또는 병원 약 목록 csv)
+                <input type="file" name="file" accept=".xlsx,.csv" required>
             </label>
             <label>글 번호
                 <input type="text" name="noticeNo" inputmode="numeric" maxlength="10" placeholder="예: 11449" size="8" th:value="${draftNoticeNo}">
@@ -63,6 +63,9 @@
             <p class="note">비운 칸은 파일 이름에서 찾습니다(예: 2026-06-05_11658.xlsx → 글 번호 11658, 게시일 2026-06-05).
                 이름에 날짜가 있는 파일은 정기형 양식이면 재입찰, 수시형 양식이면 추가 공고로 봅니다.
                 2026 정기 공고(11449·11450)는 게시일 2026-04-21을 넣어 주세요. 받은 파일을 엑셀로 열어 다시 저장하지 마세요.</p>
+            <p class="note">CSV(병원 약 목록)는 첫 줄에 열 이름을 적습니다: 원내코드(필수), 보험코드, 성분명, 규격, 제형, 업체명, 입찰그룹, 퇴장방지(Y 또는 N, 비우면 N).
+                열 순서는 상관없고 모르는 열은 무시합니다. 파일 이름은 같은 규칙입니다(예: 2026-12-07_90001.csv → 글 번호 90001, 게시일 2026-12-07).
+                보험코드가 8자리면 앞에 0을 붙이고, 그 밖의 값(없음·영문 섞임 등)은 비워 둡니다. CSV도 엑셀로 열어 다시 저장하지 마세요(앞자리 0이 사라집니다).</p>
         </form>
 
         <!-- ② 공고 목록과 병합 -->

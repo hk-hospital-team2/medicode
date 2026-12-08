@@ -52,7 +52,15 @@ class HistoryTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.rows[0].detail").value("이력 시험 HIST-MARK"))
-                .andExpect(jsonPath("$.rows[0].clientIp").value("10.0.0.9"));
+                .andExpect(jsonPath("$.rows[0].clientIp").value("10.0.0.9"))
+                // /app 처리이력도 기존 화면과 같은 말로 보이게 읽기 좋은 이름을 함께 보낸다
+                .andExpect(jsonPath("$.rows[0].actionLabel").value("로그인 실패"))
+                .andExpect(jsonPath("$.rows[0].targetLabel").exists())
+                .andExpect(jsonPath("$.rows[0].detailText").value("이력 시험 HIST-MARK"));
+        // /app 처리이력의 작업 고르기: 남은 작업 종류를 화면 이름과 함께
+        mvc.perform(get("/api/audit/actions").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == 'LOGIN_FAIL')].label").value("로그인 실패"));
         // 접속 IP는 관리자만: 담당자에게는 API·화면 모두 IP가 비어 나간다
         mvc.perform(get("/api/audit").param("user", "hist-tester").param("action", "LOGIN_FAIL")
                         .with(user("staff1").roles("STAFF")))
@@ -82,6 +90,20 @@ class HistoryTests {
         assertThat(deniedCount()).isEqualTo(before + 1);
         assertThat(jdbc.queryForObject("SELECT detail FROM audit_log WHERE action = 'ACCESS_DENIED' AND target_type = 'URL'"
                 + " ORDER BY audit_id DESC LIMIT 1", String.class)).isEqualTo("GET /api/jobs");
+    }
+
+    /** 로그인 화면에 아주 긴 아이디를 넣어도 실패 기록이 남는다(12-08 보안 입력 QA: 전에는 열이 넘쳐 500) */
+    @Test
+    void longValuesAreClippedNotLost() {
+        String longId = "<img src=x onerror=alert(1)>".repeat(10);          // 270자
+        audit.recordAs(longId, "LOGIN_FAIL", "bad", "10.0.0.7");
+        var row = jdbc.queryForMap("SELECT actor_login, target_id FROM audit_log WHERE client_ip = '10.0.0.7' "
+                + "ORDER BY audit_id DESC LIMIT 1");
+        assertThat((String) row.get("actor_login")).hasSize(50).endsWith("…").startsWith("<img src=x");
+        assertThat((String) row.get("target_id")).hasSize(100).endsWith("…");
+        assertThat(AuditService.clip("가나다", 3)).isEqualTo("가나다");
+        assertThat(AuditService.clip("가나다라", 3)).isEqualTo("가나…");
+        assertThat(AuditService.clip(null, 3)).isNull();
     }
 
     @Test

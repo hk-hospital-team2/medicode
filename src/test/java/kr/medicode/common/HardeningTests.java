@@ -43,7 +43,7 @@ class HardeningTests {
         mvc.perform(formLogin("/login").user(longId).password("wrong"))
                 .andExpect(redirectedUrl("/login?error=bad"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'LOGIN_FAIL' AND actor_login = ?",
-                Integer.class, longId.substring(0, 50))).isEqualTo(1);
+                Integer.class, longId.substring(0, 49) + "…")).isEqualTo(1);   // AuditService.clip: 49자 + …
     }
 
     /** 주소 매개변수가 감사 target_id(100자)보다 길면 CSV 내보내기가 500 이었다 */

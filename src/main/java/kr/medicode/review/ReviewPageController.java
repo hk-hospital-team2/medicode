@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import kr.medicode.item.ItemViews;
+import kr.medicode.common.Concurrency;
 
 /**
  * 연결 변경 제안 폼(품목 상세 연결 탭, SCR-06)과 승인함(SCR-08, REVIEW-002).
@@ -94,7 +95,7 @@ public class ReviewPageController {
     @PreAuthorize("hasAnyRole('APPROVER','ADMIN')")
     public String approve(@PathVariable long id, @RequestParam(required = false) String status, RedirectAttributes ra) {
         try {
-            ra.addFlashAttribute("approved", service.approve(id));
+            ra.addFlashAttribute("approved", Concurrency.retry(() -> service.approve(id)));
         } catch (ProposalException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

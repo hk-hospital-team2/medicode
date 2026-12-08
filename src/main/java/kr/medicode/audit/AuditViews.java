@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /** 이력·작업 기록 화면(SCR-10)과 API에 쓰는 값 */
 public final class AuditViews {
 
@@ -61,15 +63,18 @@ public final class AuditViews {
     public record LogRow(long auditId, LocalDateTime occurredAt, String actorLogin, String actorRole, String action,
                          String targetType, String targetId, String detail, String clientIp) {
 
+        @JsonProperty   // /api/audit(/app 처리이력)에도 같은 말로 보낸다
         public String actionLabel() {
             return AuditViews.actionLabel(action);
         }
 
+        @JsonProperty
         public String roleLabel() {
             return AuditViews.roleLabel(actorRole);
         }
 
         /** 대상 종류(영문 코드) + 번호를 읽기 좋은 말로(12-07 U-08). 기록 원문은 그대로 두고 화면에서만 바꾼다. */
+        @JsonProperty
         public String targetLabel() {
             String id = targetId == null ? "" : targetId;
             if (targetType == null) {
@@ -115,6 +120,7 @@ public final class AuditViews {
          * 내용 원문을 읽기 좋게: {CHK-001=18, CHK-002=3} → CHK-001 18 · CHK-002 3,
          * ItemFilter[q=null, check=CHK-004] → check=CHK-004 (값 없는 조건은 뺌)
          */
+        @JsonProperty
         public String detailText() {
             return readable(detail);
         }

@@ -9,6 +9,11 @@ package kr.medicode.item;
 public record BidRow(int rowNo, String hospCode, String insCodeRaw, String insCode, String ingredient, String spec,
                      String form, String bidGroup, boolean exitPrevent, String candCodes, String company, String errorReason) {
 
+    /** 모든 행이 오류라 받지 않을 때, 무엇을 고칠지 알 수 있게 앞 몇 행의 원인을 함께 보여 준다(12-08 보안 입력 QA) */
+    static java.util.List<String> firstErrors(java.util.List<BidRow> rows) {
+        return rows.stream().filter(BidRow::error).limit(5).map(r -> r.rowNo() + "행: " + r.errorReason()).toList();
+    }
+
     public boolean error() {
         return errorReason != null;
     }

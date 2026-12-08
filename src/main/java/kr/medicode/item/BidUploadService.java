@@ -24,7 +24,7 @@ import kr.medicode.audit.AuditService;
 public class BidUploadService {
 
     static final Set<String> KINDS = Set.of("REGULAR", "EXIT", "REBID", "ADD");
-    private static final Pattern NO_IN_NAME = Pattern.compile("_(\\d{3,10})\\.xlsx?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NO_IN_NAME = Pattern.compile("_(\\d{3,10})\\.(xlsx?|csv)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern DATE_IN_NAME = Pattern.compile("(20\\d{2})-(\\d{2})-(\\d{2})");
     private static final int CHUNK = 500;
 
@@ -69,9 +69,10 @@ public class BidUploadService {
     @Transactional
     public BidUploadResult upload(InputStream in, String fileName, String noticeNo, LocalDate postedDate, String kind) {
         // 파일 종류부터 본다. CSV를 올리면 "글 번호를 넣어 주세요"가 먼저 나와 무엇이 틀렸는지 헷갈렸다(12-07 흐름 점검 U-17)
-        if (fileName != null && !fileName.isBlank() && !fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx")) {
+        if (fileName != null && !fileName.isBlank() && !fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx")
+                && !isCsv(fileName)) {
             throw new BidException(HttpStatus.BAD_REQUEST,
-                    "입찰품목 내역서 엑셀 파일(.xlsx)만 올릴 수 있습니다. 병원 게시판에서 받은 파일을 그대로 올려 주세요.");
+                    "입찰품목 내역서 엑셀 파일(.xlsx) 또는 병원 약 목록 CSV(.csv)만 올릴 수 있습니다. 받은 파일을 그대로 올려 주세요.");
         }
         Guess g = guess(fileName);
         String no = blank(noticeNo) ? g.noticeNo() : noticeNo.strip();
@@ -91,7 +92,7 @@ public class BidUploadService {
             throw new BidException(HttpStatus.CONFLICT, "글 번호 " + no + " 공고는 이미 올렸습니다. 같은 공고는 다시 올릴 수 없습니다.");
         }
 
-        BidSheet sheet = BidExcelReader.read(in);
+        BidSheet sheet = isCsv(fileName) ? BidCsvReader.read(in) : BidExcelReader.read(in);
         if (!sheet.problems().isEmpty()) {
             throw new BidException(HttpStatus.BAD_REQUEST, "입찰품목 내역서 양식이 맞지 않아 저장하지 않았습니다.", sheet.problems());
         }
@@ -127,6 +128,11 @@ public class BidUploadService {
 
     public List<Integer> years() {
         return mapper.years();
+    }
+
+    /** 이름이 .csv 로 끝나면 병원 약 목록 CSV, 그 밖은 입찰 내역서 엑셀로 읽는다. */
+    private static boolean isCsv(String fileName) {
+        return fileName != null && fileName.strip().toLowerCase().endsWith(".csv");
     }
 
     private static boolean blank(String v) {

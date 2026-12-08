@@ -14,7 +14,8 @@
 </header>
 <main class="content" style="max-width: 44rem;">
     <h1>요청을 처리할 수 없습니다</h1>
-    <p>이 주소는 화면에서 버튼을 눌러야 쓰는 주소이거나, 보낸 값이 맞지 않습니다. 이전 화면으로 돌아가 다시 해 주세요.</p>
+    <p th:if="${!#strings.isEmpty(message)}" th:text="${message}">다른 사람이 같은 자료를 먼저 바꿨습니다.</p>
+    <p th:if="${#strings.isEmpty(message)}">이 주소는 화면에서 버튼을 눌러야 쓰는 주소이거나, 보낸 값이 맞지 않습니다. 이전 화면으로 돌아가 다시 해 주세요.</p>
     <p class="muted" th:if="${path != null}">주소 <span class="code" th:text="${path}">/approvals</span>
         · 상태 <span class="code" th:text="${status}">400</span></p>
     <p><a th:href="@{/}">대시보드로 가기</a> · <a href="javascript:history.back()">이전 화면으로</a></p>
