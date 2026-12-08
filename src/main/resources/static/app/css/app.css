@@ -185,7 +185,7 @@ table.fm th,table.fm td{height:29px}
 .tag.demo{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid #B58900;background:#FFF6D6;color:#7A5A00;font-size:11px;line-height:16px;font-weight:normal}
 
 /* 12-08 실무 UX: 오늘 할 일 띠, 점검대상 한꺼번에 처리 */
-.todo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:3px}
+.todo{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:7px 10px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:3px}
 .todo>b{color:var(--navy);font-size:13px;margin-right:6px}
 .todo .none{color:#6B7B8F}
 button.b.sm.red{color:var(--red);border-color:#E3A9A5;background:#FFF5F4;font-weight:bold}
