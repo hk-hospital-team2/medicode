@@ -181,3 +181,5 @@ table.fm th,table.fm td{height:29px}
 .mdi-links::before{content:'기존 화면';color:#555;font-size:12px;margin-right:4px}
 .mdi-links a{padding:3px 10px;border:1px dashed #8A8A8A;background:#F7F7F7;color:#1F4E8C;text-decoration:none;font-size:12px;white-space:nowrap}
 .mdi-links a:hover,.mdi-links a:focus-visible{background:#E4EEF9;text-decoration:underline}
+/* 시연용 가짜 데이터 표시(MDC-028) */
+.tag.demo{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid #B58900;background:#FFF6D6;color:#7A5A00;font-size:11px;line-height:16px;font-weight:normal}

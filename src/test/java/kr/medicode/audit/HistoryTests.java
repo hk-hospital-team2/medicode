@@ -57,6 +57,10 @@ class HistoryTests {
                 .andExpect(jsonPath("$.rows[0].actionLabel").value("로그인 실패"))
                 .andExpect(jsonPath("$.rows[0].targetLabel").exists())
                 .andExpect(jsonPath("$.rows[0].detailText").value("이력 시험 HIST-MARK"));
+        // /app 처리이력의 작업 고르기: 남은 작업 종류를 화면 이름과 함께
+        mvc.perform(get("/api/audit/actions").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == 'LOGIN_FAIL')].label").value("로그인 실패"));
 
         // 기간 밖이면 안 나온다. 끝일이 시작일보다 앞이어도 바꿔서 본다
         LocalDate today = LocalDate.now();

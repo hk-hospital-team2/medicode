@@ -57,7 +57,8 @@ class SettingsTests {
                 .andExpect(jsonPath("$.value").value(3));
         mvc.perform(put("/api/settings").with(csrf()).with(user("admin1").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"login.max_fail\",\"value\":\"99\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("3")));     // /app 에 사유가 보이게(허용 범위)
         mvc.perform(put("/api/settings").with(csrf()).with(user("admin1").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"mfds.cron\",\"value\":\"1\"}"))
                 .andExpect(status().isBadRequest());

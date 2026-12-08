@@ -9,7 +9,18 @@ const LINK={PRODUCT:'① 제품코드',REP:'②-1 대표코드',PACK_OK:'②-2 �
 const linkLabel=m=>m?(LINK[m]||m):'연결 전';
 const ST={OPEN:'미처리',DONE:'조치완료',EXCEPT:'정상(예외)'};
 const RUN={NEW:'신규',KEEP:'유지',REOPEN:'재발',RESOLVED:'해소'};
-const KV={code:'보험코드',transferEndDate:'양도양수 종료일',noticeNo:'공고번호',noticeDate:'공고일',oldCompany:'이전 업체',successor:'후속 코드',successorCount:'후속 코드 수',newCode:'새 코드',otherCandidates:'다른 후보'};
+const KV={code:'보험코드',cancelDate:'취소일',productName:'제품명',company:'업체',transferEndDate:'양도양수 종료일',noticeNo:'공고번호',noticeDate:'공고일',oldCompany:'이전 업체',
+  successor:'후속 제품',successorCount:'후속 제품 수',newCode:'새 보험코드',newCodeBasis:'새 코드 근거',otherCandidates:'다른 후보',specialClass:'특수관리',packs:'포장',
+  officialSpec:'공식 규격',hospSpec:'병원 규격',notices:'공고',note:'메모',members:'같은 코드 원내코드',latestDate:'최근 공고일',count:'개수',compared:'비교',codes:'코드',
+  changes:'바뀐 내역',bidGroup:'입찰그룹',basisNote:'근거 설명',reason:'사유',noticeId:'공지 번호',kind:'구분',itemSeq:'품목기준코드',date:'날짜',basis:'근거',
+  stdCode:'표준코드',productCode:'제품코드',spec:'규격'};
+const KV_HIDE=new Set(['prefix8','score','specMatch','candMatch']);   // 계산에만 쓰는 값(화면에는 안 보임)
+const BASIS={PRODUCT:'후속 제품의 제품코드',BID:'입찰 후보 코드(앞 8자리 같음)',CHECK:'새 보험코드 확인 필요'};
+/* 심평원 제품명의 '&nbsp;' 같은 표기를 글자로(기존 화면 TextFormat 과 같게). 결과는 다시 esc() 해서 쓴다 */
+const nm=s=>{if(s==null)return '';s=String(s);if(s.indexOf('&')<0)return s;const t=document.createElement('textarea');t.innerHTML=s;return t.value.replace(/\u00a0/g,' ')};
+const DEMO_TAG=' <span class="tag demo" title="시연용 가짜 데이터(MDC-028)">시연용 데이터</span>';
+const JOBKIND={STD_LOAD:'표준코드 적재',CHECK_RUN:'점검 실행',MFDS_FETCH:'식약처 수집'};
+const VST={COMPLETED:'완료',STARTING:'적재 중',STARTED:'적재 중',STOPPING:'멈추는 중',STOPPED:'중단됨',FAILED:'실패',ABANDONED:'중단됨'};
 let IS_ADMIN=false,CAN_PROPOSE=false,ME=null,VERS=[],STD=null,RULES=[],OPEN=0,PAGE=1,PAGES=1,LPAGE=1,LPAGES=1,cur='home';
 
 /* 서버 호출: 로그인이 풀렸으면 로그인 화면으로 */
@@ -127,9 +138,9 @@ async function drawItems(){
     $('#i-cnt').textContent=fmt(d.total);$('#i-page').textContent=PAGE+' / '+PAGES;
     $('#i-prev').disabled=PAGE<=1;$('#i-next').disabled=PAGE>=PAGES;
     grid($('#g-items'),[
-      {t:'원내코드',w:100,v:r=>r.hospCode},{t:'성분명·제품명',w:280,v:r=>r.ingredient},{t:'규격',w:120,v:r=>r.spec},
+      {t:'원내코드',w:100,v:r=>r.hospCode},{t:'성분명·제품명',w:280,v:r=>r.ingredient,h:r=>esc(r.ingredient)+(r.demo?DEMO_TAG:'')},{t:'규격',w:120,v:r=>r.spec},
       {t:'입찰그룹',w:100,v:r=>r.bidGroup},{t:'퇴장',w:44,a:'c',v:r=>r.exitPrevent?'Y':''},{t:'보험코드',w:96,a:'c',v:r=>r.insCode},
-      {t:'공식 제품명',w:260,v:r=>r.productName||''},{t:'연결방식',w:110,v:r=>linkLabel(r.linkMethod)},
+      {t:'공식 제품명',w:260,v:r=>nm(r.productName)},{t:'연결방식',w:110,v:r=>linkLabel(r.linkMethod)},
       {t:'검토 대상 규칙',w:190,v:r=>(r.checks||'').replace(/,/g,', '),cls:()=>'red'}
     ],d.rows,{key:r=>r.itemId,start:(PAGE-1)*d.size,sel:r=>openDetail(r.itemId),empty:'조건에 맞는 약품이 없습니다.'});
     clearDetail('#g-items');
@@ -152,8 +163,19 @@ const TABS_ITEMS=[['std','공식 코드'],['chk','점검'],['notice','공고 이
 const TABS_REVIEW=[['handle','처리'],['why','점검 근거'],['std','공식 코드'],['notice','공고 이력'],['propose','연결 변경 제안']];
 const TABS_PROP=[['check','승인 전 확인'],['new','새 코드 공식 행'],['old','지금 코드 공식 행']];
 const tbl=(cols,rows,empty)=>rows&&rows.length?`<div class="grid" style="flex:1"><table><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+cols.map(c=>`<td class="${c[2]||''}">${esc(c[1](r))}</td>`).join('')+'</tr>').join('')}</tbody></table></div>`:`<div style="color:#6B7B8F;padding:12px">${empty}</div>`;
-const kvTable=o=>{const rows=Object.entries(o||{}).filter(([k,v])=>v!==null&&v!==''&&!(Array.isArray(v)&&!v.length));
-  return rows.length?`<table class="fm">${rows.map(([k,v])=>`<tr><th style="width:36%">${esc(KV[k]||k)}</th><td>${esc(typeof v==='object'?JSON.stringify(v):v)}</td></tr>`).join('')}</table>`:'<div style="color:#6B7B8F;padding:12px">표시할 근거가 없습니다.</div>'};
+const fv=(k,v)=>{   // 근거 값 하나를 말로
+  if(v==null||v==='')return '';
+  if(k==='newCodeBasis')return BASIS[v]||v;
+  if(typeof v==='boolean')return v?'예':'아니오';
+  if(Array.isArray(v))return v.map(x=>fv('',x)).filter(Boolean).join(', ');
+  if(typeof v==='object'){
+    if(v.productName!=null)return nm(v.productName)+(v.company?' ('+v.company+')':'')+(v.productCode?' · 제품코드 '+v.productCode:'')+(v.stdCode?' · 표준코드 '+v.stdCode:'');
+    return Object.entries(v).filter(([kk,vv])=>!KV_HIDE.has(kk)&&vv!=null&&vv!=='').map(([kk,vv])=>(KV[kk]||kk)+' '+fv(kk,vv)).join(' · ');
+  }
+  return k==='productName'?nm(v):String(v);
+};
+const kvTable=o=>{const rows=Object.entries(o||{}).filter(([k,v])=>!KV_HIDE.has(k)&&v!==null&&v!==''&&!(Array.isArray(v)&&!v.length));
+  return rows.length?`<table class="fm">${rows.map(([k,v])=>`<tr><th style="width:36%">${esc(KV[k]||k)}</th><td>${esc(fv(k,v))}</td></tr>`).join('')}</table>`:'<div style="color:#6B7B8F;padding:12px">표시할 근거가 없습니다.</div>'};
 function renderDetail(){
   if(DET.mode==='prop')return renderProp();
   if(DET.mode==='std')return renderStdDetail();
@@ -167,7 +189,7 @@ function renderDetail(){
   const i=d.item;
   $('#d-ver').textContent=d.baseDate+' 판 기준';
   $('#d-form').innerHTML=COLS4+fmRows([
-    ['원내코드',{v:i.hospCode,a:'c'},'입찰그룹',{v:i.bidGroup||'',a:'c'}],
+    ['원내코드',{v:i.hospCode,a:'c',h:esc(i.hospCode)+(i.demo?DEMO_TAG:'')},'입찰그룹',{v:i.bidGroup||'',a:'c'}],
     ['성분명·제품명',{v:i.ingredient},'규격',{v:i.spec||''}],
     ['현재 보험코드',{v:i.insCode||'',a:'c'},'공고 보험코드',{v:i.hospInsCode||'',a:'c'}],
     ['제형',{v:i.form||'',a:'c'},'업체',{v:i.company||''}],
@@ -175,9 +197,9 @@ function renderDetail(){
     ['최초 공고',{v:(i.firstNoticeNo||'')+' '+(i.firstNoticeDate||''),a:'c'},'후보 보험코드',{v:(i.candCodes||'').replace(/,/g,', ')}]
   ]);
   const B={
-    std:()=>tbl([['표준코드',r=>r.stdCode,'c'],['제품명',r=>r.productName],['업체',r=>r.company],['규격',r=>r.spec],['취소일',r=>r.cancelDate||'','c'],['양도양수 종료',r=>r.transferEndDate||'','c']],d.std,'연결된 공식 코드가 없습니다.'),
+    std:()=>tbl([['표준코드',r=>r.stdCode,'c'],['제품명',r=>nm(r.productName)],['업체',r=>r.company],['규격',r=>r.spec],['취소일',r=>r.cancelDate||'','c'],['양도양수 종료',r=>r.transferEndDate||'','c']],d.std,'연결된 공식 코드가 없습니다.'),
     chk:()=>tbl([['규칙',r=>r.ruleId,'c'],['점검항목',r=>r.ruleName],['처리 상태',r=>ST[r.status]||r.status,'c'],['우선',r=>r.priorityFlag==='URGENT'?'우선 검토':'','c']],d.checks,'이 약품에 걸린 검토 대상이 없습니다.'),
-    notice:()=>tbl([['공고번호',r=>r.noticeNo,'c'],['공고일',r=>r.postedDate,'c'],['구분',r=>r.kind,'c'],['행',r=>r.rowNo,'r'],['공고 보험코드',r=>r.insCodeRaw||'','c'],['업체',r=>r.company||'']],d.notices,'공고 이력이 없습니다.'),
+    notice:()=>tbl([['공고번호',r=>r.noticeNo,'c'],['공고일',r=>r.postedDate,'c'],['구분',r=>KIND[r.kind]||r.kind,'c'],['행',r=>r.rowNo,'r'],['공고 보험코드',r=>r.insCodeRaw||'','c'],['업체',r=>r.company||'']],d.notices,'공고 이력이 없습니다.'),
     link:()=>{const l=d.currentLink,p=d.pastLinks||[];
       return tbl([['구분',r=>r.k,'c'],['연결 방식',r=>linkLabel(r.linkMethod)],['보험코드',r=>r.insCode||'','c'],['기준판',r=>r.baseDate||'','c'],['만든 시각',r=>dt(r.createdAt),'c']],
         [...(l?[Object.assign({k:'현재'},l)]:[]),...p.map(x=>Object.assign({k:'이전'},x))],'연결 기록이 없습니다.')},
@@ -187,10 +209,10 @@ function renderDetail(){
       const done=r.status!=='OPEN';
       return `<table class="fm"><tr><th style="width:28%">점검항목</th><td>${esc(r.ruleId)} · 단계 ${esc(RUN[r.runState]||r.runState)}${r.priorityFlag==='URGENT'?' · <span class="red">우선 검토</span>':''}</td></tr>
         <tr><th>처리 상태</th><td>${esc(ST[r.status]||r.status)}${done?' · '+esc(r.handledByName||'')+' '+esc(dt(r.handledAt)):''}</td></tr>
-        ${done?`<tr><th>근거 메모</th><td>${esc(r.note||'')}</td></tr>`:
+        ${done?`<tr><th>근거 메모</th><td>${esc(r.note||'')}</td></tr>`:!CAN_PROPOSE?`<tr><th>처리</th><td style="color:#6B7B8F">처리는 담당자·관리자가 합니다.</td></tr>`:
         `<tr><th>처리</th><td class="ed"><select id="h-st"><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></td></tr>
          <tr><th>근거 메모</th><td class="ed"><input id="h-note" type="text" maxlength="500" style="width:100%" placeholder="근거를 꼭 적어 주세요."></td></tr>`}</table>
-        ${done?'':'<div class="btns" style="margin-top:6px"><button class="b" id="h-save">처리 저장</button></div>'}`}
+        ${done||!CAN_PROPOSE?'':'<div class="btns" style="margin-top:6px"><button class="b" id="h-save">처리 저장</button></div>'}`}
   };
   $('#d-body').innerHTML=B[DET.tab]();
   const sv=$('#h-save');if(sv)sv.onclick=saveHandle;
@@ -212,10 +234,12 @@ async function drawStd(){
     SPAGE=d.page;SPAGES=Math.max(1,Math.ceil(d.total/d.size));
     $('#sd-cnt').textContent=fmt(d.total);$('#sd-page').textContent=SPAGE+' / '+SPAGES;
     $('#sd-prev').disabled=SPAGE<=1;$('#sd-next').disabled=SPAGE>=SPAGES;
-    const note=!d.version?'적재된 표준코드 판이 없습니다.':d.hint?d.hint:!q?'검색어를 넣고 검색을 누르세요(제품명·성분명·표준코드·보험코드).':'조건에 맞는 표준코드가 없습니다.';
+    const note=!d.version?'적재된 표준코드 판이 없습니다.':d.hint?d.hint:!q?'검색어를 넣고 검색을 누르세요(제품명·성분명·표준코드·보험코드).'
+      :/[A-Za-z]{3,}/.test(q)?'조건에 맞는 표준코드가 없습니다. 심평원 표준코드에는 영문 성분명이 없습니다. 한글 성분명(예: Filgrastim → 필그라스팀)이나 제품명·보험코드로 찾아 보세요.'   // U-16
+      :'조건에 맞는 표준코드가 없습니다.';
     grid($('#g-std'),[
       {t:'표준코드',w:130,a:'c',v:r=>r.stdCode},{t:'보험코드',w:96,a:'c',v:r=>r.std9},{t:'제품코드',w:96,a:'c',v:r=>r.productCode||''},
-      {t:'제품명',w:380,v:r=>r.productName},{t:'업체',w:160,v:r=>r.company||''},{t:'규격',w:110,v:r=>r.spec||''},
+      {t:'제품명',w:380,v:r=>nm(r.productName)},{t:'업체',w:160,v:r=>r.company||''},{t:'규격',w:110,v:r=>r.spec||''},
       {t:'취소일',w:90,a:'c',v:r=>r.cancelDate||''},{t:'양도양수 종료',w:100,a:'c',v:r=>r.transferEndDate||''}
     ],d.rows||[],{key:r=>r.stdId,start:(SPAGE-1)*d.size,rowCls:r=>r.cancelDate||r.transferEndDate?'ref':'',sel:r=>openStd(r.stdId),empty:note});
     clearDetail('#g-std');
@@ -243,7 +267,7 @@ function renderStdDetail(){
   $('#d-form').innerHTML=COLS4+fmRows([
     ['표준코드',{v:d.stdCode,a:'c'},'대표코드',{v:d.repCode||'',a:'c'}],
     ['보험코드(9자리)',{v:d.std9,a:'c'},'제품코드',{v:d.productCode||'',a:'c'}],
-    ['제품명',{v:d.productName},'업체',{v:d.company||''}],
+    ['제품명',{v:nm(d.productName)},'업체',{v:d.company||''}],
     ['규격',{v:d.spec||''},'품목기준코드',{v:d.itemSeq||'',a:'c'}],
     ['특수관리',{v:d.specialClass||'',a:'c'},'취소일',{v:d.cancelDate||'',a:'c'}],
     ['양도양수 종료',{v:d.transferEndDate||'',a:'c'},'사용',{v:d.cancelDate||d.transferEndDate?'종료':'사용 중',a:'c'}]
@@ -266,7 +290,7 @@ async function drawReview(){
     if(q)rows=rows.filter(x=>(x.row.hospCode+' '+x.row.ingredient).toLowerCase().includes(q));
     $('#r-cnt').textContent=fmt(rows.length);
     grid($('#g-review'),[
-      {t:'원내코드',w:100,v:x=>x.row.hospCode},{t:'성분명·제품명',w:280,v:x=>x.row.ingredient},{t:'규격',w:110,v:x=>x.row.spec||''},
+      {t:'원내코드',w:100,v:x=>x.row.hospCode},{t:'성분명·제품명',w:280,v:x=>x.row.ingredient,h:x=>esc(x.row.ingredient)+(x.row.demo?DEMO_TAG:'')},{t:'규격',w:110,v:x=>x.row.spec||''},
       {t:'입찰그룹',w:90,v:x=>x.row.bidGroup||''},{t:'우선',w:70,a:'c',v:x=>x.row.priorityFlag==='URGENT'?'우선검토':'',cls:x=>x.row.priorityFlag==='URGENT'?'red':''},
       {t:'처리상태',w:90,a:'c',v:x=>ST[x.row.status]||x.row.status,cls:x=>x.row.status==='OPEN'?'red':''},
       {t:'단계',w:60,a:'c',v:x=>RUN[x.row.runState]||x.row.runState},{t:'근거',w:300,v:x=>(x.row.causeValue||'').replace(/\|/g,' · ')}
@@ -287,6 +311,15 @@ function proposeBox(){
 }
 async function wirePropose(){
   const id=DET.id;
+  // 점검 근거에 새 보험코드가 있으면(CHK-004 후속 제품 등) 미리 채운다. 기존 화면과 같게(12-07 흐름 점검 U-01)
+  const ev=DET.mode==='review'&&DET.res?DET.res.detail:null;
+  if(ev&&/^\d{9}$/.test(ev.newCode||'')&&!$('#pr-code').value){
+    const sx=ev.successor;
+    $('#pr-code').value=ev.newCode;
+    $('#pr-why').value=DET.res.row.ruleId+(ev.transferEndDate?' 양도양수 종료('+ev.transferEndDate+')':'')
+      +(sx?', 후속 제품 '+nm(sx.productName)+'('+(sx.company||'')+')':'')+(ev.newCodeBasis==='PRODUCT'?'의 제품코드':ev.newCodeBasis==='BID'?', 입찰 후보 코드(앞 8자리 같음)':'');
+    sbmsg('점검 근거의 새 보험코드를 채웠습니다. 확인하고 [제안]을 누르세요.');
+  }
   $('#pr-go').onclick=async()=>{
     const code=$('#pr-code').value.trim(),reason=$('#pr-why').value.trim();
     if(!/^\d{9}$/.test(code)){msg('새 보험코드는 9자리 숫자입니다.');return}
@@ -298,7 +331,7 @@ async function wirePropose(){
     const c=await api('/api/items/'+id+'/candidates');
     if(DET.id!==id||!$('#pr-cand'))return;
     $('#pr-cand').innerHTML=c.candidates&&c.candidates.length?`<div style="margin-bottom:3px">후보(점수 높은 순). 줄을 누르면 새 보험코드에 채워집니다. 찾은 성분명: ${esc((c.terms||[]).join(', '))}</div>`+
-      `<div class="grid" style="height:160px"><table style="width:100%;table-layout:fixed"><colgroup><col style="width:100px"><col><col style="width:150px"><col style="width:60px"><col style="width:90px"></colgroup><thead><tr><th>코드</th><th>제품명</th><th>업체</th><th>점수</th><th>판단</th></tr></thead><tbody>${c.candidates.map(x=>`<tr data-code="${esc(x.code)}"${x.score<65?' style="color:#777"':''}><td class="c">${esc(x.code)}</td><td>${esc(x.productName)}</td><td>${esc(x.company)}</td><td class="r">${x.score}</td><td class="c" title="90점 이상 유력, 65점 이상 참고, 그 아래는 이름만 비슷해 직접 확인">${esc(x.strength||'')}</td></tr>`).join('')}</tbody></table></div>`:'후보가 없습니다.';
+      `<div class="grid" style="height:160px"><table style="width:100%;table-layout:fixed"><colgroup><col style="width:100px"><col><col style="width:150px"><col style="width:60px"><col style="width:90px"></colgroup><thead><tr><th>코드</th><th>제품명</th><th>업체</th><th>점수</th><th>판단</th></tr></thead><tbody>${c.candidates.map(x=>`<tr data-code="${esc(x.code)}"${x.score<65?' style="color:#777"':''}><td class="c">${esc(x.code)}</td><td>${esc(nm(x.productName))}</td><td>${esc(x.company)}</td><td class="r">${x.score}</td><td class="c" title="90점 이상 유력, 65점 이상 참고, 그 아래는 이름만 비슷해 직접 확인">${esc(x.strength||'')}</td></tr>`).join('')}</tbody></table></div>`:'후보가 없습니다.';
     $$('#pr-cand tr[data-code]').forEach(tr=>tr.onclick=()=>{$('#pr-code').value=tr.dataset.code});
   }catch(e){if($('#pr-cand'))$('#pr-cand').textContent='이 품목은 후보 추천 대상이 아닙니다(이미 연결돼 있습니다). 새 보험코드를 직접 적어 제안하세요.'}
 }
@@ -313,7 +346,7 @@ async function drawProp(){
     if(q)rows=rows.filter(x=>(x.hospCode+' '+x.ingredient).toLowerCase().includes(q));
     $('#p-cnt').textContent=fmt(rows.length);
     grid($('#g-prop'),[
-      {t:'번호',w:60,a:'c',v:x=>x.proposalId},{t:'원내코드',w:100,v:x=>x.hospCode},{t:'성분명·제품명',w:260,v:x=>x.ingredient},
+      {t:'번호',w:60,a:'c',v:x=>x.proposalId},{t:'원내코드',w:100,v:x=>x.hospCode},{t:'성분명·제품명',w:260,v:x=>x.ingredient,h:x=>esc(x.ingredient)+(x.demo?DEMO_TAG:'')},
       {t:'이전 코드',w:90,a:'c',v:x=>x.oldInsCode||''},{t:'새 코드',w:90,a:'c',v:x=>x.newInsCode},{t:'상태',w:80,a:'c',v:x=>PST[x.status]||x.status,cls:x=>x.status==='PENDING'?'red':''},
       {t:'제안자',w:90,v:x=>x.proposedByName||x.proposedByLogin||''},{t:'제안 시각',w:140,a:'c',v:x=>dt(x.proposedAt)},{t:'사유',w:300,v:x=>x.reason||''}
     ],rows,{key:x=>x.proposalId,sel:x=>openProp(x.proposalId),empty:'해당하는 제안이 없습니다.'});
@@ -346,7 +379,7 @@ function renderProp(){
     ['결재자',{v:p.decidedByName||'-'},'결재 시각',{v:dt(p.decidedAt)||'-',a:'c'}],
     ['사유',{v:p.reason||''},'반려 사유',{v:p.rejectReason||'-'}]
   ]);
-  const stdCols=[['표준코드',r=>r.stdCode,'c'],['제품명',r=>r.productName],['업체',r=>r.company],['규격',r=>r.spec],['취소일',r=>r.cancelDate||'','c'],['양도양수 종료',r=>r.transferEndDate||'','c']];
+  const stdCols=[['표준코드',r=>r.stdCode,'c'],['제품명',r=>nm(r.productName)],['업체',r=>r.company],['규격',r=>r.spec],['취소일',r=>r.cancelDate||'','c'],['양도양수 종료',r=>r.transferEndDate||'','c']];
   const B={
     check:()=>{
       const pc=d.precheck;
@@ -460,7 +493,7 @@ async function drawMfds(){
   $('#x-sum').textContent=(mf.enabled?'':'인증 키가 없어 수집이 꺼져 있습니다. ')+'해소되지 않은 걸린 원내 품목만 보입니다. 처리는 점검대상 관리에서 점검항목 EXT-001·EXT-002를 고르세요.'+fail;
   $('#x-title').textContent='식약처 공지에 걸린 원내 품목';$('#x-cnt').textContent=fmt(rows.length);
   grid($('#g-ext'),[
-    {t:'구분',w:110,v:r=>r.kind},{t:'원내코드',w:100,v:r=>r.x.row.hospCode},{t:'성분명·제품명',w:300,v:r=>r.x.row.ingredient},
+    {t:'구분',w:110,v:r=>r.kind},{t:'원내코드',w:100,v:r=>r.x.row.hospCode},{t:'성분명·제품명',w:300,v:r=>r.x.row.ingredient,h:r=>esc(r.x.row.ingredient)+(r.x.row.demo?DEMO_TAG:'')},
     {t:'규격',w:110,v:r=>r.x.row.spec||''},{t:'우선',w:70,a:'c',v:r=>r.x.row.priorityFlag==='URGENT'?'우선검토':'',cls:r=>r.x.row.priorityFlag==='URGENT'?'red':''},
     {t:'처리상태',w:90,a:'c',v:r=>ST[r.x.row.status]||r.x.row.status,cls:r=>r.x.row.status==='OPEN'?'red':''},
     {t:'단계',w:60,a:'c',v:r=>RUN[r.x.row.runState]||r.x.row.runState},{t:'근거',w:380,v:r=>(r.x.row.causeValue||'').replace(/\|/g,' · ')}
@@ -525,10 +558,11 @@ async function drawLog(){
       const rows=await api('/api/jobs');$('#l-cnt').textContent=fmt(rows.length);$('#l-page').textContent='1';
       grid($('#g-log'),[
         {t:'시작',w:140,a:'c',v:r=>dt(r.startedAt)},{t:'종료',w:140,a:'c',v:r=>dt(r.finishedAt)},
-        {t:'구분',w:110,v:r=>r.kind},{t:'내용',w:330,v:r=>r.detail||''},{t:'결과',w:60,a:'c',v:r=>r.ok?'성공':'실패',cls:r=>r.ok?'':'red'},
+        {t:'구분',w:110,v:r=>JOBKIND[r.kind]||r.kind},{t:'내용',w:330,v:r=>r.detail||''},{t:'결과',w:60,a:'c',v:r=>r.ok?'성공':'실패',cls:r=>r.ok?'':'red'},
         {t:'요약',w:260,v:r=>r.summary||''},{t:'실행자',w:90,v:r=>r.actor||'자동'}],rows,{empty:'작업 기록이 없습니다.'});
     }else{
       const p=new URLSearchParams({page:LPAGE});
+      const as=$('#l-act');if(as.options.length<2){try{const acts=await api('/api/audit/actions');as.insertAdjacentHTML('beforeend',acts.map(a=>`<option value="${esc(a.code)}">${esc(a.label)}</option>`).join(''))}catch(e){}}
       [['user','#l-who'],['action','#l-act'],['from','#l-from'],['to','#l-to']].forEach(([k,id])=>{const v=$(id).value.trim();if(v)p.set(k,v)});
       const d=await api('/api/audit?'+p);LPAGE=d.page;LPAGES=Math.max(1,Math.ceil(d.total/d.size));
       $('#l-cnt').textContent=fmt(d.total);$('#l-page').textContent=LPAGE+' / '+LPAGES;
@@ -540,8 +574,8 @@ async function drawLog(){
     }
   }catch(e){msg(e.message)}
 }
-['l-kind','l-from','l-to'].forEach(id=>$('#'+id).addEventListener('change',()=>{LPAGE=1;drawLog()}));
-['l-who','l-act'].forEach(id=>$('#'+id).addEventListener('keydown',e=>{if(e.key==='Enter'){LPAGE=1;drawLog()}}));
+['l-kind','l-act','l-from','l-to'].forEach(id=>$('#'+id).addEventListener('change',()=>{LPAGE=1;drawLog()}));
+['l-who'].forEach(id=>$('#'+id).addEventListener('keydown',e=>{if(e.key==='Enter'){LPAGE=1;drawLog()}}));
 $('#l-prev').onclick=()=>{if(LPAGE>1){LPAGE--;drawLog()}};
 $('#l-next').onclick=()=>{if(LPAGE<LPAGES){LPAGE++;drawLog()}};
 
@@ -552,7 +586,7 @@ async function drawBase(){
     grid($('#g-base'),[
       {t:'기준일',w:100,a:'c',v:v=>v.baseDate},{t:'파일',w:200,v:v=>v.fileName||''},{t:'행수',w:90,a:'r',v:v=>fmt(v.rowCount)},{t:'건너뜀',w:70,a:'r',v:v=>fmt(v.skippedCount)},
       {t:'현재판',w:70,a:'c',v:v=>v.current?'현재':'',cls:v=>v.current?'st-done':''},{t:'적재 시각',w:140,a:'c',v:v=>dt(v.loadedAt)},
-      {t:'적재자',w:90,v:v=>v.loadedBy||''},{t:'상태',w:90,a:'c',v:v=>v.jobStatus||''},
+      {t:'적재자',w:90,v:v=>v.loadedBy||''},{t:'상태',w:90,a:'c',v:v=>v.jobStatus?(VST[v.jobStatus]||v.jobStatus):'작업 기록 없음'},
       {t:'관리',w:110,a:'c',v:v=>'',h:v=>v.current||v.jobStatus!=='COMPLETED'?'':`<button class="b sm" data-cur="${v.versionId}">현재판으로</button>`}
     ],VERS,{empty:'적재된 표준코드 판이 없습니다.'});
   }catch(e){msg(e.message)}
@@ -573,7 +607,7 @@ $('#b-up').onclick=async()=>{
 /* 설정·계정 */
 const mfdsRows=mf=>mf?cols4(210)+fmRows([
       ['수집',{v:mf.enabled?'켜짐':'꺼짐(인증 키 없음)',a:'c'},'수집 일정',{v:mf.schedule||'',a:'c'}],
-      ['마지막 성공',{v:mf.lastSuccess?dt(mf.lastSuccess.fetchedAt||mf.lastSuccess):'없음',a:'c'},'마지막 시도',{v:mf.lastFetch?dt(mf.lastFetch.fetchedAt||mf.lastFetch):'없음',a:'c'}],
+      ['마지막 성공',{v:mf.lastSuccess?dt(mf.lastSuccess.finishedAt||mf.lastSuccess.startedAt):'없음',a:'c'},'마지막 시도',{v:mf.lastFetch?dt(mf.lastFetch.finishedAt||mf.lastFetch.startedAt)+(mf.lastFetch.success?' · 성공':' · 실패'):'없음',a:'c'}],
       ['공급중단 공지',{v:fmt(mf.supplyCount),a:'r'},'회수·판매중지 공지',{v:fmt(mf.recallCount),a:'r'}],
       ['걸린 원내 품목(공급중단)',{v:fmt(mf.supplyItems),a:'r'},'걸린 원내 품목(회수)',{v:fmt(mf.recallItems),a:'r'}]
     ]):'<tr><td>식약처 수집 상태를 불러오지 못했습니다.</td></tr>';
