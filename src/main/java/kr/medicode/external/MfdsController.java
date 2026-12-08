@@ -31,11 +31,7 @@ public class MfdsController {
         if (!service.enabled()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error("공공데이터포털 인증 키가 없어 식약처 수집이 꺼져 있습니다."));
         }
-        try {
-            return ResponseEntity.ok(service.collect("MANUAL", auth == null ? null : auth.getName()));
-        } catch (MfdsException e) {
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(error(e.getMessage()));
-        }
+        return ResponseEntity.ok(service.collect("MANUAL", auth == null ? null : auth.getName()));
     }
 
     /** EXT-005: 켜짐 여부, 수집 시각, 마지막 성공·마지막 시도, 저장된 공지 수, 걸린 원내 품목 수 */

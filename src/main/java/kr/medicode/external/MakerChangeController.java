@@ -1,9 +1,7 @@
 package kr.medicode.external;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,14 +28,7 @@ public class MakerChangeController {
     @PostMapping("/api/maker-changes")
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public ResponseEntity<Object> upload(@RequestParam("file") MultipartFile file) throws IOException {
-        try {
-            return ResponseEntity.status(HttpStatus.CREATED).body(service.upload(file.getInputStream(), file.getOriginalFilename()));
-        } catch (MakerChangeException e) {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("message", e.getMessage());
-            body.put("problems", e.problems());
-            return ResponseEntity.status(e.status()).body(body);
-        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.upload(file.getInputStream(), file.getOriginalFilename()));
     }
 
     /** EXT-003 판정 목록(file 로 한 파일만) */

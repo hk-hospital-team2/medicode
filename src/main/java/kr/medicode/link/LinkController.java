@@ -1,6 +1,5 @@
 package kr.medicode.link;
 
-import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,11 +30,7 @@ public class LinkController {
     @PostMapping("/api/link/auto")
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public ResponseEntity<Object> run() {
-        try {
-            return ResponseEntity.ok(service.run(null));
-        } catch (LinkException e) {
-            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
-        }
+        return ResponseEntity.ok(service.run(null));
     }
 
     /** LINK-003 연결 현황(방식별 품목 수) */
