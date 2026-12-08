@@ -136,6 +136,8 @@
             <input type="hidden" name="filterStatus" th:value="${status}">
             <input type="hidden" name="urgent" th:if="${urgent}" value="true">
             <input type="hidden" name="all" th:if="${all}" value="true">
+            <input type="hidden" name="oldest" th:if="${oldest}" value="true">
+            <input type="hidden" name="page" th:value="${result.page}">
             <table class="grid">
                 <thead>
                 <tr>

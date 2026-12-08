@@ -174,7 +174,7 @@
                             <p class="note">심평원 약가기준정보 <span th:text="${#temporals.format(pay.checkedAt, 'MM-dd HH:mm')}">시각</span> 조회<th:block th:if="${pay.cached}"> (10분 안에 받은 결과 다시 씀)</th:block></p>
                         </th:block>
                         <p th:unless="${pay != null and pay.itemId == h.itemId}">
-                            <a class="btn small" th:href="@{/items/{id}/reimbursement(id=${h.itemId})}">급여 여부 조회</a>
+                            <a class="btn small" th:href="@{/items/{id}/reimbursement(id=${h.itemId}, ret=${f.url(result.page, h.itemId, null)})}">급여 여부 조회</a>
                             <span class="note">심평원 약가 목록에서 이 품목의 보험코드 하나만 찾아 봅니다.</span>
                         </p>
 
@@ -261,6 +261,7 @@
                             <form th:if="${pp == null}" sec:authorize="hasAnyRole('STAFF','ADMIN')" th:action="@{/proposals}" method="post" class="proposal-form">
                                 <input type="hidden" name="itemId" th:value="${detail.item.itemId}">
                                 <input type="hidden" name="q" th:value="${result.filter.q}">
+                                <input type="hidden" name="ret" th:value="${f.url(result.page, detail.item.itemId, 'link')}">
                                 <input type="hidden" name="sourceResultId" th:if="${draftFrom != null or from != null}" th:value="${draftFrom} ?: ${from}">
                                 <input type="hidden" name="back" th:if="${back}" th:value="${back}">
                                 <label>새 보험코드(9자리)

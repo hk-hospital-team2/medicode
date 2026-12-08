@@ -26,6 +26,11 @@ public final class ItemViews {
             return q != null || check != null || linkMethod != null || bidGroup != null || exitPrevent;
         }
 
+        /** 폼이 보낸 돌아갈 주소가 이 앱의 품목 마스터(/items?...)일 때만 그대로, 아니면 null(다른 곳으로 보내지 않게) */
+        public static String back(String ret) {
+            return ret != null && ret.matches("/items(\\?[\\w%=&.\\-]*)?") ? ret : null;
+        }
+
         /** 이 조건을 유지한 화면 주소(/items?...). 빈 조건은 빼고, page·id·tab 은 null 이면 뺀다 */
         public String url(Integer page, Long id, String tab) {
             UriComponentsBuilder b = UriComponentsBuilder.fromPath("/items");
