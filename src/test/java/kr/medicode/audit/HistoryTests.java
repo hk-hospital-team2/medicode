@@ -52,7 +52,11 @@ class HistoryTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.rows[0].detail").value("이력 시험 HIST-MARK"))
-                .andExpect(jsonPath("$.rows[0].clientIp").value("10.0.0.9"));
+                .andExpect(jsonPath("$.rows[0].clientIp").value("10.0.0.9"))
+                // /app 처리이력도 기존 화면과 같은 말로 보이게 읽기 좋은 이름을 함께 보낸다
+                .andExpect(jsonPath("$.rows[0].actionLabel").value("로그인 실패"))
+                .andExpect(jsonPath("$.rows[0].targetLabel").exists())
+                .andExpect(jsonPath("$.rows[0].detailText").value("이력 시험 HIST-MARK"));
 
         // 기간 밖이면 안 나온다. 끝일이 시작일보다 앞이어도 바꿔서 본다
         LocalDate today = LocalDate.now();

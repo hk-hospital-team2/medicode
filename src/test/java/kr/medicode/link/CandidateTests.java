@@ -100,6 +100,7 @@ class CandidateTests {
                 .andExpect(jsonPath("$.terms[0]").value("염화칼륨"))
                 .andExpect(jsonPath("$.candidates[0].code").value("930000001"))
                 .andExpect(jsonPath("$.candidates[0].score").value(100))     // 성분 50 + 규격 40 + 농도 10
+                .andExpect(jsonPath("$.candidates[0].strength").value("유력"))  // /app 후보 표의 판단 칸
                 .andExpect(jsonPath("$.candidates[1].code").value("930000002"));
         mvc.perform(get("/items").param("id", String.valueOf(item)).param("tab", "link").with(user("staff1").roles("STAFF")))
                 .andExpect(content().string(containsString("이 코드로 제안")));
