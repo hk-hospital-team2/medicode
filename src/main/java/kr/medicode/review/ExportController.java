@@ -14,6 +14,7 @@ import kr.medicode.audit.AuditService;
 import kr.medicode.check.CheckService;
 import kr.medicode.check.CheckViews;
 import kr.medicode.item.ItemService;
+import kr.medicode.stdcode.StdSearchService;
 import kr.medicode.item.ItemViews;
 
 /** CSV 내보내기(MDC-023, FN-23): 품목 마스터·점검 결과를 화면과 같은 조건으로. 연결 변경 목록은 승인자·관리자만, 나머지는 모든 역할이 받을 수 있고 감사 이력에 남긴다 */
@@ -24,12 +25,15 @@ public class ExportController {
     private final CheckService checks;
     private final ProposalService proposals;
     private final AuditService audit;
+    private final StdSearchService std;
 
-    public ExportController(ItemService items, CheckService checks, ProposalService proposals, AuditService audit) {
+    public ExportController(ItemService items, CheckService checks, ProposalService proposals, AuditService audit,
+                            StdSearchService std) {
         this.items = items;
         this.checks = checks;
         this.proposals = proposals;
         this.audit = audit;
+        this.std = std;
     }
 
     @GetMapping("/export/items.csv")
@@ -38,15 +42,16 @@ public class ExportController {
                       @RequestParam(required = false) Boolean exitPrevent, HttpServletResponse res) throws IOException {
         ItemViews.ItemFilter f = ItemService.filter(q, check, linkMethod, bidGroup, exitPrevent);
         var rows = items.all(f);
+        String baseDate = std.currentVersion().map(v -> v.baseDate().toString()).orElse("");   // MDC-029
         audit.record("CSV_EXPORT", "ITEM", null, "품목 마스터 " + rows.size() + "행 · 조건 " + f);
         try (CSVPrinter p = CsvExport.open(res, "품목마스터")) {
             p.printRecord("원내코드", "현재 보험코드", "공고 보험코드", "성분명", "규격", "입찰그룹", "퇴장방지", "연결 방식",
-                    "공식 제품명", "검토 대상 규칙", "우선 검토", "시연용 데이터");
+                    "공식 제품명", "검토 대상 규칙", "우선 검토", "기준 판", "시연용 데이터");
             for (ItemViews.ItemRow r : rows) {
                 p.printRecord(CsvExport.code(r.hospCode()), CsvExport.code(r.insCode()), CsvExport.code(r.hospInsCode()),
                         CsvExport.text(r.ingredient()), CsvExport.text(r.spec()), CsvExport.text(r.bidGroup()),
                         r.exitPrevent() ? "Y" : "", r.linkLabel(), CsvExport.text(r.productName()),
-                        r.checks() == null ? "" : r.checks(), r.urgent() ? "Y" : "", r.demo() ? "Y" : "");
+                        r.checks() == null ? "" : r.checks(), r.urgent() ? "Y" : "", baseDate, r.demo() ? "Y" : "");
             }
         }
     }

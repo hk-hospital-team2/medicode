@@ -232,6 +232,7 @@ public class StdLoadService {
                         "기준일 " + ticket.baseDate() + ", 상태 " + execution.getStatus() + ", 넣은 행 " + written);
                 return new Result(versionId, execution.getStatus().name(), written, skipped, false, null);
             }
+            skipped = mapper.skippedTotal(execution.getId());
             mapper.finishVersion(versionId, skipped);
             // 비교(병원 영향 수)는 현재 판을 바꾸기 전에 한다. 현재 판이 바뀌면 자동 연결(MDC-010)이 연결을 새 판으로 다시 만든다.
             StdCompare compared = compareWithPrevious(versionId, actor);

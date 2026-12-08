@@ -244,7 +244,8 @@ public class CheckService {
 
     /** 원내코드·성분명 검색어: 앞뒤 공백을 빼고, 비었으면 null(거르지 않음) */
     static String query(String q) {
-        return q == null || q.isBlank() ? null : q.strip();
+        // LIKE 특수문자(\ % _)는 글자 그대로 찾는다
+        return q == null || q.isBlank() ? null : q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Transactional(readOnly = true)

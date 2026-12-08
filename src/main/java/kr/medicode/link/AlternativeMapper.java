@@ -38,6 +38,7 @@ public interface AlternativeMapper {
             SELECT std_code, product_code, item_seq, product_name, company, company_norm, spec, gnl_code
               FROM std_code
              WHERE version_id = #{versionId} AND (product_code = #{code} OR rep9 = #{code} OR std9 = #{code})
+             ORDER BY CASE WHEN product_code = #{code} THEN 1 WHEN rep9 = #{code} THEN 2 ELSE 3 END, std_code
             """)
     List<Row> ownRows(@Param("versionId") long versionId, @Param("code") String code);
 
