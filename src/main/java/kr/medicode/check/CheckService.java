@@ -62,6 +62,7 @@ public class CheckService {
     /** trigger: LOAD(판 적재) / APPROVE(연결 승인) / MFDS / MANUAL(화면). versionId 가 null 이면 현재 판 */
     @Transactional
     public CheckRunResult run(String trigger, Long versionId) {
+        mapper.lockChecks();   // 먼저 잡아야 아래 읽기가 앞선 점검 결과를 본다
         Version v = mapper.findVersion(versionId).orElseThrow(() -> versionId == null
                 ? new CheckException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요.")
                 : new CheckException(HttpStatus.NOT_FOUND, "그런 표준코드 판이 없습니다."));
@@ -104,6 +105,7 @@ public class CheckService {
      */
     @Transactional
     public CheckRunResult record(String trigger, List<String> rules, List<Finding> findings) {
+        mapper.lockChecks();
         Version v = mapper.findVersion(null).orElseThrow(() ->
                 new CheckException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요."));
         for (Finding f : findings) {

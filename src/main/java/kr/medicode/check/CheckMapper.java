@@ -39,6 +39,10 @@ public interface CheckMapper {
 
     long lastInsertId();
 
+    /** 점검 실행·결과 기록을 차례로(app_lock 행 잠금, 트랜잭션이 끝나면 풀림) */
+    @Select("SELECT name FROM app_lock WHERE name = 'check_run' FOR UPDATE")
+    String lockChecks();
+
     int insertResult(@Param("runId") long runId, @Param("ruleId") String ruleId, @Param("itemId") long itemId,
                      @Param("groupKey") String groupKey, @Param("cause") String cause, @Param("detail") String detailJson,
                      @Param("flag") String flag, @Param("mfdsNoticeId") Long mfdsNoticeId);
