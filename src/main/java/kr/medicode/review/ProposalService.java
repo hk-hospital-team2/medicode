@@ -200,6 +200,9 @@ public class ProposalService {
             return new Check("ACTIVE", label, false, "맞는 포장 " + rows.size() + "개가 모두 양도양수로 사용 종료(종료일 " + last + ")");
         }
         long usable = rows.stream().filter(r -> usable(r, base)).count();
+        if (usable == 0) {   // 취소와 양도양수 종료가 섞여 남은 포장이 없을 때
+            return new Check("ACTIVE", label, false, "맞는 포장 " + rows.size() + "개가 모두 허가 취소 또는 양도양수로 사용 종료");
+        }
         return new Check("ACTIVE", label, true, "사용 중인 포장 " + usable + "개 / " + rows.size() + "개");
     }
 
