@@ -17,6 +17,7 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 import kr.medicode.audit.AuditService;
+import kr.medicode.user.AppUser;
 import kr.medicode.user.SettingService;
 import kr.medicode.user.UserMapper;
 
@@ -93,7 +94,10 @@ public class SecurityConfig {
                 users.recordFailure(loginId, settings.maxFailures(), now, now.plusMinutes(settings.lockMinutes()));
             }
             audit.recordAs(loginId, "LOGIN_FAIL", reason, request.getRemoteAddr());
-            response.sendRedirect(request.getContextPath() + "/login?error=" + reason);
+            // 이번 실패로 잠겼으면 바로 잠금 안내(감사 기록은 실제 까닭 'bad' 그대로)
+            boolean lockedNow = loginId != null && users.findByLoginId(loginId).map(AppUser::lockedUntil)
+                    .filter(t -> t.isAfter(LocalDateTime.now())).isPresent();
+            response.sendRedirect(request.getContextPath() + "/login?error=" + (lockedNow ? "locked" : reason));
         };
     }
 }
