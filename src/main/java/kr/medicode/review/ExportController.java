@@ -84,7 +84,9 @@ public class ExportController {
                        @RequestParam(required = false) String status, @RequestParam(defaultValue = "false") boolean urgent,
                        @RequestParam(required = false) String q, @RequestParam(defaultValue = "false") boolean oldest,
                        HttpServletResponse res) throws IOException {
-        var rows = checks.results(rule, all, status, urgent, oldest, q);
+        // 화면과 같이, 그룹으로 묶는 규칙(CHK-005)은 같은 그룹이 붙어 있어야 해서 '오래 걸린 순'을 쓰지 않는다
+        boolean grouped = checks.tabs().stream().anyMatch(t -> t.ruleId().equals(rule) && t.countByGroup());
+        var rows = checks.results(rule, all, status, urgent, oldest && !grouped, q);
         audit.record("CSV_EXPORT", "CHECK_RULE", rule, "점검 결과 " + rows.size() + "행");
         try (CSVPrinter p = CsvExport.open(res, "점검결과_" + rule)) {
             p.printRecord("규칙", "원내코드", "성분명", "규격", "입찰그룹", "그룹", "원인 값", "우선순위", "이번 점검", "처리 상태",

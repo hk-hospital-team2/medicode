@@ -60,7 +60,8 @@ public class CheckPageController {
         model.addAttribute("status", st);
         model.addAttribute("urgent", urgent);
         model.addAttribute("oldest", oldest);
-        model.addAttribute("q", CheckService.query(q));
+        // 화면(입력칸·쪽 링크·처리 폼·CSV 링크)에는 원래 검색어를 둔다. LIKE 이스케이프는 SQL에 넘길 때 한 번만 한다
+        model.addAttribute("q", q == null || q.isBlank() ? null : q.strip());
         model.addAttribute("items", items);
         model.addAttribute("result", result);
         model.addAttribute("groupPick", groupPick);
