@@ -26,6 +26,7 @@
     <button role="tab" data-s="review">점검대상 관리</button>
     <button role="tab" data-s="prop">승인함</button>
     <button role="tab" data-s="bids">입찰 공고 관리</button>
+    <button role="tab" data-s="year">연도별 입찰 비교</button>
     <button role="tab" data-s="ext">바깥 변경 확인</button>
     <button role="tab" data-s="impact">판갱신 비교</button>
     <button role="tab" data-s="log">처리이력 조회</button>
@@ -115,6 +116,19 @@
     </section>
 
     <!-- 판갱신 비교 -->
+    <section class="scr" id="s-year">
+      <div class="cond">
+        <span class="fi"><span class="lb">이전 해</span><input id="y-from" type="number" style="width:80px" placeholder="자동"></span>
+        <span class="fi"><span class="lb">이후 해</span><input id="y-to" type="number" style="width:80px" placeholder="자동"></span>
+        <span class="fi"><span class="lb">보기</span><select id="y-view"><option value="changed">보험코드가 바뀐 품목</option><option value="kept">두 해 모두 있음</option><option value="gone">이후 해에 빠짐</option><option value="added">이후 해에 새로 생김</option></select></span>
+        <button class="b" id="y-go">비교</button>
+        <span style="color:#6B7B8F">정기 본공고·퇴장방지 공고만 비교합니다. 비우면 가장 늦은 두 해를 비교합니다.</span>
+      </div>
+      <div id="y-sum" style="color:#6B7B8F"></div>
+      <div class="gh"><b id="y-title">비교 결과</b><i class="sp"></i><span class="cnt">총 <em id="y-cnt">0</em> 건</span></div>
+      <div class="grid" id="g-year" tabindex="0"></div>
+    </section>
+
     <section class="scr" id="s-ext">
       <div class="cond">
         <span class="fi"><span class="lb">구분</span><select id="x-kind"><option value="maker">제조사 변경</option><option value="mfds">식약처 공지</option></select></span>
