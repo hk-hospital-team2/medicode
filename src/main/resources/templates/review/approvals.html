@@ -43,7 +43,7 @@
         </nav>
 
         <div class="split wide">
-            <section aria-label="제안 목록">
+            <section class="list" aria-label="제안 목록">
                 <p class="empty" th:if="${rows.isEmpty()}"
                    th:text="${status == 'PENDING'} ? '승인을 기다리는 제안이 없습니다. 담당자가 품목 마스터의 연결 탭에서 제안합니다.' : '해당하는 제안이 없습니다.'">없음</p>
                 <table class="grid" th:unless="${rows.isEmpty()}">

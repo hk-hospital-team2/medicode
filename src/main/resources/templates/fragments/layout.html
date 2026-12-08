@@ -45,8 +45,8 @@
 <!-- 왼쪽 메뉴(화면설계서 메뉴 구성): 역할별로 보이는 메뉴가 다르다. 권한 검사는 서버에서 따로 한다.
      지금 화면의 메뉴는 강조한다(currentPath 는 web/GlobalModel 이 넣음). -->
 <nav th:fragment="menu" class="menu" aria-label="주 메뉴">
-    <a th:href="@{/}" th:classappend="${currentPath == '/'} ? 'active'">대시보드</a>
-    <a th:href="@{/items}" th:classappend="${#strings.startsWith(currentPath, '/items')} ? 'active'">품목 마스터</a>
+    <a th:href="@{/}" th:classappend="${currentPath == '/' or #strings.startsWith(currentPath, '/reports')} ? 'active'">대시보드</a>
+    <a th:href="@{/items}" th:classappend="${#strings.startsWith(currentPath, '/items') or #strings.startsWith(currentPath, '/links')} ? 'active'">품목 마스터</a>
     <a th:href="@{/checks}" th:classappend="${#strings.startsWith(currentPath, '/checks')} ? 'active'">점검 결과</a>
     <a sec:authorize="hasAnyRole('APPROVER','ADMIN')" th:href="@{/approvals}"
        th:classappend="${#strings.startsWith(currentPath, '/approvals')} ? 'active'">승인함</a>
