@@ -57,6 +57,23 @@ public class MfdsClient implements MfdsSource {
         this.http = RestClient.builder().requestFactory(f).build();
     }
 
+    /**
+     * HTTP 오류를 담당자가 할 일로 바꿔 말한다(12-08 장애 QA: 틀린 키면 "HTTP 403 로 응답했습니다"만 나와 무엇을 할지 몰랐음).
+     * 앞에 "OO API가 " 를 붙여 읽는다.
+     */
+    static String httpReason(int code) {
+        if (code == 401 || code == 403) {
+            return "인증 키를 받지 않았습니다(HTTP " + code + "). 관리자가 .env 의 PUBLIC_API_KEY 와 공공데이터포털 활용 신청을 확인하세요.";
+        }
+        if (code == 429) {
+            return "호출 한도를 넘었다고 합니다(HTTP 429). 잠시 뒤 다시 하세요.";
+        }
+        if (code >= 500) {
+            return "오류를 냈습니다(HTTP " + code + "). 공공데이터포털 쪽 문제일 수 있으니 잠시 뒤 다시 하세요.";
+        }
+        return "요청을 받지 않았습니다(HTTP " + code + ").";
+    }
+
     /** 키가 있어야 수집할 수 있다(없으면 식약처 수집만 꺼짐) */
     public boolean enabled() {
         return !key.isEmpty();
@@ -91,7 +108,7 @@ public class MfdsClient implements MfdsSource {
                     .retrieve()
                     .body(String.class);
         } catch (RestClientResponseException e) {
-            throw new MfdsException(label + " API가 HTTP " + e.getStatusCode().value() + " 로 응답했습니다(" + page + "쪽).");
+            throw new MfdsException(label + " API가 " + httpReason(e.getStatusCode().value()) + " (" + page + "쪽)");
         } catch (ResourceAccessException e) {
             throw new MfdsException(label + " API에 연결하지 못했습니다(시간 초과·네트워크, " + page + "쪽).");
         } catch (RestClientException e) {

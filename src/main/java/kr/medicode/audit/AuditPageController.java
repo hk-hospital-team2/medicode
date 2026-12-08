@@ -38,7 +38,10 @@ public class AuditPageController {
         model.addAttribute("f", f);
         model.addAttribute("actions", service.actions());
         model.addAttribute("actionLabels", AuditViews.ACTIONS);
-        boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        // 대상 링크는 볼 수 있는 화면에만 건다(승인함은 승인자·관리자, 판 관리는 관리자)
+        boolean admin = hasRole(auth, "ROLE_ADMIN");
+        model.addAttribute("canDecide", admin || hasRole(auth, "ROLE_APPROVER"));
+        model.addAttribute("isAdmin", admin);
         if (admin) {
             model.addAttribute("jobs", service.jobs().stream()
                     .map(j -> "STD_LOAD".equals(j.kind()) && j.ok() == null && j.rerunRef() != null
@@ -46,5 +49,9 @@ public class AuditPageController {
                     .toList());
         }
         return "audit/history";
+    }
+
+    private static boolean hasRole(Authentication auth, String role) {
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> role.equals(a.getAuthority()));
     }
 }

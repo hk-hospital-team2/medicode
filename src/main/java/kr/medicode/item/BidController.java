@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import kr.medicode.common.Concurrency;
+
 /** 입찰 공고 API(BID-002~004). 담당자·관리자. */
 @RestController
 @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
@@ -46,7 +48,7 @@ public class BidController {
                                          @RequestParam(required = false) String kind) throws IOException {
         try {
             if (file == null || file.isEmpty()) {
-                throw new BidException(HttpStatus.BAD_REQUEST, "올릴 엑셀 파일을 골라 주세요.");
+                throw new BidException(HttpStatus.BAD_REQUEST, "올릴 파일(xlsx 또는 csv)을 골라 주세요.");
             }
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(upload.upload(file.getInputStream(), file.getOriginalFilename(), noticeNo, postedDate, kind));
@@ -65,7 +67,7 @@ public class BidController {
     @PostMapping("/api/bids/merge")
     public ResponseEntity<Object> merge(@Valid @RequestBody MergeRequest req) {
         try {
-            return ResponseEntity.ok(merge.merge(req.year()));
+            return ResponseEntity.ok(Concurrency.retry(() -> merge.merge(req.year())));
         } catch (BidException e) {
             return error(e);
         }

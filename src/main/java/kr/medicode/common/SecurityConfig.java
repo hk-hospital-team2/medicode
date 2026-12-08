@@ -57,7 +57,7 @@ public class SecurityConfig {
         return (request, response, authentication) -> {
             users.resetFailures(authentication.getName());
             audit.record("LOGIN", "USER", authentication.getName(), null);
-            response.sendRedirect(request.getContextPath() + "/");
+            response.sendRedirect(request.getContextPath() + "/app");
         };
     }
 

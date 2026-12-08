@@ -52,7 +52,15 @@ class HistoryTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.rows[0].detail").value("이력 시험 HIST-MARK"))
-                .andExpect(jsonPath("$.rows[0].clientIp").value("10.0.0.9"));
+                .andExpect(jsonPath("$.rows[0].clientIp").value("10.0.0.9"))
+                // /app 처리이력도 기존 화면과 같은 말로 보이게 읽기 좋은 이름을 함께 보낸다
+                .andExpect(jsonPath("$.rows[0].actionLabel").value("로그인 실패"))
+                .andExpect(jsonPath("$.rows[0].targetLabel").exists())
+                .andExpect(jsonPath("$.rows[0].detailText").value("이력 시험 HIST-MARK"));
+        // /app 처리이력의 작업 고르기: 남은 작업 종류를 화면 이름과 함께
+        mvc.perform(get("/api/audit/actions").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == 'LOGIN_FAIL')].label").value("로그인 실패"));
 
         // 기간 밖이면 안 나온다. 끝일이 시작일보다 앞이어도 바꿔서 본다
         LocalDate today = LocalDate.now();
@@ -77,6 +85,20 @@ class HistoryTests {
                 + " ORDER BY audit_id DESC LIMIT 1", String.class)).isEqualTo("GET /api/jobs");
     }
 
+    /** 로그인 화면에 아주 긴 아이디를 넣어도 실패 기록이 남는다(12-08 보안 입력 QA: 전에는 열이 넘쳐 500) */
+    @Test
+    void longValuesAreClippedNotLost() {
+        String longId = "<img src=x onerror=alert(1)>".repeat(10);          // 270자
+        audit.recordAs(longId, "LOGIN_FAIL", "bad", "10.0.0.7");
+        var row = jdbc.queryForMap("SELECT actor_login, target_id FROM audit_log WHERE client_ip = '10.0.0.7' "
+                + "ORDER BY audit_id DESC LIMIT 1");
+        assertThat((String) row.get("actor_login")).hasSize(50).endsWith("…").startsWith("<img src=x");
+        assertThat((String) row.get("target_id")).hasSize(100).endsWith("…");
+        assertThat(AuditService.clip("가나다", 3)).isEqualTo("가나다");
+        assertThat(AuditService.clip("가나다라", 3)).isEqualTo("가나…");
+        assertThat(AuditService.clip(null, 3)).isNull();
+    }
+
     @Test
     void thereIsNoWayToChangeHistory() throws Exception {
         mvc.perform(delete("/api/audit").with(csrf()).with(user("admin1").roles("ADMIN")))
@@ -86,5 +108,37 @@ class HistoryTests {
     private long deniedCount() {
         return jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'ACCESS_DENIED' AND target_type = 'URL'"
                 + " AND actor_login = 'staff1'", Long.class);
+    }
+
+    /** 이력의 대상·내용·IP를 읽기 좋게 보여 주고, 볼 수 있는 화면에만 링크를 건다(12-07 U-08·U-13) */
+    @Test
+    void historyReadsLikeSentences() throws Exception {
+        audit.recordFor("hist-reader", "PROPOSAL_CREATE", "LINK_PROPOSAL", "987654", "HIST-READ 규칙별 {CHK-001=18, CHK-002=3}");
+        audit.recordAs("hist-reader", "LOGIN", "HIST-READ 로그인", "0:0:0:0:0:0:0:1");
+
+        String approver = mvc.perform(get("/history").param("user", "hist-reader").with(user("approver1").roles("APPROVER")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(approver).contains("제안 #987654", "/approvals?status=ALL&amp;id=987654", "규칙별 CHK-001 18 · CHK-002 3",
+                        "이 PC (localhost)", "사용자 hist-reader")
+                .doesNotContain("{CHK-001=18", ">LINK_PROPOSAL<");
+
+        // 담당자는 승인함을 못 보므로 링크 없이 글자만
+        String staff = mvc.perform(get("/history").param("user", "hist-reader").with(user("staff1").roles("STAFF")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(staff).contains("제안 #987654").doesNotContain("/approvals?status=ALL&amp;id=987654");
+    }
+
+    @Test
+    void readableKeepsPlainTextAndDropsEmptyConditions() {
+        assertThat(AuditViews.readable("품목 마스터 10행 · 조건 ItemFilter[q=null, check=CHK-004, exitPrevent=false]"))
+                .isEqualTo("품목 마스터 10행 · 조건 check=CHK-004");
+        assertThat(AuditViews.readable("조건 ItemFilter[q=null, check=null]")).isEqualTo("조건 없음");
+        assertThat(AuditViews.readable("우선 표시 {}")).isEqualTo("우선 표시 없음");
+        assertThat(AuditViews.readable("XIFGT3: 666300101 → 055500161 (MANUAL)")).isEqualTo("XIFGT3: 666300101 → 055500161 (MANUAL)");
+        assertThat(AuditViews.readable(null)).isNull();
+        assertThat(new AuditViews.LogRow(1, null, null, null, "MAKER_CHANGE_UPLOAD", "MAKER_CHANGE", null, null, null).targetLabel())
+                .isEqualTo("제조사 변경 안내");
+        assertThat(new AuditViews.LogRow(1, null, null, null, "CHECK_HANDLE", "CHECK_RESULT", "12", null, null).targetLabel())
+                .isEqualTo("점검 대상 12");
     }
 }

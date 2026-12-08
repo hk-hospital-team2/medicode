@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import kr.medicode.common.Concurrency;
+
 /** 점검 API(CHECK-002 규칙별 요약, CHECK-003 검토 대상 목록, CHECK-007 재점검, CHECK-008 최근 재점검). */
 @RestController
 public class CheckController {
@@ -39,7 +41,7 @@ public class CheckController {
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public ResponseEntity<Object> run() {
         try {
-            return ResponseEntity.ok(service.run("MANUAL", null));
+            return ResponseEntity.ok(Concurrency.retry(() -> service.run("MANUAL", null)));
         } catch (CheckException e) {
             return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
         }

@@ -3,6 +3,7 @@ package kr.medicode.link;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -25,11 +26,33 @@ public interface CandidateMapper {
     @Select("SELECT version_id FROM std_code_version WHERE is_current = TRUE LIMIT 1")
     Long currentVersionId();
 
+    /** 이 품목의 지금 연결이 '연결 없음'인지(후보를 셀 필요가 있는지) */
+    @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
+    @Select("SELECT COUNT(*) FROM item_link WHERE item_id = #{itemId} AND is_current = TRUE AND link_method = 'NONE'")
+    int countUnlinked(@Param("itemId") long itemId);
+
+    /**
+     * 후보 결과가 바뀔 수 있는 상태를 한 줄로(현재 판, 연결, 품목, 표준코드 행).
+     * 모두 기본 키·인덱스로 바로 나오는 값이라 빠르다. 이 값이 같으면 지난번 후보를 그대로 쓴다.
+     * 같은 트랜잭션 안에서도 MyBatis 캐시를 쓰지 않고 매번 DB에서 읽는다(그 사이 바뀐 연결을 놓치지 않게).
+     */
+    @Options(flushCache = Options.FlushCachePolicy.TRUE, useCache = false)
+    @Select("""
+            SELECT CONCAT_WS(':',
+                   (SELECT version_id FROM std_code_version WHERE is_current = TRUE LIMIT 1),
+                   (SELECT MAX(link_id) FROM item_link),
+                   (SELECT COUNT(*) FROM item_link WHERE is_current = TRUE AND link_method = 'NONE'),
+                   (SELECT COUNT(*) FROM hospital_item),
+                   (SELECT MAX(merged_at) FROM hospital_item),
+                   (SELECT MAX(std_id) FROM std_code))
+            """)
+    String stateKey();
+
     @Select("""
             SELECT h.item_id, h.hosp_code, h.ingredient, h.spec, h.bid_group, h.ins_code
               FROM hospital_item h
               JOIN item_link l ON l.item_id = h.item_id AND l.is_current = TRUE AND l.link_method = 'NONE'
-             ORDER BY h.hosp_code
+             ORDER BY h.is_demo, h.hosp_code
             """)
     List<Target> unlinked();
 

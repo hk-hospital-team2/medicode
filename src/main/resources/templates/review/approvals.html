@@ -48,14 +48,16 @@
                    th:text="${status == 'PENDING'} ? '승인을 기다리는 제안이 없습니다. 담당자가 품목 마스터의 연결 탭에서 제안합니다.' : '해당하는 제안이 없습니다.'">없음</p>
                 <table class="grid" th:unless="${rows.isEmpty()}">
                     <thead>
-                    <tr class="nowrap"><th>번호</th><th>제안자</th><th>원내코드</th><th>이전 코드</th><th>새 코드</th><th>제안 시각</th><th>상태</th></tr>
+                    <tr class="nowrap"><th>번호</th><th>제안자</th><th>원내코드 · 성분명</th><th>출발 검토</th><th>이전 코드</th><th>새 코드</th><th>제안 시각</th><th>상태</th></tr>
                     </thead>
                     <tbody>
                     <tr th:each="p : ${rows}" th:attr="aria-current=${detail != null and detail.proposal.proposalId == p.proposalId} ? 'true' : null">
                         <td class="code"><a th:href="@{/approvals(status=${status}, id=${p.proposalId})}" th:text="'#' + ${p.proposalId}">#1</a></td>
                         <td class="nowrap" th:text="${p.proposedByName}">담당자</td>
                         <td class="code"><span th:text="${p.hospCode}">원내코드</span>
-                            <span class="tag ref" th:if="${p.demo}">시연용 데이터</span></td>
+                            <span class="tag ref" th:if="${p.demo}">시연용 데이터</span>
+                            <span class="note" style="display: block; font-family: inherit" th:text="${p.ingredient}">성분명</span></td>
+                        <td class="code nowrap" th:text="${p.sourceRuleId} ?: '-'">CHK-004</td>
                         <td class="code" th:text="${p.oldInsCode} ?: '(없음)'">-</td>
                         <td class="code" th:text="${p.newInsCode}">-</td>
                         <td class="nowrap" th:text="${#temporals.format(p.proposedAt, 'MM-dd HH:mm')}">-</td>
@@ -97,6 +99,7 @@
                     </ul>
 
                     <h3>새 코드의 심평원 정보</h3>
+                    <p class="note" th:if="${p.spec != null}">병원 규격 <strong th:text="${p.spec}">300MCG/SYR</strong> — 아래 두 표의 규격과 견주어 보세요.</p>
                     <p class="note" th:if="${detail.newStd.isEmpty()}">현재 판에 맞는 행이 없습니다.</p>
                     <table class="grid" th:unless="${detail.newStd.isEmpty()}">
                         <thead><tr><th>표준코드</th><th>제품명 · 업체</th><th>규격</th><th>취소 · 양도양수 종료</th></tr></thead>
@@ -114,11 +117,12 @@
                     <h3 th:text="${p.pending()} ? '지금 코드의 심평원 정보' : '이전 코드의 심평원 정보'">지금 코드의 심평원 정보</h3>
                     <p class="note" th:if="${detail.oldStd.isEmpty()}">이 코드는 현재 판에 맞는 행이 없습니다.</p>
                     <table class="grid" th:unless="${detail.oldStd.isEmpty()}">
-                        <thead><tr><th>표준코드</th><th>제품명 · 업체</th><th>취소 · 양도양수 종료</th></tr></thead>
+                        <thead><tr><th>표준코드</th><th>제품명 · 업체</th><th>규격</th><th>취소 · 양도양수 종료</th></tr></thead>
                         <tbody>
                         <tr th:each="s : ${detail.oldStd}">
                             <td class="code" th:text="${s.stdCode}">0</td>
                             <td><span th:text="${@text.name(s.productName)}">제품</span><br><span class="note" th:text="${s.company}">업체</span></td>
+                            <td th:text="${s.spec}">규격</td>
                             <td class="nowrap" th:text="(${s.cancelDate} ?: '없음') + ' · ' + (${s.transferEndDate} ?: '없음')">없음 · 없음</td>
                         </tr>
                         </tbody>

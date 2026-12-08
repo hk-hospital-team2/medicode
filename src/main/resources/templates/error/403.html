@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!-- 오류 화면(12-07 리허설: 영문 Whitelabel 대신). 403 권한 없음: 역할마다 쓸 수 있는 화면이 다르다(MDC-002). 화면 버튼을 숨기는 것만이 아니라 서버가 막고 감사 이력에 남긴다 -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>권한이 없는 화면 · MediCode</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">MediCode</a>
+    <span class="hospital">일산병원 공개 자료를 모델로 한 가상 병원</span>
+</header>
+<main class="content" style="max-width: 44rem;">
+    <h1>권한이 없는 화면</h1>
+    <p>이 화면이나 동작은 지금 로그인한 역할로 쓸 수 없습니다. 예를 들어 승인함은 승인자·관리자만 들어갈 수 있습니다. 이 시도는 감사 이력에 "권한 거부"로 남았습니다.</p>
+    <p class="muted" th:if="${path != null}">주소 <span class="code" th:text="${path}">/approvals</span>
+        · 상태 <span class="code" th:text="${status}">403</span></p>
+    <p><a th:href="@{/}">대시보드로 가기</a> · <a href="javascript:history.back()">이전 화면으로</a></p>
+</main>
+</body>
+</html>
