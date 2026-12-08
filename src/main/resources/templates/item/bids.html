@@ -45,18 +45,18 @@
                 <input type="file" name="file" accept=".xlsx" required>
             </label>
             <label>글 번호
-                <input type="text" name="noticeNo" inputmode="numeric" maxlength="10" placeholder="예: 11449" size="8">
+                <input type="text" name="noticeNo" inputmode="numeric" maxlength="10" placeholder="예: 11449" size="8" th:value="${draftNoticeNo}">
             </label>
             <label>게시일
-                <input type="date" name="postedDate">
+                <input type="date" name="postedDate" th:value="${draftPostedDate}">
             </label>
             <label>공고 종류
                 <select name="kind">
                     <option value="">파일 이름으로 짐작</option>
-                    <option value="REGULAR">정기 본공고</option>
-                    <option value="EXIT">정기 퇴장방지</option>
-                    <option value="REBID">재입찰</option>
-                    <option value="ADD">추가 공고</option>
+                    <option value="REGULAR" th:selected="${draftKind == 'REGULAR'}">정기 본공고</option>
+                    <option value="EXIT" th:selected="${draftKind == 'EXIT'}">정기 퇴장방지</option>
+                    <option value="REBID" th:selected="${draftKind == 'REBID'}">재입찰</option>
+                    <option value="ADD" th:selected="${draftKind == 'ADD'}">추가 공고</option>
                 </select>
             </label>
             <button type="submit" class="btn">올리기</button>

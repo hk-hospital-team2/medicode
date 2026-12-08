@@ -66,8 +66,8 @@
                    CASE f.trigger_type WHEN 'SCHEDULE' THEN '정한 시각' ELSE '지금 수집' END,
                    f.started_at, f.finished_at,
                    CASE WHEN f.finished_at IS NOT NULL THEN f.success END,
-                   CASE WHEN f.success THEN CONCAT('공급중단 ', f.supply_total, ' · 회수 ', f.recall_total, ' · 새 공지 ', f.inserted,
-                                                  ' · 걸린 품목 ', f.matched_items)
+                   CASE WHEN f.success THEN CONCAT('공급중단 ', COALESCE(f.supply_total, '-'), ' · 회수 ', COALESCE(f.recall_total, '-'),
+                                                  ' · 새 공지 ', COALESCE(f.inserted, '-'), ' · 걸린 품목 ', COALESCE(f.matched_items, '-'))
                         ELSE f.message END,
                    f.requested_by,
                    -- 가장 최근 수집이 실패했으면 [다시 수집]

@@ -46,6 +46,9 @@
                         <td>
                             <span class="tag ok" th:if="${a.inHospital}">원내 사용 중</span>
                             <span class="tag warn" th:if="${a.supplyStopped}">이 제품도 공급중단 공지</span>
+                            <a sec:authorize="hasAnyRole('STAFF','ADMIN')" th:if="${a.productCode != null}"
+                               th:href="@{/items(q=${it.hospCode}, id=${it.itemId}, tab='link', newCode=${a.productCode},
+                                         reason='EXT-001 공급중단 대체 후보: ' + ${@text.name(a.productName)} + '(' + ${a.company} + ')')}">이 코드로 제안</a>
                         </td>
                     </tr>
                     </tbody>

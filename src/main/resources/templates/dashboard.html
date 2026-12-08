@@ -25,6 +25,7 @@
                 <li sec:authorize="hasAnyRole('STAFF','ADMIN')">
                     <a th:href="${firstUrgent != null} ? @{/checks(rule=${firstUrgent.ruleId}, urgent=true, status='OPEN')} : @{/checks}">
                         우선 검토 미처리 <strong th:classappend="${urgent > 0} ? 'danger'" th:text="${#numbers.formatInteger(urgent, 1, 'COMMA')}">0</strong>건</a>
+                    <span class="note" th:if="${firstUrgent != null}" th:text="'· ' + ${firstUrgent.ruleId} + ' 탭부터 엽니다(다른 규칙은 점검 결과 탭에서)'">· 첫 규칙부터</span>
                     <span class="note">· 미처리 검토 대상 전체 <span th:text="${#numbers.formatInteger(d.problemCount, 1, 'COMMA')}">0</span>건</span>
                 </li>
                 <li sec:authorize="hasAnyRole('APPROVER','ADMIN')">
@@ -42,10 +43,10 @@
 
         <!-- ① 핵심 숫자 5개 -->
         <section class="cards" aria-label="핵심 숫자">
-            <div class="card">
+            <a class="card" th:href="@{/items}">
                 <div class="label">원내코드 수</div>
                 <div class="value" th:text="${#numbers.formatInteger(d.cards.itemCount, 1, 'COMMA')}">0</div>
-            </div>
+            </a>
             <a class="card" th:href="@{/links}">
                 <div class="label">공식 코드 연결률</div>
                 <div class="value" th:text="${d.cards.linkRate == null ? '—' : d.cards.linkRate + '%'}">—</div>
@@ -157,6 +158,9 @@
             (<span th:text="${d.std.changedRatio}">0</span>%, 취소·양도양수 종료·업체명 변경).
             <a sec:authorize="hasRole('ADMIN')" th:href="@{/std/versions#compare}">판 비교 보기</a>
         </p>
+        <p th:if="${d.std != null and d.std.changedTotal == null}">
+            현재 판 <span class="code" th:text="${d.std.baseDate}">2026-08-31</span> 하나만 있어 비교할 앞 판이 없습니다.
+            다음 판을 적재하면 바뀐 코드 수가 여기에 나옵니다.</p>
         <p class="note">숫자는 모두 DB에서 바로 센 값입니다. 결과 표기는 '오류'가 아니라 '검토 대상'입니다.</p>
     </main>
 </div>

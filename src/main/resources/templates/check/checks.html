@@ -110,7 +110,7 @@
                 <label class="check" th:unless="${tab.countByGroup}"><input type="checkbox" name="oldest" value="true" th:checked="${oldest}"> 오래 걸린 것부터</label>
                 <button type="submit" class="btn">거르기</button>
                 <a th:if="${status != null or urgent or all or oldest or q != null}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
-                <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, q=${q})}">이 조건 그대로 CSV 내려받기</a>
+                <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, q=${q}, oldest=${oldest} ? true : null)}">이 조건 그대로 CSV 내려받기</a>
             </form>
             <p class="note">
                 <th:block th:switch="${rule}">
@@ -145,7 +145,7 @@
                 <thead>
                 <tr>
                     <th th:if="${canHandle}" class="pick">
-                        <input type="checkbox" id="pick-all" aria-label="처리할 수 있는 대상 모두 고르기" th:disabled="${handleableCount == 0}">
+                        <input type="checkbox" id="pick-all" aria-label="이 쪽에서 처리할 수 있는 대상 모두 고르기" th:disabled="${handleableCount == 0}">
                     </th>
                     <th>원내코드</th><th style="min-width: 7em">성분명</th><th style="min-width: 5em">규격</th><th>보험코드</th>
                     <th th:if="${rule == 'CHK-003'}">취소일</th>
@@ -187,10 +187,10 @@
                         <td class="code">
                             <span th:if="${rule == 'CHK-001'}" th:text="${d['raw']}">없음</span>
                             <a th:unless="${rule == 'CHK-001'}" th:href="@{/std/search(q=${d['code']})}" th:text="${d['code']}">000000000</a>
-                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED' and rule != 'CHK-004' and rule != 'CHK-005' and pending[r.itemId] == null}"
+                            <a class="propose" th:if="${canHandle and r.runState != 'RESOLVED' and rule != 'CHK-004' and pending[r.itemId] == null}"
                                th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link', from=${r.resultId}, back=${rule},
                                          reason=${rule} + ' ' + ${tab.name} + (${rule == 'CHK-003'} ? '(취소일 ' + ${d['cancelDate']} + ')' : '') + ', ')}">연결 변경 제안</a>
-                            <a class="propose pending" th:if="${rule != 'CHK-004' and rule != 'CHK-005' and pending[r.itemId] != null}"
+                            <a class="propose pending" th:if="${rule != 'CHK-004' and pending[r.itemId] != null}"
                                th:href="@{/items(q=${r.hospCode}, id=${r.itemId}, tab='link')}"
                                th:text="'제안 #' + ${pending[r.itemId]} + ' 승인 대기'">제안 #1 승인 대기</a>
                         </td>
@@ -302,7 +302,8 @@
                 </p>
                 <button type="submit" class="btn">처리</button>
                 <span class="note long">한 건이든 여러 건이든 고른 대상에 같은 처리와 근거를 남깁니다. 건마다 감사 이력에 기록됩니다.
-                    <th:block th:if="${rule == 'CHK-005'}">그룹을 고르면 그 그룹의 미처리 원내코드를 모두 처리합니다.</th:block></span>
+                    <th:block th:if="${rule == 'CHK-005'}">그룹을 고르면 그 그룹의 미처리 원내코드를 모두 처리합니다.</th:block>
+                    맨 위 칸(모두 고르기)은 지금 보이는 쪽만 고릅니다.</span>
             </fieldset>
             </form>
             <script th:if="${canHandle}">

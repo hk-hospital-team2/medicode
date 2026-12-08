@@ -28,6 +28,7 @@ import kr.medicode.review.ProposalViews.ItemTarget;
 import kr.medicode.review.ProposalViews.Precheck;
 import kr.medicode.review.ProposalViews.ProposalDetail;
 import kr.medicode.review.ProposalViews.ProposalRow;
+import kr.medicode.web.TextFormat;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -184,7 +185,7 @@ public class ProposalService {
         checks.add(new Check("FORMAT", "9자리 숫자", nine, nine ? code : "'" + code + "'은(는) 9자리 숫자가 아닙니다"));
         String inDetail = vid == null ? "현재 표준코드 판이 없습니다"
                 : rows.isEmpty() ? base + " 판의 제품코드·대표코드·포장코드 어디에도 없습니다"
-                : base + " 판, " + rows.get(0).viaLabel() + " " + rows.size() + "행 · " + rows.get(0).productName()
+                : base + " 판, " + rows.get(0).viaLabel() + " " + rows.size() + "행 · " + new TextFormat().name(rows.get(0).productName())
                         + " (" + rows.get(0).company() + ")";
         checks.add(new Check("IN_VERSION", "현재 판에 있음", !rows.isEmpty(), inDetail));
         checks.add(active(rows, base));
