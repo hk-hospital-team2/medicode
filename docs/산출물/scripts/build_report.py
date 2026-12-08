@@ -1,13 +1,14 @@
-"""13. 결과보고서: 금융 프로젝트(뉴스톡) 결과보고서와 같은 모양·장 순서
+"""13. 결과보고서: 금융 프로젝트(뉴스톡) 결과보고서와 같은 장 순서 · 내용, 모양은 임종서 최종발표 디자인(deck2.TeamDeck)
 (01 개요 ①~⑤ → 02 팀 → 03 절차 → 04 수행 경과 결과 제시 ①~⑤ → 05 자체 평가 → 부록 → 끝)
-사용: python build_report.py   (기본틀: _template/발표_기본틀.pptx, 화면: _build/shots/app_*.png, 그림: _build/*.png)
+사용: python build_report.py   (기본틀: _template/발표_팀틀.pptx, 화면: _build/shots/app_*.png, 그림: _build/*.png)
 - 숫자는 원래 DB·파일에서 팀이 직접 센 값(2026-12-08). 근거 번호 [n]은 부록 참고자료·발표 자료와 같다
 - 화면 캡처는 집계 부분만, 점검대상 화면의 품목 칸은 흐리게(병원 품목 행은 넣지 않음)
 - 멘토·완성도 점수·역할 이름·느낀 점은 팀이 정한다 → ○○○ / [각자 작성]으로 남김"""
 import datetime as dt
 import os
 
-from deck import (BODY, DOT, GRAY, INK, MUTED, NAVY, PANEL, RED, REFS, TINT, Deck, ref)
+from deck import REFS, ref
+from deck2 import BODY, DOT, GRAY, INK, MUTED, NAVY, PANEL, RED, TINT, TeamDeck
 from meta import OUT_DIR
 
 B = dict(bold=True, color=NAVY)
@@ -21,7 +22,7 @@ def day(s):
 
 
 def build():
-    d = Deck("report")
+    d = TeamDeck("report")
 
     # 1 표지
     d.cover("MediCode", "약품 마스터 정합성 점검",
@@ -213,7 +214,7 @@ def build():
         d.text(s, x + 0.08, 3.33, w - 0.16, 0.32, t, size=15, bold=True, color=INK, align="c")
         d.text(s, x + 0.08, 3.66, w - 0.16, 0.5, dsc, size=11, color=BODY, align="c")
         if i < 4:
-            d.text(s, x + w - 0.02, 3.2, 0.28, 0.5, "›", size=22, color="B0B0B0", align="c")
+            d.text(s, x + w - 0.02, 3.2, 0.28, 0.5, "›", size=22, color=NAVY, align="c")
     d.checks(s, 4.42, [
         "본인 제안 승인: 화면에서 숨기고, 서버가 403, DB CHECK로 한 번 더 막음",
         "승인과 재점검이 겹치면 409로 알리고 3번까지 다시 시도",
