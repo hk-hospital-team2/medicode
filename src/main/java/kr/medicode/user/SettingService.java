@@ -34,11 +34,32 @@ public class SettingService {
     }
 
     private final SettingMapper mapper;
+    private final UserMapper users;
     private final AuditService audit;
 
-    public SettingService(SettingMapper mapper, AuditService audit) {
+    public SettingService(SettingMapper mapper, UserMapper users, AuditService audit) {
         this.mapper = mapper;
+        this.users = users;
         this.audit = audit;
+    }
+
+    public List<SettingMapper.Account> accounts() {
+        return mapper.accounts();
+    }
+
+    public List<SettingMapper.Rule> rules() {
+        return mapper.rules();
+    }
+
+    /** 실패 횟수·잠금을 풀고 감사 이력을 같은 트랜잭션에 남긴다. 없는 계정이면 false */
+    @Transactional
+    public boolean unlock(String loginId) {
+        if (users.findByLoginId(loginId).isEmpty()) {
+            return false;
+        }
+        users.resetFailures(loginId);
+        audit.record("ACCOUNT_UNLOCK", "USER", loginId, "실패 횟수·잠금 풀기");
+        return true;
     }
 
     public int maxFailures() {
