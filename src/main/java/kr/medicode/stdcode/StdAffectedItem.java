@@ -9,7 +9,7 @@ import java.util.List;
  */
 public record StdAffectedItem(long itemId, String hospCode, String ingredient, String spec, String insCode,
                               boolean removed, boolean cancelled, boolean transferEnded, boolean companyChanged,
-                              boolean companyNormChanged) {
+                              boolean companyNormChanged, boolean demo) {
 
     /** 업체명 표기만 바뀐 것뿐인지((주)·주식회사·공백 차이). 화면에서 흐리게 보여 준다 */
     public boolean notationOnly() {

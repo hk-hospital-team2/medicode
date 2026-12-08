@@ -1,6 +1,5 @@
 package kr.medicode.review;
 
-import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,20 +26,12 @@ public class ReviewController {
     /** CHECK-005 {status: DONE|EXCEPT, note}: 200 / 400 근거 없음 / 404 없음 / 409 이미 처리·해소 */
     @PutMapping("/api/checks/{id}")
     public ResponseEntity<Object> handle(@PathVariable long id, @RequestBody HandleRequest body) {
-        try {
-            return ResponseEntity.ok(Concurrency.retry(() -> service.handle(id, body.status(), body.note())));
-        } catch (HandleException e) {
-            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
-        }
+        return ResponseEntity.ok(Concurrency.retry(() -> service.handle(id, body.status(), body.note())));
     }
 
     /** CHECK-006 {ids, status, note}: 200 처리·건너뜀 건수 / 400 */
     @PutMapping("/api/checks/bulk")
     public ResponseEntity<Object> handleBulk(@RequestBody BulkRequest body) {
-        try {
-            return ResponseEntity.ok(Concurrency.retry(() -> service.handleBulk(body.ids(), body.status(), body.note())));
-        } catch (HandleException e) {
-            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
-        }
+        return ResponseEntity.ok(Concurrency.retry(() -> service.handleBulk(body.ids(), body.status(), body.note())));
     }
 }

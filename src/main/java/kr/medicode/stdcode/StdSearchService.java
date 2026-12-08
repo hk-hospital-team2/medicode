@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class StdSearchService {
 
     public static final int PAGE_SIZE = 100;
+    /** 쪽 번호 상한(100만 쪽 = 1억 행). OFFSET 계산이 int 를 넘지 않게 한다 */
+    public static final int MAX_PAGE = 1_000_000;
     static final int MAX_QUERY_LENGTH = 100;
 
     private final StdSearchMapper mapper;
@@ -29,7 +31,8 @@ public class StdSearchService {
 
     public StdSearchPage search(String rawQuery, int page) {
         String q = normalize(rawQuery);
-        int safePage = Math.max(page, 1);
+        // 위쪽도 막는다: page=2147483647 이면 (page-1)*100 이 넘쳐 음수 OFFSET → SQL 오류 500
+        int safePage = Math.min(Math.max(page, 1), MAX_PAGE);
         StdVersion version = mapper.findCurrentVersion().orElse(null);
         if (version == null || q.isEmpty()) {
             return new StdSearchPage(version, q, 1, PAGE_SIZE, 0, List.of(), null);

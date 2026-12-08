@@ -2,6 +2,7 @@ package kr.medicode.check;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -23,7 +24,16 @@ public final class CheckViews {
     public record ResultRow(Long resultId, String ruleId, Long itemId, String groupKey, String causeValue,
                             String detailJson, String priorityFlag, String runState, String status, String hospCode,
                             String ingredient, String spec, String bidGroup, LocalDate baseDate, boolean demo,
-                            String note, String handledByName, LocalDateTime handledAt) {
+                            String note, String handledByName, LocalDateTime handledAt, LocalDateTime firstSeenAt) {
+
+        /**
+         * 처음 걸린 날(첫 점검 시각)부터 오늘까지 며칠째 미처리인지. 처리했거나 해소됐으면 null.
+         * 재발(REOPEN)도 처음 걸린 날부터 센다(같은 원인이 다시 걸린 것이라 처리 지연으로 본다).
+         */
+        public Long openDays() {
+            return handleable() && firstSeenAt != null
+                    ? java.time.temporal.ChronoUnit.DAYS.between(firstSeenAt.toLocalDate(), LocalDate.now()) : null;
+        }
 
         /** 아직 처리할 수 있는 대상(미처리이고 해소되지 않음). 처리는 review 패키지(MDC-020) */
         public boolean handleable() {
@@ -79,11 +89,27 @@ public final class CheckViews {
     public record ResultItem(ResultRow row, Map<String, Object> detail) {
     }
 
-    /** 최근 점검 한 번 */
+    /** 검토 대상 한 쪽(SCR-07). total 은 거른 조건의 전체 건수 */
+    public record ResultPage(List<ResultItem> items, long total, int page, int size) {
+
+        public int totalPages() {
+            return (int) Math.max(1, (total + size - 1) / size);
+        }
+
+        public boolean hasPrev() {
+            return page > 1;
+        }
+
+        public boolean hasNext() {
+            return page < totalPages();
+        }
+    }
+
     /** 품목에 걸린 승인 대기 제안 */
     public record PendingProposal(long itemId, long proposalId) {
     }
 
+    /** 최근 점검 한 번 */
     public record RunView(Long runId, String triggerType, LocalDateTime startedAt, LocalDateTime finishedAt,
                           LocalDate baseDate, int newCnt, int keepCnt, int reopenCnt, int resolvedCnt) {
     }

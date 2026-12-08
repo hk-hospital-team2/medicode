@@ -14,8 +14,10 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 import kr.medicode.audit.AuditService;
+import kr.medicode.user.AppUser;
 import kr.medicode.user.SettingService;
 import kr.medicode.user.UserMapper;
 
@@ -48,6 +50,13 @@ public class SecurityConfig {
                 .permitAll())
             .logout(l -> l.logoutSuccessUrl("/login?logout").permitAll())
             .exceptionHandling(e -> e.accessDeniedHandler(onDenied))
+            // 기본 헤더(X-Frame-Options DENY, nosniff, 캐시 금지)에 더해: 바깥 스크립트·글꼴·프레임을 막고, 다른 사이트로 주소(검색어)를 넘기지 않는다.
+            // 화면에 인라인 스크립트(onchange 등)가 있어 script-src 에 'unsafe-inline' 이 남는다. HSTS 는 로컬 http 라 뺀다.
+            .headers(h -> h
+                .contentSecurityPolicy(c -> c.policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                        + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; "
+                        + "form-action 'self'; frame-ancestors 'none'"))
+                .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
             .sessionManagement(s -> s.sessionFixation(f -> f.changeSessionId()));
         return http.build();
     }
@@ -81,14 +90,14 @@ public class SecurityConfig {
             if (exception instanceof LockedException) {
                 reason = "locked";
             } else if (loginId != null) {
-                users.findByLoginId(loginId).ifPresent(u -> {
-                    LocalDateTime lockUntil = u.failedCount() + 1 >= settings.maxFailures()
-                            ? LocalDateTime.now().plusMinutes(settings.lockMinutes()) : null;
-                    users.recordFailure(loginId, lockUntil);
-                });
+                LocalDateTime now = LocalDateTime.now();
+                users.recordFailure(loginId, settings.maxFailures(), now, now.plusMinutes(settings.lockMinutes()));
             }
             audit.recordAs(loginId, "LOGIN_FAIL", reason, request.getRemoteAddr());
-            response.sendRedirect(request.getContextPath() + "/login?error=" + reason);
+            // 이번 실패로 잠겼으면 바로 잠금 안내(감사 기록은 실제 까닭 'bad' 그대로)
+            boolean lockedNow = loginId != null && users.findByLoginId(loginId).map(AppUser::lockedUntil)
+                    .filter(t -> t.isAfter(LocalDateTime.now())).isPresent();
+            response.sendRedirect(request.getContextPath() + "/login?error=" + (lockedNow ? "locked" : reason));
         };
     }
 }

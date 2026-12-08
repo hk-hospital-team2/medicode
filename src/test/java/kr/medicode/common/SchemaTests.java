@@ -116,4 +116,23 @@ class SchemaTests {
                 "INSERT INTO item_link (item_id, version_id, link_method) VALUES (?, 1, 'GUESS')", itemId))
                 .isInstanceOf(DataAccessException.class);
     }
+
+    /** 감사 이력 행위·시각 색인(이력 화면 거르기·마지막 수집 시각 조회용) */
+    @Test
+    void auditLogHasActionTimeIndex() {
+        List<String> cols = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.statistics
+                 WHERE table_schema = DATABASE() AND table_name = 'audit_log' AND index_name = 'ix_audit_action_time'
+                 ORDER BY seq_in_index""", String.class);
+        org.assertj.core.api.Assertions.assertThat(cols).containsExactly("action", "occurred_at");
+    }
+
+    @Autowired
+    org.springframework.core.env.Environment env;
+
+    /** 공용 업무 PC: 자리를 비우면 30분 뒤 다시 로그인 */
+    @Test
+    void sessionTimesOutAfterThirtyMinutes() {
+        org.assertj.core.api.Assertions.assertThat(env.getProperty("server.servlet.session.timeout")).isEqualTo("30m");
+    }
 }

@@ -58,6 +58,7 @@ public class LinkAutoService {
     /** versionId 가 null 이면 현재 판으로 연결한다. */
     @Transactional
     public LinkRunResult run(Long versionId) {
+        mapper.lockLinks();   // 먼저 잡아야 아래 읽기가 앞선 승인 결과를 본다
         Version v = mapper.findVersion(versionId).orElseThrow(() -> versionId == null
                 ? new LinkException(HttpStatus.CONFLICT, "현재 표준코드 판이 없습니다. 표준코드를 먼저 적재하세요.")
                 : new LinkException(HttpStatus.NOT_FOUND, "그런 표준코드 판이 없습니다."));

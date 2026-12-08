@@ -1,7 +1,6 @@
 package kr.medicode.check;
 
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -40,11 +39,7 @@ public class CheckController {
     @PostMapping("/api/checks/run")
     @PreAuthorize("hasAnyRole('STAFF','ADMIN')")
     public ResponseEntity<Object> run() {
-        try {
-            return ResponseEntity.ok(Concurrency.retry(() -> service.run("MANUAL", null)));
-        } catch (CheckException e) {
-            return ResponseEntity.status(e.status()).body(Map.of("message", e.getMessage()));
-        }
+        return ResponseEntity.ok(Concurrency.retry(() -> service.run("MANUAL", null)));
     }
 
     /** CHECK-008 최근 재점검: 200 / 204 아직 없음 */

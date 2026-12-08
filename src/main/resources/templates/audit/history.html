@@ -10,6 +10,8 @@
             <h1>이력·작업 기록</h1>
             <span class="muted">누가 언제 무엇을 했는지 남은 기록입니다. 화면·API 어디에서도 고치거나 지울 수 없고, DB도 수정·삭제를 거절합니다.</span>
         </div>
+        <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+        <div class="info" th:if="${info}" role="status" th:text="${info}">안내</div>
 
         <!-- 골라 보기: 사람·작업·기간·대상 -->
         <form class="filters" th:action="@{/history}" method="get" role="search">
@@ -35,7 +37,7 @@
         <p class="empty" th:if="${result.total == 0}">조건에 맞는 이력이 없습니다.</p>
         <table class="grid" th:if="${result.total > 0}">
             <thead>
-            <tr><th>시각</th><th>처리자</th><th>역할</th><th>작업</th><th>대상</th><th>내용·근거</th><th>IP</th></tr>
+            <tr><th>시각</th><th>처리자</th><th>역할</th><th>작업</th><th>대상</th><th>내용·근거</th><th th:if="${isAdmin}">IP</th></tr>
             </thead>
             <tbody>
             <tr th:each="l : ${result.rows}" th:classappend="${l.warn()} ? 'warn'">
@@ -47,7 +49,7 @@
                     <a th:if="${href != null}" th:href="@{${href}}" th:text="${l.targetLabel()}">제안 #1</a>
                     <span th:unless="${href != null}" th:text="${l.targetLabel()}">사용자 staff1</span></td>
                 <td class="detail-text" th:text="${l.detailText()}">-</td>
-                <td class="code" th:text="${l.ipLabel()}" th:title="${l.clientIp}">127.0.0.1</td>
+                <td class="code" th:if="${isAdmin}" th:text="${l.ipLabel()}" th:title="${l.clientIp}">127.0.0.1</td>
             </tr>
             </tbody>
         </table>

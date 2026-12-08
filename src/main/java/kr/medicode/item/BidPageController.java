@@ -54,6 +54,10 @@ public class BidPageController {
         } catch (BidException e) {
             ra.addFlashAttribute("error", e.getMessage());
             ra.addFlashAttribute("reasons", e.reasons());
+            // 파일은 브라우저가 다시 고르게 하지만, 적은 글 번호·게시일·종류는 되살린다
+            ra.addFlashAttribute("draftNoticeNo", noticeNo);
+            ra.addFlashAttribute("draftPostedDate", postedDate);
+            ra.addFlashAttribute("draftKind", kind);
         }
         return "redirect:/bids";
     }

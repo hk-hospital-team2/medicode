@@ -72,7 +72,7 @@ public interface CandidateMapper {
             SELECT std_code, product_code, std9, product_name, company, spec
               FROM std_code
              WHERE version_id = #{versionId} AND cancel_date IS NULL
-               AND (transfer_end_date IS NULL OR transfer_end_date &gt;= '9999-01-01')
+               AND (transfer_end_date IS NULL OR transfer_end_date &gt; (SELECT base_date FROM std_code_version WHERE version_id = #{versionId}))
                AND (<foreach collection="terms" item="t" separator=" OR ">product_name LIKE CONCAT('%', #{t}, '%')</foreach>)
             </script>
             """)

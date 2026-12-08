@@ -9,7 +9,6 @@
         <style>
             /* 이 화면만 쓰는 규칙. 공통 틀·탭·거르기·상태 색은 app.css */
             .proposal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-bottom: 8px; }
-            .proposal-form input, .proposal-form textarea { padding: 7px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
             .proposal-form input { width: 160px; font-family: inherit; }
             .filters input[type=search] { width: 320px; }
             .detail .pair td:first-child, .detail .pair th:first-child { color: var(--muted); white-space: nowrap; }
@@ -92,11 +91,11 @@
                                 <span class="tag ref" th:if="${r.exitPrevent}">퇴장방지</span>
                                 <br th:if="${r.productName != null}"><span class="note" th:text="${@text.name(r.productName)}">제품명</span>
                             </td>
-                            <td th:text="${r.spec}">규격</td>
+                            <td class="nowrap" th:text="${r.spec}">규격</td>
                             <td class="nowrap" th:text="${r.linkLabel()}">① 제품코드</td>
                             <td>
-                                <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c})}"
-                                   th:classappend="${r.urgent} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
+                                <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c}, q=${r.hospCode})}"
+                                   th:classappend="${r.urgent(c)} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
                             </td>
                         </tr>
                         </tbody>
@@ -175,7 +174,7 @@
                             <p class="note">심평원 약가기준정보 <span th:text="${#temporals.format(pay.checkedAt, 'MM-dd HH:mm')}">시각</span> 조회<th:block th:if="${pay.cached}"> (10분 안에 받은 결과 다시 씀)</th:block></p>
                         </th:block>
                         <p th:unless="${pay != null and pay.itemId == h.itemId}">
-                            <a class="btn small" th:href="@{/items/{id}/reimbursement(id=${h.itemId})}">급여 여부 조회</a>
+                            <a class="btn small" th:href="@{/items/{id}/reimbursement(id=${h.itemId}, ret=${f.url(result.page, h.itemId, null)})}">급여 여부 조회</a>
                             <span class="note">심평원 약가 목록에서 이 품목의 보험코드 하나만 찾아 봅니다.</span>
                         </p>
 
@@ -241,7 +240,7 @@
                                         <span class="tag" th:classappend="${k.score >= 90} ? 'ok' : 'ref'" th:text="${k.strength()}">유력</span>
                                         <span class="note" th:text="${#strings.listJoin(k.reasons, ', ')}">근거</span></td>
                                     <td><a sec:authorize="hasAnyRole('STAFF','ADMIN')"
-                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${@text.name(k.productName)} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
+                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시: ' + ${@text.name(k.productName)} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
                                 </tr>
                                 </tbody>
                             </table>
@@ -262,6 +261,7 @@
                             <form th:if="${pp == null}" sec:authorize="hasAnyRole('STAFF','ADMIN')" th:action="@{/proposals}" method="post" class="proposal-form">
                                 <input type="hidden" name="itemId" th:value="${detail.item.itemId}">
                                 <input type="hidden" name="q" th:value="${result.filter.q}">
+                                <input type="hidden" name="ret" th:value="${f.url(result.page, detail.item.itemId, 'link')}">
                                 <input type="hidden" name="sourceResultId" th:if="${draftFrom != null or from != null}" th:value="${draftFrom} ?: ${from}">
                                 <input type="hidden" name="back" th:if="${back}" th:value="${back}">
                                 <label>새 보험코드(9자리)
@@ -303,7 +303,7 @@
                             <thead><tr><th>규칙</th><th>원인 값</th><th>구분</th><th>재점검</th><th>처리</th></tr></thead>
                             <tbody>
                             <tr th:each="c : ${detail.checks}">
-                                <td><a class="code" th:href="@{/checks(rule=${c.ruleId}, all=${c.resolved()} ? true : null)}" th:text="${c.ruleId}">CHK-001</a><br>
+                                <td><a class="code" th:href="@{/checks(rule=${c.ruleId}, all=${c.resolved()} ? true : null, q=${h.hospCode})}" th:text="${c.ruleId}">CHK-001</a><br>
                                     <span class="note" th:text="${c.ruleName}">규칙 이름</span></td>
                                 <td th:if="${c.noticeSource == null}" class="code" th:text="${c.causeValue}">원인</td>
                                 <td th:if="${c.noticeSource != null}">

@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(+n||0).toLocaleString('ko-KR');
 const sbmsg=t=>{$('#sb-msg').textContent=t};
 const LINK={PRODUCT:'① 제품코드',REP:'②-1 대표코드',PACK_OK:'②-2 포장코드',PACK_CHECK:'②-2 확인 필요',NONE:'③ 연결 없음',MANUAL:'승인으로 바꿈'};
@@ -244,14 +244,16 @@ function renderDetail(){
   $('#d-form').innerHTML=COLS4+fmRows([
     ['원내코드',{v:i.hospCode,a:'c',h:esc(i.hospCode)+(i.demo?DEMO_TAG:'')},'입찰그룹',{v:i.bidGroup||'',a:'c'}],
     ['성분명·제품명',{v:i.ingredient},'규격',{v:i.spec||''}],
-    ['현재 보험코드',{v:i.insCode||'',a:'c'},'공고 보험코드',{v:i.hospInsCode||'',a:'c'}],
+    // 공고 보험코드: 9자리로 맞춘 값이 없으면 내역서 원본 값을 빨간 글씨로(CHK-001 형식 오류 원인이 보이게)
+    ['현재 보험코드',{v:i.insCode||'',a:'c'},'공고 보험코드',i.hospInsCode?{v:i.hospInsCode,a:'c'}
+      :{v:i.insCodeRaw||'',a:'c',h:i.insCodeRaw?`<span class="red" title="9자리 보험코드 형식이 아닌 내역서 원본 값">${esc(i.insCodeRaw)}</span>`:''}],
     ['제형',{v:i.form||'',a:'c'},'업체',{v:i.company||''}],
     ['퇴장방지',{v:i.exitPrevent?'Y':'N',a:'c'},'공고 등장 횟수',{v:fmt(i.appearCount),a:'r'}],
     ['최초 공고',{v:(i.firstNoticeNo||'')+' '+(i.firstNoticeDate||''),a:'c'},'후보 보험코드',{v:(i.candCodes||'').replace(/,/g,', ')}]
   ]);
   const B={
     std:()=>tbl([['표준코드',r=>r.stdCode,'c'],['제품명',r=>nm(r.productName)],['업체',r=>r.company],['규격',r=>r.spec],['취소일',r=>r.cancelDate||'','c'],['양도양수 종료',r=>r.transferEndDate||'','c']],d.std,'연결된 공식 코드가 없습니다.'),
-    chk:()=>tbl([['규칙',r=>r.ruleId,'c'],['점검항목',r=>r.ruleName],['처리 상태',r=>ST[r.status]||r.status,'c'],['우선',r=>r.priorityFlag==='URGENT'?'우선 검토':'','c']],d.checks,'이 약품에 걸린 검토 대상이 없습니다.'),
+    chk:()=>tbl([['규칙',r=>r.ruleId,'c'],['점검항목',r=>r.ruleName],['근거',r=>(r.causeValue||'').replace(/\|/g,' · ')],['처리 상태',r=>ST[r.status]||r.status,'c'],['우선',r=>r.priorityFlag==='URGENT'?'우선 검토':'','c']],d.checks,'이 약품에 걸린 검토 대상이 없습니다.'),
     notice:()=>tbl([['공고번호',r=>r.noticeNo,'c'],['공고일',r=>r.postedDate,'c'],['구분',r=>KIND[r.kind]||r.kind,'c'],['행',r=>r.rowNo,'r'],['공고 보험코드',r=>r.insCodeRaw||'','c'],['업체',r=>r.company||'']],d.notices,'공고 이력이 없습니다.'),
     link:()=>{const l=d.currentLink,p=d.pastLinks||[];
       return tbl([['구분',r=>r.k,'c'],['연결 방식',r=>linkLabel(r.linkMethod)],['보험코드',r=>r.insCode||'','c'],['기준판',r=>r.baseDate||'','c'],['만든 시각',r=>dt(r.createdAt),'c']],
@@ -404,6 +406,7 @@ async function drawReview(){
     $('#r-cnt').textContent=fmt(rows.length);
     const ids=new Set(rows.map(x=>x.row.resultId));[...SELR].forEach(i=>{if(!ids.has(i))SELR.delete(i)});updBulk();
     $('#r-bulk').style.display=CAN_PROPOSE?'':'none';
+    $('#r-nocode').style.display=$('#r-rule').value==='CHK-001'?'':'none';
     grid($('#g-review'),[
       ...(CAN_PROPOSE?[{t:'선택',w:44,a:'c',v:()=>'',h:x=>x.row.status==='OPEN'?`<input type="checkbox" class="rk" data-id="${x.row.resultId}"${SELR.has(x.row.resultId)?' checked':''} aria-label="${esc(x.row.hospCode)} 고르기">`:''}]:[]),
       {t:'원내코드',w:100,v:x=>x.row.hospCode},{t:'성분명·제품명',w:280,v:x=>x.row.ingredient,h:x=>esc(x.row.ingredient)+(x.row.demo?DEMO_TAG:'')},{t:'규격',w:110,v:x=>x.row.spec||''},
@@ -419,6 +422,18 @@ async function drawReview(){
 $('#g-review').addEventListener('click',e=>{const c=e.target.closest('input.rk');if(!c)return;e.stopPropagation();
   const id=+c.dataset.id;c.checked?SELR.add(id):SELR.delete(id);updBulk()},true);
 $('#r-all').onclick=()=>{($('#g-review')._rows||[]).forEach(x=>{if(x.row.status==='OPEN')SELR.add(x.row.resultId)});$$('#g-review input.rk').forEach(c=>c.checked=true);updBulk()};
+/* CHK-001 보험코드 없는 품목 고르기(MDC-013 ③). 기준은 서버 CheckViews.NO_CODE 와 같게: 없음·(빈칸)·-·빈 값.
+   'A03900711'처럼 무언가 적힌 값은 코드 오류일 수 있어 고르지 않고 사람이 확인하게 남긴다 */
+const NO_CODE=new Set(['없음','(빈칸)','','-']);
+$('#r-nocode').onclick=()=>{
+  const pick=($('#g-review')._rows||[]).filter(x=>x.row.ruleId==='CHK-001'&&x.row.status==='OPEN'&&x.row.runState!=='RESOLVED'&&NO_CODE.has((x.row.causeValue||'').trim()));
+  SELR.clear();pick.forEach(x=>SELR.add(x.row.resultId));
+  $$('#g-review input.rk').forEach(c=>c.checked=SELR.has(+c.dataset.id));updBulk();
+  if(!pick.length){sbmsg('보험코드 칸이 비어 있는 미처리 품목이 없습니다.');return}
+  $('#r-do').onclick();
+  $('#bk-st').value='EXCEPT';
+  $('#bk-note').value='코드 대상 아님: 보험코드가 없는 조제용 원료·소독제 등(입찰 내역서 표준코드 칸이 비어 있음)';
+};
 $('#r-none').onclick=()=>{SELR.clear();$$('#g-review input.rk').forEach(c=>c.checked=false);updBulk()};
 $('#r-do').onclick=()=>{
   if(!SELR.size)return;
@@ -721,7 +736,7 @@ async function drawMfdsList(){
   $('#x-sum').textContent=(mf.enabled?'':'인증 키가 없어 수집이 꺼져 있습니다. ')+'해소되지 않은 걸린 원내 품목만 보입니다. 처리는 점검대상 관리에서 점검항목 EXT-001·EXT-002를 고르세요.'+fail;
   $('#x-title').textContent='식약처 공지에 걸린 원내 품목';$('#x-cnt').textContent=fmt(rows.length);
   grid($('#g-ext'),[
-    {t:'구분',w:110,v:r=>r.kind},{t:'원내코드',w:100,v:r=>r.x.row.hospCode},{t:'성분명·제품명',w:300,v:r=>r.x.row.ingredient,h:r=>esc(r.x.row.ingredient)+(r.x.row.demo?DEMO_TAG:'')},
+    {t:'구분',w:130,v:r=>r.kind,h:r=>esc(r.kind)+(r.kind==='공급중단'&&r.x.row.itemId?' <a href="/links/alternatives?item='+r.x.row.itemId+'" target="_blank" rel="noopener">대체 후보</a>':'')},{t:'원내코드',w:100,v:r=>r.x.row.hospCode},{t:'성분명·제품명',w:300,v:r=>r.x.row.ingredient,h:r=>esc(r.x.row.ingredient)+(r.x.row.demo?DEMO_TAG:'')},
     {t:'규격',w:110,v:r=>r.x.row.spec||''},{t:'우선',w:70,a:'c',v:r=>r.x.row.priorityFlag==='URGENT'?'우선검토':'',cls:r=>r.x.row.priorityFlag==='URGENT'?'red':''},
     {t:'처리상태',w:90,a:'c',v:r=>ST[r.x.row.status]||r.x.row.status,cls:r=>r.x.row.status==='OPEN'?'red':''},
     {t:'단계',w:60,a:'c',v:r=>RUN[r.x.row.runState]||r.x.row.runState},{t:'근거',w:380,v:r=>(r.x.row.causeValue||'').replace(/\|/g,' · ')}

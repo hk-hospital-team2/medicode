@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import kr.medicode.item.ItemViews;
 import kr.medicode.common.Concurrency;
 
 /**
@@ -42,7 +43,7 @@ public class ReviewPageController {
                          @RequestParam(required = false) String reason,
                          @RequestParam(required = false) Long sourceResultId,
                          @RequestParam(required = false) String q, @RequestParam(required = false) String back,
-                         RedirectAttributes ra) {
+                         @RequestParam(required = false) String ret, RedirectAttributes ra) {
         String backRule = back != null && back.matches("(CHK|EXT)-\\d{3}") ? back : null;
         try {
             long id = service.create(itemId, newInsCode, reason, sourceResultId);
@@ -56,6 +57,10 @@ public class ReviewPageController {
             if (backRule != null) {
                 ra.addAttribute("back", backRule);
             }
+        }
+        String to = ItemViews.ItemFilter.back(ret);   // 보던 거르기·쪽·품목·연결 탭 그대로
+        if (to != null) {
+            return "redirect:" + to;
         }
         if (q != null && !q.isBlank()) {
             ra.addAttribute("q", q);

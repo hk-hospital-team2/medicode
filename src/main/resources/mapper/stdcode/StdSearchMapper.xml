@@ -13,6 +13,7 @@
               AND (c.product_code LIKE CONCAT(#{q}, '%')
                    OR c.std_code LIKE CONCAT(#{q}, '%')
                    OR c.std9 LIKE CONCAT(#{q}, '%')
+                   OR c.rep9 LIKE CONCAT(#{q}, '%')
                    OR c.item_seq LIKE CONCAT(#{q}, '%'))
             </when>
             <otherwise>

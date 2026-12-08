@@ -25,4 +25,16 @@ public class DashboardService {
         return new Dashboard(mapper.cards(), problems, rules, mapper.latestRun().orElse(null),
                 mapper.stdSummary().orElse(null), mapper.mfdsAlerts(MFDS_ALERTS), mapper.mfdsItems());
     }
+
+    /** since 이후 처리·제안·승인·반려 건수(감사 이력 기준) */
+    @Transactional(readOnly = true)
+    public ReportViews.WeekCounts weekCounts(java.time.LocalDateTime since) {
+        return mapper.weekCounts(since);
+    }
+
+    /** 우선 검토 미처리 중 오래 걸린 것부터 limit 개 */
+    @Transactional(readOnly = true)
+    public List<ReportViews.Aging> oldestUrgent(int limit) {
+        return mapper.oldestUrgent(limit);
+    }
 }

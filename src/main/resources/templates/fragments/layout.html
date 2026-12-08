@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title} + ' · MediCode'">MediCode</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%23133652'/%3E%3Cpath d='M7 3h2v4h4v2H9v4H7V9H3V7h4z' fill='%23fff'/%3E%3C/svg%3E">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -21,25 +22,43 @@
     <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post" class="inline">
         <button type="submit" class="link">로그아웃</button>
     </form>
+    <!-- 식약처 수집 실패 알림 띠: 매일 자동 수집이 실패하면 바깥 변경 화면에 가지 않아도 알 수 있게(다음 수집이 성공하면 사라짐) -->
+    <a class="alert-bar" sec:authorize="isAuthenticated()" th:if="${mfdsFailure != null}" th:href="@{/external(tab='mfds')}" role="alert">
+        식약처 공지 수집 실패 · <span th:text="${#temporals.format(mfdsFailure.startedAt, 'MM-dd HH:mm')}">12-08 06:00</span>
+        <span th:text="${mfdsFailure.message}">까닭</span>
+        <span sec:authorize="hasRole('ADMIN')">→ 바깥 변경 확인에서 다시 수집</span><span sec:authorize="!hasRole('ADMIN')">→ 관리자에게 다시 수집을 요청하세요</span></a>
+    <!-- 인쇄할 때만 보이는 머리(결재용 출력): 출력 일시·출력자·기준 판 + 병원 결재란(담당 → 검토 → 승인) -->
+    <div class="print-head" sec:authorize="isAuthenticated()" aria-hidden="true">
+        <div class="print-meta">
+            <strong>MediCode 약품 품목 마스터 점검</strong> · <span th:text="${hospitalLabel}">가상 병원</span><br>
+            출력 <span th:text="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd HH:mm')}">2026-12-08 09:00</span>
+            · 출력자 <span sec:authentication="name">user</span>
+            · <span th:text="${stdBaseDate != null} ? '표준코드 ' + ${stdBaseDate} + ' 판' : '표준코드 판 없음'">표준코드 판</span>
+        </div>
+        <table class="sign-box">
+            <tr><th>담당</th><th>검토</th><th>승인</th></tr>
+            <tr><td></td><td></td><td></td></tr>
+        </table>
+    </div>
 </header>
 
 <!-- 왼쪽 메뉴(화면설계서 메뉴 구성): 역할별로 보이는 메뉴가 다르다. 권한 검사는 서버에서 따로 한다.
      지금 화면의 메뉴는 강조한다(currentPath 는 web/GlobalModel 이 넣음). -->
 <nav th:fragment="menu" class="menu" aria-label="주 메뉴">
-    <a th:href="@{/}" th:classappend="${currentPath == '/'} ? 'active'">대시보드</a>
-    <a th:href="@{/items}" th:classappend="${#strings.startsWith(currentPath, '/items')} ? 'active'">품목 마스터</a>
-    <a th:href="@{/checks}" th:classappend="${#strings.startsWith(currentPath, '/checks')} ? 'active'">점검 결과</a>
+    <a th:href="@{/}" th:classappend="${currentPath == '/' or #strings.startsWith(currentPath, '/reports')} ? 'active'" th:aria-current="${currentPath == '/' or #strings.startsWith(currentPath, '/reports')} ? 'page'">대시보드</a>
+    <a th:href="@{/items}" th:classappend="${#strings.startsWith(currentPath, '/items') or #strings.startsWith(currentPath, '/links')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/items') or #strings.startsWith(currentPath, '/links')} ? 'page'">품목 마스터</a>
+    <a th:href="@{/checks}" th:classappend="${#strings.startsWith(currentPath, '/checks')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/checks')} ? 'page'">점검 결과</a>
     <a sec:authorize="hasAnyRole('APPROVER','ADMIN')" th:href="@{/approvals}"
-       th:classappend="${#strings.startsWith(currentPath, '/approvals')} ? 'active'">승인함</a>
+       th:classappend="${#strings.startsWith(currentPath, '/approvals')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/approvals')} ? 'page'">승인함</a>
     <a sec:authorize="hasAnyRole('STAFF','ADMIN')" th:href="@{/bids}"
-       th:classappend="${#strings.startsWith(currentPath, '/bids')} ? 'active'">입찰 공고 관리</a>
-    <a th:href="@{/external}" th:classappend="${#strings.startsWith(currentPath, '/external')} ? 'active'">바깥 변경 확인</a>
-    <a th:href="@{/std/search}" th:classappend="${#strings.startsWith(currentPath, '/std/search')} ? 'active'">표준코드 검색</a>
+       th:classappend="${#strings.startsWith(currentPath, '/bids')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/bids')} ? 'page'">입찰 공고 관리</a>
+    <a th:href="@{/external}" th:classappend="${#strings.startsWith(currentPath, '/external')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/external')} ? 'page'">바깥 변경 확인</a>
+    <a th:href="@{/std/search}" th:classappend="${#strings.startsWith(currentPath, '/std/search')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/std/search')} ? 'page'">표준코드 검색</a>
     <a sec:authorize="hasRole('ADMIN')" th:href="@{/std/versions}"
-       th:classappend="${#strings.startsWith(currentPath, '/std/versions')} ? 'active'">표준코드 판 관리</a>
-    <a th:href="@{/history}" th:classappend="${#strings.startsWith(currentPath, '/history')} ? 'active'">이력·작업 기록</a>
+       th:classappend="${#strings.startsWith(currentPath, '/std/versions')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/std/versions')} ? 'page'">표준코드 판 관리</a>
+    <a th:href="@{/history}" th:classappend="${#strings.startsWith(currentPath, '/history')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/history')} ? 'page'">이력·작업 기록</a>
     <a sec:authorize="hasRole('ADMIN')" th:href="@{/settings}"
-       th:classappend="${#strings.startsWith(currentPath, '/settings')} ? 'active'">설정</a>
+       th:classappend="${#strings.startsWith(currentPath, '/settings')} ? 'active'" th:aria-current="${#strings.startsWith(currentPath, '/settings')} ? 'page'">설정</a>
 </nav>
 
 <!-- 아래쪽 띠 -->

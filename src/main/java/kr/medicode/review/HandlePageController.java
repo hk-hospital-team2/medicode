@@ -29,7 +29,10 @@ public class HandlePageController {
                          @RequestParam(required = false) String note, @RequestParam(required = false) String rule,
                          @RequestParam(required = false) String filterStatus,
                          @RequestParam(defaultValue = "false") boolean urgent,
-                         @RequestParam(defaultValue = "false") boolean all, RedirectAttributes ra) {
+                         @RequestParam(defaultValue = "false") boolean all,
+                         @RequestParam(defaultValue = "false") boolean oldest,
+                         @RequestParam(defaultValue = "1") int page,
+                         @RequestParam(required = false) String q, RedirectAttributes ra) {
         try {
             ra.addFlashAttribute("handled", Concurrency.retry(() -> service.handleBulk(ids, status, note)));
         } catch (HandleException e) {
@@ -49,6 +52,15 @@ public class HandlePageController {
         }
         if (all) {
             ra.addAttribute("all", true);
+        }
+        if (oldest) {
+            ra.addAttribute("oldest", true);
+        }
+        if (q != null && !q.isBlank()) {
+            ra.addAttribute("q", q);
+        }
+        if (page > 1) {   // 보던 쪽으로(넘치면 /checks 가 마지막 쪽으로 맞춘다)
+            ra.addAttribute("page", page);
         }
         return "redirect:/checks";
     }

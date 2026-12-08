@@ -179,7 +179,7 @@ public final class BidExcelReader {
             return null;
         }
         String v = raw.strip();
-        if (v.length() == 8 && v.chars().allMatch(Character::isDigit)) {
+        if (v.length() == 8 && v.chars().allMatch(c -> c >= '0' && c <= '9')) {
             return "0" + v;
         }
         return v.length() == 9 && v.chars().allMatch(c -> c >= '0' && c <= '9') ? v : null;

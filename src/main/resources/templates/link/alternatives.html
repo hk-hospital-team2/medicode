@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('대체 후보')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div class="shell">
+    <nav th:replace="~{fragments/layout :: menu}"></nav>
+    <main class="content" th:with="it=${r.item}">
+        <div class="page-head">
+            <h1>대체 후보</h1>
+            <span class="muted">
+                <a class="code" th:href="@{/items(q=${it.hospCode}, id=${it.itemId}, tab='check')}" th:text="${it.hospCode}">A001</a>
+                · <span th:text="${it.ingredient}">성분</span> · <span th:text="${it.spec}">규격</span>
+                · 보험코드 <span class="code" th:text="${it.code} ?: '없음'">000000000</span>
+            </span>
+            <span class="tag ref" th:if="${it.demo}">시연용 데이터</span>
+        </div>
+
+        <div class="upload">
+            <span class="note">공급중단 품목을 대신할 수 있는 같은 성분 제품입니다. 심평원 일반명코드가 같은 것(성분·함량·제형 같음)을 먼저,
+                함량만 다른 것을 다음에 보여 줍니다. 후보는 보여 주기만 하고 연결을 바꾸지 않습니다.
+                <a th:href="@{/checks(rule='EXT-001')}">공급중단 목록으로</a></span>
+        </div>
+
+        <p class="info" th:if="${r.message != null}" th:text="${r.message}">까닭</p>
+
+        <th:block th:if="${r.gnlCode != null}">
+            <h2>지금 제품
+                <span class="muted">일반명코드 <span class="code" th:text="${r.gnlCode}">000000ATB</span></span></h2>
+            <p><span th:text="${@text.name(r.ownProduct)}">제품</span> <span class="muted" th:text="'(' + ${r.ownCompany} + ')'">(업체)</span></p>
+
+            <h2>후보 <span class="muted" th:text="${r.total} + '개' + (${r.total > r.alternatives.size()} ? ', 앞 ' + ${r.alternatives.size()} + '개만' : '')">0개</span></h2>
+            <p class="empty" th:if="${r.alternatives.isEmpty()}">현재 판에 같은 성분·제형의 다른 제품이 없습니다(취소·양도양수 종료 제외).</p>
+            <div class="table-scroll" th:unless="${r.alternatives.isEmpty()}">
+                <table class="grid">
+                    <thead><tr><th>구분</th><th>제품명</th><th>업체</th><th>규격</th><th>제품코드</th><th>일반명코드</th><th>확인</th></tr></thead>
+                    <tbody>
+                    <tr th:each="a : ${r.alternatives}" th:classappend="${a.supplyStopped} ? 'warn'">
+                        <td class="nowrap"><span class="tag" th:classappend="${a.tier == 1} ? 'info' : 'ref'" th:text="${a.tierLabel()}">성분·함량·제형 같음</span></td>
+                        <td th:text="${@text.name(a.productName)}">제품</td>
+                        <td><span th:text="${a.company}">업체</span> <span class="note" th:if="${a.sameCompany}">같은 업체</span></td>
+                        <td class="nowrap" th:text="${a.spec}">규격</td>
+                        <td class="code"><a th:if="${a.productCode != null}" th:href="@{/std/search(q=${a.productCode})}" th:text="${a.productCode}">000000000</a>
+                            <a th:if="${a.productCode == null}" th:href="@{/std/search(q=${a.stdCode})}" th:text="${a.stdCode}">0000000000000</a></td>
+                        <td class="code" th:text="${a.gnlCode}">000000ATB</td>
+                        <td>
+                            <span class="tag ok" th:if="${a.inHospital}">원내 사용 중</span>
+                            <span class="tag warn" th:if="${a.supplyStopped}">이 제품도 공급중단 공지</span>
+                            <a sec:authorize="hasAnyRole('STAFF','ADMIN')" th:if="${a.productCode != null}"
+                               th:href="@{/items(q=${it.hospCode}, id=${it.itemId}, tab='link', newCode=${a.productCode},
+                                         reason='EXT-001 공급중단 대체 후보: ' + ${@text.name(a.productName)} + '(' + ${a.company} + ')')}">이 코드로 제안</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="note">원내 사용 중 = 지금 다른 원내코드가 이 제품에 연결됨. 공급중단 공지가 있는 후보는 대체해도 다시 부족할 수 있어 연한 빨강 줄로 표시합니다.</p>
+        </th:block>
+    </main>
+</div>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

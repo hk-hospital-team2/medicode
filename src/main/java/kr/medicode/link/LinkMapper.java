@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import kr.medicode.link.LinkRecords.Match;
 import kr.medicode.link.LinkRecords.NewLink;
@@ -17,6 +18,10 @@ import kr.medicode.link.LinkViews.PackCheckRow;
 /** 자동 연결(MDC-010). SQL은 mapper/link/LinkMapper.xml. */
 @Mapper
 public interface LinkMapper {
+
+    /** item_link 쓰기 차례 잡기(V20261208_0900). 트랜잭션이 끝날 때까지 자동 연결·승인 중 하나만 돈다 */
+    @Select("SELECT name FROM app_lock WHERE name = 'item_link' FOR UPDATE")
+    String lockLinks();
 
     /** versionId 가 null 이면 현재 판 */
     Optional<Version> findVersion(@Param("versionId") Long versionId);
