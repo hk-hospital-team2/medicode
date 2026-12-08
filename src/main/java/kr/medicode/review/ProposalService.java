@@ -26,6 +26,7 @@ import kr.medicode.item.ItemViews.StdInfo;
 import kr.medicode.review.ProposalViews.ApproveResult;
 import kr.medicode.review.ProposalViews.Check;
 import kr.medicode.review.ProposalViews.ItemTarget;
+import kr.medicode.review.ProposalViews.Ingredient;
 import kr.medicode.review.ProposalViews.Precheck;
 import kr.medicode.review.ProposalViews.ProposalDetail;
 import kr.medicode.review.ProposalViews.ProposalRow;
@@ -137,7 +138,7 @@ public class ProposalService {
         Long vid = items.currentVersionId().orElse(null);
         List<StdInfo> newStd = stdRows(vid, p.newInsCode());
         List<StdInfo> oldStd = stdRows(vid, p.oldInsCode());
-        return new ProposalDetail(p, precheck(p.newInsCode()), newStd, oldStd, mine);
+        return new ProposalDetail(p, precheck(p.newInsCode()), newStd, oldStd, mine, ingredient(vid, p.oldInsCode(), p.newInsCode()));
     }
 
     /** REVIEW-005: 200 결과 / 403 본인 제안 / 404 / 409 이미 결재 / 422 확인 실패 */
@@ -200,6 +201,48 @@ public class ProposalService {
         checks.add(new Check("IN_VERSION", "현재 판에 있음", !rows.isEmpty(), inDetail));
         checks.add(active(rows, base));
         return new Precheck(base, List.copyOf(checks));
+    }
+
+    /**
+     * 이전 코드와 새 코드의 성분 비교(참고). 다른 약의 코드를 잘못 넣은 제안을 승인자가 놓치지 않게 한다.
+     * 승인 전 확인 3가지처럼 승인을 막지는 않는다(제조사 변경으로 함량·제형이 바뀌는 정상 사례가 있다).
+     */
+    @Transactional(readOnly = true)
+    public Ingredient ingredient(Long versionId, String oldCode, String newCode) {
+        if (versionId == null || newCode == null) {
+            return new Ingredient("UNKNOWN", null, null, "현재 표준코드 판이 없어 비교할 수 없습니다");
+        }
+        List<String> nw = mapper.gnlCodes(versionId, newCode);
+        if (oldCode == null || oldCode.isBlank()) {
+            return new Ingredient("UNKNOWN", null, first(nw), "이전 코드가 없어 비교하지 않습니다. 새 코드의 제품명이 이 약이 맞는지 확인하세요");
+        }
+        List<String> old = mapper.gnlCodes(versionId, oldCode);
+        return compare(old, nw);
+    }
+
+    static Ingredient compare(List<String> old, List<String> nw) {
+        if (old.isEmpty() || nw.isEmpty()) {
+            return new Ingredient("UNKNOWN", first(old), first(nw),
+                    (old.isEmpty() ? "이전 코드" : "새 코드") + "의 일반명코드가 현재 판에 없어 비교할 수 없습니다. 제품명을 직접 확인하세요");
+        }
+        for (String o : old) {
+            if (nw.contains(o)) {
+                return new Ingredient("SAME", o, o, "일반명코드 " + o + " 같음(성분·함량·제형 같음)");
+            }
+        }
+        for (String o : old) {
+            for (String n : nw) {
+                if (o.regionMatches(0, n, 0, 4)) {
+                    return new Ingredient("FORM", o, n, "성분은 같고 함량·제형이 다릅니다(" + o + " → " + n + "). 규격을 확인하세요");
+                }
+            }
+        }
+        return new Ingredient("DIFF", first(old), first(nw),
+                "주성분이 다릅니다(" + first(old) + " → " + first(nw) + "). 다른 약의 코드가 아닌지 꼭 확인하세요");
+    }
+
+    private static String first(List<String> v) {
+        return v.isEmpty() ? null : v.get(0);
     }
 
     /** 맞는 포장이 모두 허가 취소, 또는 모두 기준일까지 양도양수 종료면 실패(점검 CHK-003·004와 같은 기준) */

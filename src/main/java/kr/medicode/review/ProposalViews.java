@@ -61,7 +61,18 @@ public final class ProposalViews {
 
     /** REVIEW-004 상세: 제안, 승인 전 확인, 새 코드·지금 코드의 심평원 행(점검 엔진 순서로 고름), 본인 제안인지 */
     public record ProposalDetail(ProposalRow proposal, Precheck precheck, List<StdInfo> newStd, List<StdInfo> oldStd,
-                                 boolean mine) {
+                                 boolean mine, Ingredient ingredient) {
+    }
+
+    /**
+     * 이전 코드와 새 코드가 같은 약인지(참고, 승인을 막지 않음). 일반명코드 9자리 = 주성분 4 + 함량 2 + 투여·제형 3.
+     * level: SAME 성분·함량·제형 같음 / FORM 성분은 같고 함량·제형 다름 / DIFF 성분 다름 / UNKNOWN 비교할 수 없음
+     */
+    public record Ingredient(String level, String oldGnl, String newGnl, String detail) {
+
+        public boolean warn() {
+            return "FORM".equals(level) || "DIFF".equals(level);
+        }
     }
 
     /** REVIEW-005 승인 결과: 바뀐 연결과 승인 직후 재점검, 재점검 뒤 이 품목에 남은 검토 대상 규칙 */

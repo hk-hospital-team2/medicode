@@ -570,18 +570,26 @@ function renderProp(){
   const B={
     check:()=>{
       const pc=d.precheck;
-      const t=pc&&pc.checks&&pc.checks.length?tbl([['확인 항목',c=>c.label],['결과',c=>c.passed?'통과':'실패','c'],['내용',c=>c.detail||'']],pc.checks,''):'<div style="color:#6B7B8F;padding:8px">승인 전 확인 기록이 없습니다.</div>';
+      // 같은 성분인지(참고, 승인을 막지 않음): 다른 약의 코드를 잘못 넣은 제안을 승인자가 놓치지 않게 한 줄 더 보인다
+      const ig=d.ingredient,igw=!!(ig&&(ig.level==='FORM'||ig.level==='DIFF'));
+      const rows=(pc&&pc.checks||[]).concat(ig?[{label:'같은 성분(참고)',res:{SAME:'같음',FORM:'주의',DIFF:'주의',UNKNOWN:'확인 불가'}[ig.level]||ig.level,detail:ig.detail}]:[]);
+      // 상세 칸 높이가 낮다: 옆으로 넘치지 않게 칸 너비를 정하고 긴 내용은 말줄임(마우스를 올리면 전체), 4줄이 다 보이게 표 높이를 줄이지 않는다
+      const t=pc&&pc.checks&&pc.checks.length?`<div class="grid" style="flex:none;overflow-x:hidden"><table style="width:100%;min-width:0"><colgroup><col style="width:130px"><col style="width:64px"><col></colgroup><thead><tr><th>확인 항목</th><th>결과</th><th>내용</th></tr></thead><tbody>${rows.map(c=>{const v=c.res||(c.passed?'통과':'실패'),bad=c.res?igw:!c.passed;
+        return `<tr><td title="${esc(c.label)}">${esc(c.label)}</td><td class="c${bad?' red':''}">${esc(v)}</td><td${bad?' class="red"':''} title="${esc(c.detail||'')}">${esc(c.detail||'')}</td></tr>`}).join('')}</tbody></table></div>`:'<div style="color:#6B7B8F;padding:8px">승인 전 확인 기록이 없습니다.</div>';
       const can=p.status==='PENDING'&&!d.mine;
+      // 상세 칸 높이가 낮아 경고는 결재 단추 줄 왼쪽에 둔다(확인 표 4줄이 잘리지 않게)
+      const igm=igw?`<span class="red" style="margin-right:auto">${ig.level==='DIFF'?'주성분이 다릅니다. 새 코드의 제품명을 확인하세요.':'함량·제형이 다릅니다. 새 코드의 규격을 확인하세요.'}</span>`:'';
       // 버튼이 왜 없는지 알 수 있게, 내가 낸 제안일 때만 한 줄 알린다(MDC-002)
       return t+(p.status==='PENDING'&&d.mine?'<div style="color:#6B7B8F;padding:6px">본인이 낸 제안은 결재할 수 없습니다. 다른 승인자가 결재합니다.</div>':'')+
-        (can?'<div class="btns" style="margin-top:6px"><button class="b" id="pp-ok">승인</button><button class="b" id="pp-no">반려</button></div>':'');
+        (can?'<div class="btns" style="margin-top:4px;align-items:center">'+igm+'<button class="b" id="pp-ok">승인</button><button class="b" id="pp-no">반려</button></div>':'');
     },
     new:()=>tbl(stdCols,d.newStd,'새 코드에 해당하는 공식 행이 없습니다.'),
     old:()=>tbl(stdCols,d.oldStd,'지금 코드에 해당하는 공식 행이 없습니다.')
   };
   $('#d-body').innerHTML=B[DET.tab]();
   const ok=$('#pp-ok'),no=$('#pp-no');
-  if(ok)ok.onclick=()=>dialog('확인',esc('제안 '+p.proposalId+'번을 승인해 연결을 '+(p.oldInsCode||'없음')+' → '+p.newInsCode+' 로 바꿉니다. 계속할까요?'),[['예',async()=>{
+  const ig=d.ingredient,igd=ig&&(ig.level==='FORM'||ig.level==='DIFF')?`<div class="red" style="margin-top:6px">${esc(ig.detail)}</div>`:'';
+  if(ok)ok.onclick=()=>dialog('확인',esc('제안 '+p.proposalId+'번을 승인해 연결을 '+(p.oldInsCode||'없음')+' → '+p.newInsCode+' 로 바꿉니다. 계속할까요?')+igd,[['예',async()=>{
     try{const r=await send('/api/proposals/'+p.proposalId+'/approve','POST');setTimeout(()=>msg('승인했습니다. '+(r.remainingRules&&r.remainingRules.length?'아직 남은 검토 대상: '+r.remainingRules.join(', '):'남은 검토 대상이 없습니다.'),()=>drawProp()),50)}
     catch(e){const pc=e.body&&e.body.precheck;setTimeout(()=>msg(e.message+(pc&&pc.checks?'\n'+pc.checks.filter(c=>!c.passed).map(c=>c.label+': '+(c.detail||'')).join('\n'):'')),50)}
   }],['아니오']]);

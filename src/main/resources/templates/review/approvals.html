@@ -97,6 +97,12 @@
                             <strong th:text="${c.label}">9자리 숫자</strong>
                             <span th:text="${c.detail}">설명</span>
                         </li>
+                        <li th:if="${detail.ingredient != null}" th:with="ig=${detail.ingredient}">
+                            <span><span class="tag" th:classappend="${ig.warn()} ? 'danger' : (${ig.level == 'SAME'} ? 'ok' : '')"
+                                        th:text="${ig.level == 'SAME'} ? '같음' : (${ig.warn()} ? '주의' : '확인 불가')">같음</span></span>
+                            <strong>같은 성분(참고)</strong>
+                            <span th:text="${ig.detail}">설명</span>
+                        </li>
                     </ul>
 
                     <h3>새 코드의 심평원 정보</h3>

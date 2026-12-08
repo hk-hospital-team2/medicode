@@ -62,6 +62,13 @@ public interface ProposalMapper {
     int insertLink(@Param("itemId") long itemId, @Param("versionId") long versionId, @Param("insCode") String insCode,
                    @Param("repCode") String repCode, @Param("itemSeq") String itemSeq, @Param("proposalId") long proposalId);
 
+    /** 보험코드(제품·대표·포장 9자리)에 맞는 심평원 행의 일반명코드(주성분코드 9자리). 같은 성분인지 비교용 */
+    @Select("""
+            SELECT gnl_code FROM std_code WHERE version_id = #{versionId} AND product_code = #{code} AND gnl_code IS NOT NULL
+            UNION SELECT gnl_code FROM std_code WHERE version_id = #{versionId} AND rep9 = #{code} AND gnl_code IS NOT NULL
+            UNION SELECT gnl_code FROM std_code WHERE version_id = #{versionId} AND std9 = #{code} AND gnl_code IS NOT NULL""")
+    List<String> gnlCodes(@Param("versionId") long versionId, @Param("code") String code);
+
     @Select("SELECT user_id FROM app_user WHERE login_id = #{loginId}")
     Optional<Long> userId(@Param("loginId") String loginId);
 }
