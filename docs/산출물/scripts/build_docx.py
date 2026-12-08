@@ -151,7 +151,7 @@ def dev_body():
         ("l", "아키텍처 구성안", "Controller(화면·요청) → Service(업무 규칙, @Transactional) → Mapper(SQL). 기능별 패키지 kr.medicode.<기능>. "
                           "대량 적재는 Spring Batch, 승인·처리는 한 트랜잭션에서 감사 기록과 재점검까지"),
         ("img", "arch_request.png", 12.0, "[그림 4] 요청 처리 흐름(승인 예)"),
-        ("l", "구현 언어", "Java 17, SQL(MariaDB), HTML·CSS·JavaScript(Thymeleaf 화면)"),
+        ("l", "구현 언어", "Java 17, SQL(MariaDB), HTML·CSS·JavaScript(업무 화면 /app, Thymeleaf 화면)"),
         ("l", "사용 기술", "Spring Boot 4.1.3(Web MVC · Security · Batch · Validation), Thymeleaf, MyBatis 4.1.0, MariaDB 11.8, Flyway, "
                       "Apache POI, Commons CSV, RestClient(공공데이터포털), JUnit 5 · Testcontainers"),
         ("l", "사용 도구", "IntelliJ IDEA, Gradle Wrapper, Docker Desktop(Compose), Git · GitHub(PR · Actions CI), Slack"),

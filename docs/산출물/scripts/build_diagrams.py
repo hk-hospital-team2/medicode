@@ -69,7 +69,7 @@ def diagrams():
     subgraph APP["Spring Boot 4.1.3 앱 (Java 17, 내장 Tomcat)"]
         direction TB
         SEC["Spring Security<br/>세션 로그인 · 역할 · CSRF · 제안자≠승인자"]
-        WEB["Controller<br/>Thymeleaf 화면(GET) · JSON API(/api, fetch)"]
+        WEB["Controller<br/>업무 화면 /app(정적 HTML·JS, fetch) · Thymeleaf 메뉴 화면 · JSON API(/api)"]
         SVC["Service<br/>연결 · 점검 · 재점검 · 승인 규칙<br/>@Transactional · AuditService"]
         MAP["MyBatis Mapper<br/>SQL(XML)"]
         JOB["Spring Batch 작업<br/>STD_LOAD · BID_MERGE · LINK_AUTO<br/>RECHECK · MFDS_COLLECT"]
@@ -235,8 +235,11 @@ def diagrams():
     UC10 -. "«include»" .-> UC13
     style SYS fill:#FAFAFA,stroke:#7F7F7F"""
 
-    ia = ["flowchart LR", '    L["SCR-01 로그인"] --> H["SCR-02 대시보드"]']
+    ia = ["flowchart LR", '    L["SCR-01 로그인"] -- "로그인 뒤" --> SCR12["SCR-12 업무 화면(/app)<br/>탭 14개"]',
+          '    SCR12 -. "같은 기능을 메뉴 화면으로" .-> H["SCR-02 대시보드"]']
     for s in D.SCREENS[2:]:
+        if s.get("layout") == "app":
+            continue
         ia.append(f'    H --> {s["id"].replace("-", "")}["{s["id"]} {s["name"]}<br/>{s["roles"]}"]')
     ia += ['    SCR06 -- "연결 변경 제안" --> SCR08', '    SCR07 -- "후속 코드로 제안" --> SCR06',
            '    SCR09 -- "EXT 검토 대상" --> SCR07', '    H -- "규칙 카드" --> SCR07']
