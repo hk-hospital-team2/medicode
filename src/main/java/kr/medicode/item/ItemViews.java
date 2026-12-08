@@ -55,7 +55,12 @@ public final class ItemViews {
     /** 목록 한 줄. checks = 해소되지 않은 검토 대상의 규칙 번호(쉼표), urgent = 그중 우선 검토가 있는지 */
     public record ItemRow(long itemId, String hospCode, String insCode, String hospInsCode, String ingredient,
                           String spec, String bidGroup, boolean exitPrevent, boolean demo, String linkMethod,
-                          String productName, String checks, boolean urgent) {
+                          String productName, String checks, boolean urgent, String urgentChecks) {
+
+        /** 이 규칙에 우선 검토 건이 있는지(태그 색을 규칙마다 따로) */
+        public boolean urgent(String rule) {
+            return urgentChecks != null && List.of(urgentChecks.split(",")).contains(rule);
+        }
 
         public String linkLabel() {
             return linkMethod == null ? "연결 전" : LinkMethod.labelOf(linkMethod);

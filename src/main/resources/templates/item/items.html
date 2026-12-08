@@ -95,7 +95,7 @@
                             <td class="nowrap" th:text="${r.linkLabel()}">① 제품코드</td>
                             <td>
                                 <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c}, q=${r.hospCode})}"
-                                   th:classappend="${r.urgent} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
+                                   th:classappend="${r.urgent(c)} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
                             </td>
                         </tr>
                         </tbody>

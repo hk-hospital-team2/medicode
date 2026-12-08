@@ -14,7 +14,7 @@
     .handle-panel textarea { display: block; width: 100%; max-width: 40rem; margin-top: .25rem; }
     .handle-panel .picked { font-weight: 700; color: var(--brand); }
     /* 고른 대상이 있으면 화면 아래에 붙음(U-01). 긴 안내는 숨겨 높이를 줄인다 */
-    .handle-panel.floating { position: sticky; bottom: 0; z-index: 5; background: var(--panel); box-shadow: 0 -4px 12px rgba(0, 0, 0, .15); }
+    .handle-panel.floating { position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 2px solid var(--brand); }
     .handle-panel.floating .long { display: none; }
     .handle-panel.floating legend { background: var(--panel); padding: 0 .4rem; }
     .handle-panel.floating textarea { height: 2.4rem; }
@@ -247,7 +247,7 @@
                             </div>
                         </td>
                         <td th:if="${rule == 'CHK-010'}">
-                            <span class="tag danger" th:text="${d['specialClass']}">마약</span>
+                            <span class="tag" th:classappend="${r.priorityFlag == 'INFO'} ? 'ref' : 'warn'" th:text="${d['specialClass']}">마약</span>
                             <span th:text="${d['bidGroup']} ?: '(입찰그룹 없음)'">입찰그룹</span>
                             <span class="note" th:text="${d['note']}">내용</span>
                         </td>
