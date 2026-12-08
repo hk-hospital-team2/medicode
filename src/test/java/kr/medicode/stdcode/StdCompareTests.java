@@ -159,7 +159,7 @@ class StdCompareTests {
     }
 
     /**
-     * 해마다 바뀐 양(MDC-003 ⑤): 지난 판을 나중에 올려도 앞뒤 판과 자동으로 비교돼, 기준일 순으로 이웃한 판끼리 이어진다.
+     * 해마다 바뀐 데이터(MDC-003 ⑤): 지난 판을 나중에 올려도 앞뒤 판과 자동으로 비교돼, 기준일 순으로 이웃한 판끼리 이어진다.
      * 새 판(2094) → 지난 판(2093-01) → 가운데 판(2093-07) 순서로 올린다.
      */
     @Test
@@ -184,7 +184,7 @@ class StdCompareTests {
 
         mvc.perform(get("/std/versions").with(user("admin1").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("해마다 바뀐 양")))
+                .andExpect(content().string(containsString("해마다 바뀐 데이터")))
                 .andExpect(content().string(containsString("2093-07-31 → " + NEW)));
     }
 

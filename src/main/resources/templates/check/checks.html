@@ -23,7 +23,7 @@
         </div>
 
         <div class="wk">
-            <div class="lt">
+            <div class="lt one">
                 <!-- 점검 대상 목록 -->
                 <section class="pn grow" aria-label="점검 대상 목록">
                     <form th:action="@{/checks}" method="get" class="hd" aria-label="검토 대상 거르기">
@@ -199,79 +199,78 @@
                 </tbody>
             </table>
                         </div>
-            <fieldset class="handle-panel" th:if="${canHandle}" th:disabled="${handleableCount == 0}">
-                <legend class="sr-only">고른 대상 처리</legend>
-                <div class="hp-row">
-                    <span class="hp-title">고른 대상 처리 <span class="count" id="pick-count">0건 고름</span></span>
-                    <div class="seg" role="radiogroup" aria-label="처리 결과">
-                        <label><input type="radio" name="status" value="DONE" required
-                                      th:checked="${draftStatus == null or draftStatus == 'DONE'}"> 조치 완료</label>
-                        <label><input type="radio" name="status" value="EXCEPT" th:checked="${draftStatus == 'EXCEPT'}"> 정상(예외)</label>
-                    </div>
-                    <label class="memo">근거 메모
-                        <textarea name="note" rows="1" maxlength="500" required th:text="${draftNote}" aria-label="근거 메모(필수, 500자까지)"
-                                  placeholder="필수 · 500자까지 (예: 후속 제품 코드로 연결 변경 제안함)"></textarea>
-                    </label>
-                    <button type="submit" class="btn">처리</button>
-                </div>
-                <div class="hp-sub">
-                    <span class="note" th:if="${handleableCount == 0}">이 목록에는 처리할 미처리 대상이 없습니다.</span>
-                    <th:block th:if="${rule == 'CHK-001'}">
-                        <button type="button" class="btn line small" id="pick-no-code">보험코드 없는 품목 고르기 → 코드 대상 아님</button>
-                        <span class="note" title="내역서에 보험코드가 아예 없는 조제용 원료·소독제 등을 모두 고르고 정상(예외)·근거를 채웁니다. 확인한 뒤 [처리]를 누르세요(MDC-013 ③).">조제용 원료·소독제 등을 한 번에 고르고 정상(예외)·근거를 채웁니다(MDC-013 ③).</span>
-                    </th:block>
-                    <span class="note">고른 대상에 같은 처리와 근거를 남기고, 건마다 감사 이력에 기록합니다.
-                        <th:block th:if="${rule == 'CHK-005'}">그룹을 고르면 그 그룹의 미처리 원내코드를 모두 처리합니다.</th:block></span>
-                </div>
-            </fieldset>
                     </form>
                 </section>
 
+            </div>
+
+            <!-- 오른쪽: 품목 정보 · 처리 · 규칙별 현황 (왼쪽은 점검 대상 목록만 크게) -->
+            <aside class="rt side" aria-label="선택한 검토 대상과 처리">
+                <section class="side-box detail-box">
+                    <h5>품목 정보 <span class="note">(점검 대상)</span></h5>
+                    <div id="work-detail">
+                        <p class="empty">왼쪽 점검 대상 목록에서 품목을 고르세요.</p>
+                    </div>
+                </section>
+
+                <!--/* 처리 입력칸: form 속성으로 왼쪽 목록의 handle-form 에 붙는다(보내는 값은 그대로) */-->
+                <fieldset class="side-box handle-side" th:if="${canHandle and tab != null and !items.isEmpty()}" th:disabled="${handleableCount == 0}">
+                    <legend class="sr-only">고른 대상 처리</legend>
+                    <h5>고른 대상 처리 <span class="count" id="pick-count">0건 고름</span></h5>
+                    <p class="note" th:if="${handleableCount == 0}">이 목록에는 처리할 미처리 대상이 없습니다.</p>
+                    <div class="seg full" role="radiogroup" aria-label="처리 결과">
+                        <label><input type="radio" name="status" value="DONE" required form="handle-form"
+                                      th:checked="${draftStatus == null or draftStatus == 'DONE'}"> 조치 완료</label>
+                        <label><input type="radio" name="status" value="EXCEPT" form="handle-form" th:checked="${draftStatus == 'EXCEPT'}"> 정상(예외)</label>
+                    </div>
+                    <textarea name="note" rows="3" maxlength="500" required form="handle-form" th:text="${draftNote}" aria-label="근거 메모(필수, 500자까지)"
+                              placeholder="근거 메모 · 필수, 500자까지 (예: 후속 제품 코드로 연결 변경 제안함 / 병원 확인 결과 같은 제품이라 정상)"></textarea>
+                    <button type="submit" class="btn wide" form="handle-form">처리</button>
+                    <th:block th:if="${rule == 'CHK-001'}">
+                        <button type="button" class="btn line wide" id="pick-no-code">보험코드 없는 품목 고르기 → 코드 대상 아님</button>
+                        <p class="note">내역서에 보험코드가 아예 없는 조제용 원료·소독제 등을 모두 고르고 정상(예외)·근거를 채웁니다. 확인한 뒤 [처리]를 누르세요(MDC-013 ③).</p>
+                    </th:block>
+                    <p class="note">고른 대상에 같은 처리와 근거를 남기고, 건마다 감사 이력에 기록합니다.
+                        <th:block th:if="${rule == 'CHK-005'}">그룹을 고르면 그 그룹의 미처리 원내코드를 모두 처리합니다.</th:block></p>
+                </fieldset>
+                <section class="side-box" th:unless="${canHandle}">
+                    <h5>안내</h5>
+                    <p class="note">승인자는 점검 결과를 보기만 합니다. 담당자가 낸 연결 변경 제안은 <a th:href="@{/approvals}">승인함</a>에서 승인·반려합니다.
+                        원내코드를 누르면 품목 마스터에서 병원 정보와 심평원 정보를 나란히 봅니다.</p>
+                </section>
+
                 <!-- 규칙별 현황 · 다시 점검 -->
-                <section class="pn" aria-label="점검 규칙">
-                    <div class="hd">
-                        <b>규칙별 현황</b>
-                        <span class="note" th:if="${run}">최근 점검 <b th:text="${#temporals.format(run.startedAt, 'yyyy-MM-dd HH:mm')}">2026-12-06 10:00</b>
-                            (<span th:text="${run.triggerType == 'LOAD'} ? '판 적재' : (${run.triggerType == 'MANUAL'} ? '화면에서 실행' : ${run.triggerType})">판 적재</span>)
-                            · 기준 판 <b th:text="${run.baseDate}">2026-08-31</b>
-                            · 신규 <span th:text="${run.newCnt}">0</span>, 유지 <span th:text="${run.keepCnt}">0</span>,
-                            재발 <span th:text="${run.reopenCnt}">0</span>, 해소 <span th:text="${run.resolvedCnt}">0</span></span>
-                        <span class="note" th:unless="${run}">아직 점검한 적이 없습니다. 표준코드 판을 적재하면 자동 연결 다음에 저절로 돕니다.</span>
+                <section class="side-box rules-side" aria-label="점검 규칙">
+                    <h5>규칙별 현황
                         <span class="sp"></span>
-                        <a th:href="@{/checks/accuracy}">점검 정확도</a>
+                        <a class="note" th:href="@{/checks/accuracy}">점검 정확도</a>
                         <form sec:authorize="hasAnyRole('STAFF','ADMIN')" th:action="@{/checks/run}" method="post" class="inline"
                               title="현재 표준코드 판으로 CHK-001~006·010·012를 다시 돌립니다. 원인 값이 같으면 유지, 바뀌었거나 다시 나오면 재발, 안 나온 대상은 해소.">
                             <input type="hidden" name="rule" th:value="${rule}">
                             <button type="submit" class="btn small">다시 점검</button>
                         </form>
-                    </div>
-                    <div class="bd">
-                        <table class="grid selectable">
-                            <thead><tr><th>규칙</th><th>이름</th><th>구분</th><th class="num">검토 대상</th><th class="num">미처리</th><th class="num">우선 검토</th></tr></thead>
-                            <tbody>
-                            <tr th:each="t : ${tabs}" th:attr="aria-current=${t.ruleId == rule} ? 'page' : null">
-                                <td class="code"><a th:href="@{/checks(rule=${t.ruleId})}" th:text="${t.ruleId}">CHK-001</a></td>
-                                <td><a th:href="@{/checks(rule=${t.ruleId})}" th:text="${t.name}">규칙 이름</a></td>
-                                <td><span class="tag" th:classappend="${t.priority == 'M'} ? 'danger' : 'ref'" th:text="${t.priority == 'M'} ? '필수' : '권장'">필수</span></td>
-                                <td class="num"><span th:text="${t.active}">0</span><span class="note" th:if="${t.countByGroup}"> 그룹</span></td>
-                                <td class="num" th:text="${t.openCount}">0</td>
-                                <td class="num" th:classappend="${t.urgent > 0} ? 'danger'" th:text="${t.urgent}">0</td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    </h5>
+                    <p class="note run-info" th:if="${run}">
+                        <span>최근 점검 <b th:text="${#temporals.format(run.startedAt, 'MM-dd HH:mm')}">12-06 10:00</b>
+                            (<span th:text="${run.triggerType == 'LOAD'} ? '판 적재' : (${run.triggerType == 'MANUAL'} ? '화면에서 실행' : (${run.triggerType == 'MFDS'} ? '식약처 수집' : (${run.triggerType == 'APPROVE'} ? '연결 변경 승인' : ${run.triggerType})))">판 적재</span>)</span>
+                        <span>기준 판 <b th:text="${run.baseDate}">2026-08-31</b></span>
+                        <span>신규 <b th:text="${run.newCnt}">0</b> · 유지 <b th:text="${run.keepCnt}">0</b> · 재발 <b th:text="${run.reopenCnt}">0</b> · 해소 <b th:text="${run.resolvedCnt}">0</b></span>
+                    </p>
+                    <p class="note" th:unless="${run}">아직 점검한 적이 없습니다. 표준코드 판을 적재하면 자동 연결 다음에 저절로 돕니다.</p>
+                    <table class="grid selectable compact">
+                        <thead><tr><th>규칙</th><th>이름</th><th class="num">대상</th><th class="num">미처리</th><th class="num">우선</th></tr></thead>
+                        <tbody>
+                        <tr th:each="t : ${tabs}" th:attr="aria-current=${t.ruleId == rule} ? 'page' : null">
+                            <td><a class="code" th:href="@{/checks(rule=${t.ruleId})}" th:text="${t.ruleId}">CHK-001</a>
+                                <span class="pri" th:classappend="${t.priority == 'M'} ? 'must'" th:text="${t.priority == 'M'} ? '필수' : '권장'">필수</span></td>
+                            <td class="name"><a th:href="@{/checks(rule=${t.ruleId})}" th:text="${t.name}">규칙 이름</a></td>
+                            <td class="num"><span th:text="${t.active}">0</span><span class="unit" th:if="${t.countByGroup}">그룹</span></td>
+                            <td class="num" th:text="${t.openCount}">0</td>
+                            <td class="num" th:classappend="${t.urgent > 0} ? 'danger'" th:text="${t.urgent}">0</td>
+                        </tr>
+                        </tbody>
+                    </table>
                 </section>
-            </div>
-
-            <!-- 오른쪽 품목 양식: 목록에서 고른 줄의 칸을 이름표·값으로 보여 준다 -->
-            <aside class="rt" aria-label="선택한 검토 대상">
-                <h5>품목 정보 <span class="note">(점검 대상)</span></h5>
-                <div id="work-detail">
-                    <p class="empty">왼쪽 점검 대상 목록에서 품목을 고르세요.</p>
-                </div>
-                <h5>안내</h5>
-                <p class="note">원내코드를 누르면 품목 마스터에서 병원 정보와 심평원 정보를 나란히 봅니다. 연결을 바꿀 때는 [연결 변경 제안] → 승인자가 확정합니다.
-                    처리(조치 완료·정상 예외)는 왼쪽 목록에서 고른 뒤 아래 [처리]로 합니다.</p>
             </aside>
         </div>
             <script th:if="${canHandle}">
@@ -284,8 +283,8 @@
                                 b.checked = b.dataset.noCode === 'true';
                                 if (b.checked) { n++; }
                             });
-                            document.querySelector('#handle-form input[name=status][value=EXCEPT]').checked = true;
-                            var note = document.querySelector('#handle-form textarea[name=note]');
+                            document.querySelector('input[name=status][value=EXCEPT][form=handle-form]').checked = true;
+                            var note = document.querySelector('textarea[name=note][form=handle-form]');
                             if (!note.value.trim()) {
                                 note.value = '코드 대상 아님: 보험코드가 없는 조제용 원료·소독제 등(입찰 내역서 표준코드 칸이 비어 있음)';
                             }
@@ -341,7 +340,7 @@
                     var n = form.querySelectorAll('input[name=ids]:checked').length;
                     cnt.textContent = n + '건 고름'; cnt.classList.toggle('on', n > 0);
                 }
-                if (form) { form.addEventListener('change', count); form.addEventListener('click', function () { setTimeout(count); }); count(); }
+                if (form) { form.addEventListener('change', count); document.addEventListener('click', function () { setTimeout(count); }); count(); }
                 var first = Array.prototype.find.call(table.tBodies[0].rows, function (r) { return !r.querySelector('th'); });
                 if (first) { show(first); }
             })();

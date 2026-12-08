@@ -68,7 +68,7 @@ public class StdCompareService {
     }
 
     /**
-     * 적재가 끝난 판을 바로 뒤 기준일 판과 비교한다. 지난 판(예: 2024-10-14)을 나중에 올려도 해마다 바뀐 양이
+     * 적재가 끝난 판을 바로 뒤 기준일 판과 비교한다. 지난 판(예: 2024-10-14)을 나중에 올려도 해마다 바뀐 데이터이
      * 끊기지 않게 한다(MDC-003 ⑤). 뒤 판이 없거나 적재가 안 끝났거나 이미 비교했으면 empty.
      */
     @Transactional
@@ -86,7 +86,7 @@ public class StdCompareService {
     }
 
     /**
-     * 해마다 바뀐 양(MDC-003 ⑤): 적재가 끝난 판을 기준일 순으로 놓고 이웃한 두 판마다 비교 결과를 붙인다.
+     * 해마다 바뀐 데이터(MDC-003 ⑤): 적재가 끝난 판을 기준일 순으로 놓고 이웃한 두 판마다 비교 결과를 붙인다.
      * 아직 비교하지 않은 쌍은 compare 가 null.
      */
     public List<StdYearStep> yearSteps(List<StdVersionView> all) {
