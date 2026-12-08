@@ -195,3 +195,9 @@ button.b.sm.pri{background:var(--navy);border-color:var(--navy);color:#fff;font-
 button.b.sm.pri:disabled{background:#B8C4D3;border-color:#B8C4D3;cursor:default}
 button.b.sm.pri em{font-style:normal}
 .grid input.rk{width:14px;height:14px;margin:0;vertical-align:middle;cursor:pointer}
+/* 화면 전체가 길 때(판갱신 비교·설정): 화면째 세로로 움직인다. 더 있다는 것을 알 수 있게 얇은 막대는 남긴다 */
+.scr.pg{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.scr.pg>*{flex:none}
+/* 탭 줄: 막대 없이 휠·드래그·활성 탭 자동 이동으로 움직인다 */
+.mdi{scrollbar-width:none;-ms-overflow-style:none}
+.mdi::-webkit-scrollbar{display:none}

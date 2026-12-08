@@ -67,11 +67,11 @@ public class BidUploadService {
 
     @Transactional
     public BidUploadResult upload(InputStream in, String fileName, String noticeNo, LocalDate postedDate, String kind) {
-        // 파일 종류부터 본다. 다른 파일을 올리면 "글 번호를 넣어 주세요"가 먼저 나와 무엇이 틀렸는지 헷갈렸다(12-07 흐름 점검 U-17)
-        String lowerName = fileName == null ? "" : fileName.toLowerCase(java.util.Locale.ROOT);
-        if (!lowerName.isBlank() && !lowerName.endsWith(".xlsx") && !lowerName.endsWith(".csv")) {
+        // 파일 종류부터 본다. CSV를 올리면 "글 번호를 넣어 주세요"가 먼저 나와 무엇이 틀렸는지 헷갈렸다(12-07 흐름 점검 U-17)
+        if (fileName != null && !fileName.isBlank() && !fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx")
+                && !isCsv(fileName)) {
             throw new BidException(HttpStatus.BAD_REQUEST,
-                    "입찰품목 내역서 엑셀 파일(.xlsx) 또는 병원 약 목록 CSV(.csv)만 올릴 수 있습니다.");
+                    "입찰품목 내역서 엑셀 파일(.xlsx) 또는 병원 약 목록 CSV(.csv)만 올릴 수 있습니다. 받은 파일을 그대로 올려 주세요.");
         }
         Guess g = guess(fileName);
         String no = blank(noticeNo) ? g.noticeNo() : noticeNo.strip();
