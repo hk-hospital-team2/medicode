@@ -71,7 +71,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(7,187,166,.45);ou
 .st-open{color:var(--red);font-weight:bold}.st-done{color:#1B6FD1;font-weight:bold}.st-exc{color:#667}
 .red{color:var(--red)}
 
-.detail{height:232px;display:flex;gap:8px;min-height:0}
+/* 아래 상세 칸: 화면이 크면 함께 커진다(232px 고정이면 1080p에서도 확인 표·공식 행이 잘려 스크롤해야 했음) */
+.detail{height:clamp(232px,34vh,420px);display:flex;gap:8px;min-height:0}
 .detail.off{display:none}
 .pn{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:3px;min-width:0;min-height:0;overflow:hidden}
 .pn>.ph{height:28px;line-height:28px;padding:0 10px;background:linear-gradient(#EAF0F8,#DCE6F2);border-bottom:1px solid #A9BBD3;color:var(--navy);font-weight:bold;display:flex}
