@@ -10,6 +10,8 @@
             <h1>이력·작업 기록</h1>
             <span class="muted">누가 언제 무엇을 했는지 남은 기록입니다. 화면·API 어디에서도 고치거나 지울 수 없고, DB도 수정·삭제를 거절합니다.</span>
         </div>
+        <div class="alert" th:if="${error}" role="alert"><strong th:text="${error}">오류</strong></div>
+        <div class="info" th:if="${info}" role="status" th:text="${info}">안내</div>
 
         <!-- 골라 보기: 사람·작업·기간·대상 -->
         <form class="filters" th:action="@{/history}" method="get" role="search">
