@@ -41,6 +41,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class CheckService {
 
+    /** 점검 결과 화면 한 쪽 건수 */
+    public static final int PAGE_SIZE = 100;
+
     private static final int CHUNK = 500;
     private static final Set<String> STATUSES = Set.of("OPEN", "DONE", "EXCEPT");
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
@@ -218,7 +221,21 @@ public class CheckService {
     @Transactional(readOnly = true)
     public List<ResultItem> results(String ruleId, boolean includeResolved, String status, boolean urgent, boolean oldest) {
         String st = status != null && STATUSES.contains(status) ? status : null;
-        return mapper.results(ruleId, includeResolved, st, urgent, oldest).stream().map(r -> new ResultItem(r, detail(r))).toList();
+        return mapper.results(ruleId, includeResolved, st, urgent, oldest, null, null).stream()
+                .map(r -> new ResultItem(r, detail(r))).toList();
+    }
+
+    /** 화면 한 쪽(PAGE_SIZE 건). 쪽 번호는 1 ~ 마지막 쪽으로 맞춘다. CHK-005 그룹이 쪽 경계에서 나뉠 수 있다(처리는 그룹 전체) */
+    @Transactional(readOnly = true)
+    public CheckViews.ResultPage resultPage(String ruleId, boolean includeResolved, String status, boolean urgent,
+                                            boolean oldest, int page) {
+        String st = status != null && STATUSES.contains(status) ? status : null;
+        long total = mapper.resultCount(ruleId, includeResolved, st, urgent);
+        int pages = (int) Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+        int p = Math.min(Math.max(1, page), pages);
+        List<ResultItem> items = mapper.results(ruleId, includeResolved, st, urgent, oldest, (p - 1) * PAGE_SIZE, PAGE_SIZE)
+                .stream().map(r -> new ResultItem(r, detail(r))).toList();
+        return new CheckViews.ResultPage(items, total, p, PAGE_SIZE);
     }
 
     @Transactional(readOnly = true)

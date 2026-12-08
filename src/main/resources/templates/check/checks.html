@@ -91,7 +91,8 @@
         <th:block th:if="${tab}">
             <h2>
                 <span class="code" th:text="${tab.ruleId}">CHK-001</span> <span th:text="${tab.name}">규칙</span>
-                <span class="muted" th:text="(${tab.countByGroup} ? ${tab.active} + '그룹 · ' : '') + ${items.size()} + '건'">0건</span>
+                <span class="muted" th:text="(${tab.countByGroup} ? ${tab.active} + '그룹 · ' : '') + ${result.total} + '건'
+                      + (${result.totalPages() > 1} ? ' · ' + ${result.page} + ' / ' + ${result.totalPages()} + '쪽' : '')">0건</span>
             </h2>
             <form th:action="@{/checks}" method="get" class="filters" aria-label="검토 대상 거르기">
                 <input type="hidden" name="rule" th:value="${rule}">
@@ -272,6 +273,10 @@
                 </th:block>
                 </tbody>
             </table>
+            <nav class="pager" aria-label="쪽 이동" th:if="${result.totalPages() > 1}">
+                <a th:if="${result.hasPrev()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, page=${result.page - 1})}">← 이전 100건</a>
+                <a th:if="${result.hasNext()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, page=${result.page + 1})}">다음 100건 →</a>
+            </nav>
 
             <fieldset class="handle-panel" th:if="${canHandle}" th:disabled="${handleableCount == 0}">
                 <legend>고른 대상 처리 <span class="picked" id="picked-count" aria-live="polite">· 아직 고른 대상 없음</span></legend>

@@ -2,6 +2,7 @@ package kr.medicode.check;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -88,11 +89,27 @@ public final class CheckViews {
     public record ResultItem(ResultRow row, Map<String, Object> detail) {
     }
 
-    /** 최근 점검 한 번 */
+    /** 검토 대상 한 쪽(SCR-07). total 은 거른 조건의 전체 건수 */
+    public record ResultPage(List<ResultItem> items, long total, int page, int size) {
+
+        public int totalPages() {
+            return (int) Math.max(1, (total + size - 1) / size);
+        }
+
+        public boolean hasPrev() {
+            return page > 1;
+        }
+
+        public boolean hasNext() {
+            return page < totalPages();
+        }
+    }
+
     /** 품목에 걸린 승인 대기 제안 */
     public record PendingProposal(long itemId, long proposalId) {
     }
 
+    /** 최근 점검 한 번 */
     public record RunView(Long runId, String triggerType, LocalDateTime startedAt, LocalDateTime finishedAt,
                           LocalDate baseDate, int newCnt, int keepCnt, int reopenCnt, int resolvedCnt) {
     }

@@ -231,6 +231,12 @@ class HandleTests {
         assertThat(check.results("CHK-004", false, "아무거나", false)).hasSize(3);
         assertThat(check.results("CHK-003", false, null, true)).singleElement()
                 .satisfies(x -> assertThat(x.row().hospCode()).isEqualTo("DEMO14"));
+
+        // 화면 쪽 나누기: 건수는 거른 조건 그대로, 없는 쪽 번호는 마지막 쪽으로
+        var page = check.resultPage("CHK-004", false, "EXCEPT", false, false, 99);
+        assertThat(page.total()).isEqualTo(2);
+        assertThat(page.page()).isEqualTo(1);
+        assertThat(page.items()).hasSize(2);
     }
 
     @Test
