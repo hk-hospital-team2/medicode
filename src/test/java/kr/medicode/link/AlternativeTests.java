@@ -47,16 +47,13 @@ class AlternativeTests {
     }
 
     @Test
-    void readsGnlCodeAndComparesIngredientForm() {
-        assertThat(AlternativeService.gnl(raw("\"가짜정, 10mg\"", "999901ATB"))).isEqualTo("999901ATB");
-        assertThat(AlternativeService.gnl("가짜 줄")).isNull();
-        assertThat(AlternativeService.gnl(raw("가짜정", ""))).isNull();
+    void comparesIngredientForm() {
         assertThat(AlternativeService.sameIngredientForm("999902ATB", "999901ATB")).isTrue();   // 함량만 다름
         assertThat(AlternativeService.sameIngredientForm("999901ACH", "999901ATB")).isFalse();  // 제형 다름
         assertThat(AlternativeService.sameIngredientForm("999801ATB", "999901ATB")).isFalse();  // 성분 다름
     }
 
-    /** DB 계산 열 gnl_code(색인용)가 Java gnl() 과 같은 값: 따옴표 안 쉼표는 칸을 나누지 않고, 9자리가 아니면 NULL */
+    /** DB 계산 열 gnl_code: 13번째 칸. 따옴표 안 쉼표는 칸을 나누지 않고, 9자리가 아니면 NULL */
     @Test
     void dbGnlColumnMatchesJavaParser() {
         jdbc.update("INSERT INTO std_code_version (base_date, file_name, is_current) VALUES ('2093-01-31', 'g.csv', FALSE)");
@@ -126,5 +123,11 @@ class AlternativeTests {
         // 일반명코드를 못 찾으면 까닭을 보여 준다
         long noCode = item("TALT-C", "990009999");
         assertThat(service.of(noCode).orElseThrow().message()).contains("일반명코드를 찾지 못했습니다");
+
+        // ②-1 대표코드(4~12번째 자리)로만 맞는 보험코드도 같은 후보를 찾는다
+        jdbc.update("UPDATE std_code SET rep_code = '8809900000061' WHERE version_id = ? AND std_code = '8899990000011'", v);
+        long byRep = item("TALT-D", "990000006");
+        assertThat(service.of(byRep).orElseThrow().alternatives()).extracting(Alternative::productName)
+                .containsExactly("대체정10mg", "대체정20mg");
     }
 }

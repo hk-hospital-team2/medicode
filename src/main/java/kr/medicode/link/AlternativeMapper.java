@@ -16,9 +16,9 @@ public interface AlternativeMapper {
     record Item(long itemId, String hospCode, String ingredient, String spec, String code, boolean demo) {
     }
 
-    /** 표준코드 한 행. rawLine 은 원본 CSV 줄(일반명코드를 여기서 읽는다) */
+    /** 표준코드 한 행. gnlCode 는 DB 계산 열 일반명코드 9자리(V20261208_0410, 형식이 다르면 null) */
     record Row(String stdCode, String productCode, String itemSeq, String productName, String company,
-               String companyNorm, String spec, String rawLine) {
+               String companyNorm, String spec, String gnlCode) {
     }
 
     @Select("SELECT version_id FROM std_code_version WHERE is_current = TRUE LIMIT 1")
@@ -33,11 +33,11 @@ public interface AlternativeMapper {
             """)
     Optional<Item> item(@Param("itemId") long itemId);
 
-    /** 이 보험코드에 맞는 현재 판 행(제품코드 또는 포장코드 9자리) */
+    /** 이 보험코드에 맞는 현재 판 행(연결 규칙과 같게: 제품코드, 대표코드 9자리, 포장코드 9자리) */
     @Select("""
-            SELECT std_code, product_code, item_seq, product_name, company, company_norm, spec, raw_line
+            SELECT std_code, product_code, item_seq, product_name, company, company_norm, spec, gnl_code
               FROM std_code
-             WHERE version_id = #{versionId} AND (product_code = #{code} OR std9 = #{code})
+             WHERE version_id = #{versionId} AND (product_code = #{code} OR rep9 = #{code} OR std9 = #{code})
             """)
     List<Row> ownRows(@Param("versionId") long versionId, @Param("code") String code);
 
@@ -46,7 +46,7 @@ public interface AlternativeMapper {
      * gnl_code(계산 열, ix_std_gnl)의 앞 네 자리로 색인을 탄다(V20261208_0410).
      */
     @Select("""
-            SELECT std_code, product_code, item_seq, product_name, company, company_norm, spec, raw_line
+            SELECT std_code, product_code, item_seq, product_name, company, company_norm, spec, gnl_code
               FROM std_code
              WHERE version_id = #{versionId} AND cancel_date IS NULL
                AND (transfer_end_date IS NULL OR transfer_end_date > (SELECT base_date FROM std_code_version WHERE version_id = #{versionId}))

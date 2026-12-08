@@ -1,6 +1,5 @@
 package kr.medicode.link;
 
-import java.io.IOException;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,13 +8,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.HashSet;
 
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVParser;
-import org.apache.commons.csv.CSVRecord;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import kr.medicode.stdcode.StdCsvFormat;
 
 /**
  * 공급중단(EXT-001) 품목의 대체 후보 안내. 병원 약제부 실무의 대체약 추천 순서(동일 성분·제형·함량 → 동일 성분·제형 → …)
@@ -33,8 +28,6 @@ public class AlternativeService {
 
     /** 한 화면에 보여 줄 후보 수 */
     static final int LIMIT = 30;
-
-    private static final int GNL = StdCsvFormat.HEADER.indexOf("일반명코드(성분명코드)");
 
     /** 대체 후보 한 줄. tier 1 = 성분·함량·제형 같음, 2 = 함량 다름 */
     public record Alternative(int tier, String productName, String company, String productCode, String stdCode,
@@ -71,12 +64,12 @@ public class AlternativeService {
             return new Result(item, null, null, null, List.of(), 0, "이 품목은 보험코드가 없어 성분을 알 수 없습니다.");
         }
         List<AlternativeMapper.Row> own = mapper.ownRows(v, item.code());
-        AlternativeMapper.Row source = own.stream().filter(r -> gnl(r.rawLine()) != null).findFirst().orElse(null);
+        AlternativeMapper.Row source = own.stream().filter(r -> r.gnlCode() != null).findFirst().orElse(null);
         if (source == null) {
             return new Result(item, null, null, null, List.of(), 0,
                     "현재 판에서 보험코드 " + item.code() + "의 일반명코드를 찾지 못했습니다. 표준코드 검색으로 직접 찾아 주세요.");
         }
-        String gnl = gnl(source.rawLine());
+        String gnl = source.gnlCode();
         Set<String> ownSeqs = new HashSet<>();
         own.forEach(r -> ownSeqs.add(r.itemSeq() != null ? r.itemSeq() : r.stdCode()));
 
@@ -85,7 +78,7 @@ public class AlternativeService {
         Map<String, AlternativeMapper.Row> byProduct = new LinkedHashMap<>();
         Map<String, String> gnlOf = new LinkedHashMap<>();
         for (AlternativeMapper.Row r : mapper.byGnlPattern(v, pattern)) {
-            String g = gnl(r.rawLine());
+            String g = r.gnlCode();
             String key = r.itemSeq() != null ? r.itemSeq() : r.stdCode();
             if (g == null || !sameIngredientForm(g, gnl) || ownSeqs.contains(key)) {
                 continue;
@@ -117,22 +110,5 @@ public class AlternativeService {
     /** 일반명코드 9자리 둘이 주성분 일련번호(1~4)·투여경로·제형(7~9)이 같은지(함량 5~6은 상관없음) */
     static boolean sameIngredientForm(String a, String b) {
         return a.regionMatches(0, b, 0, 4) && a.regionMatches(6, b, 6, 3);
-    }
-
-    /** 원본 CSV 줄에서 일반명코드(9자리). 형식이 다르거나 비었으면 null */
-    static String gnl(String rawLine) {
-        if (rawLine == null) {
-            return null;
-        }
-        try (CSVParser p = CSVParser.parse(rawLine, CSVFormat.DEFAULT)) {
-            List<CSVRecord> records = p.getRecords();
-            if (records.isEmpty() || records.get(0).size() != StdCsvFormat.HEADER.size()) {
-                return null;
-            }
-            String g = records.get(0).get(GNL).strip();
-            return g.length() == 9 ? g : null;
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
     }
 }
