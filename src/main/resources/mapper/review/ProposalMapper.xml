@@ -50,7 +50,8 @@
     <!-- status 가 null 이면 모두. 대기는 오래된 것부터, 결재한 것은 최근 것부터 -->
     <select id="list" resultType="kr.medicode.review.ProposalViews$ProposalRow">
         <include refid="row"/>
-        <where><if test="status != null">p.status = #{status}</if></where>
+        <where><if test="status != null">p.status = #{status}</if>
+               <if test="login != null">AND pu.login_id = #{login}</if></where>
          ORDER BY (p.status = 'PENDING') DESC,
                   CASE WHEN p.status = 'PENDING' THEN p.proposal_id END ASC,
                   p.decided_at DESC, p.proposal_id DESC

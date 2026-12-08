@@ -111,7 +111,13 @@ public class ProposalService {
     /** REVIEW-003: status 가 PENDING·APPROVED·REJECTED 가 아니면 모두 */
     @Transactional(readOnly = true)
     public List<ProposalRow> list(String status) {
-        return mapper.list(status != null && STATUSES.contains(status) ? status : null);
+        return mapper.list(status != null && STATUSES.contains(status) ? status : null, null);
+    }
+
+    /** 담당자: 내가 낸 제안만(결과·반려 사유를 보려고). 결재는 여전히 승인자·관리자만 */
+    public List<ProposalRow> listMine(String status) {
+        String login = currentLogin();
+        return login == null ? List.of() : mapper.list(status != null && STATUSES.contains(status) ? status : null, login);
     }
 
     /** 연결 변경 CSV(MDC-023): 개수 제한 없이. 모르는 상태 값은 '모두'로 본다 */

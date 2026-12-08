@@ -5,7 +5,9 @@
     <sql id="logWhere">
         <where>
             <if test="f.user != null">AND actor_login LIKE CONCAT('%', #{f.user}, '%')</if>
-            <if test="f.action != null">AND action = #{f.action}</if>
+            <!-- WORK: 업무 기록만(로그인·로그인 실패 빼기). 처리이력 화면이 기본으로 쓴다 -->
+            <if test="f.action != null and f.action == 'WORK'">AND action NOT IN ('LOGIN', 'LOGIN_FAIL', 'LOGOUT')</if>
+            <if test="f.action != null and f.action != 'WORK'">AND action = #{f.action}</if>
             <if test="f.from != null">AND occurred_at &gt;= #{f.from}</if>
             <if test="f.to != null">AND occurred_at &lt; DATE_ADD(#{f.to}, INTERVAL 1 DAY)</if>
             <if test="f.target != null">AND (target_id LIKE CONCAT('%', #{f.target}, '%') OR detail LIKE CONCAT('%', #{f.target}, '%'))</if>

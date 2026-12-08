@@ -38,11 +38,11 @@ const PHRASES={
 };
 const COMMON_PHRASES=[['확인 결과 문제 없음','EXCEPT']];
 const phraseSelect=(rule,id)=>`<select id="${id}" title="자주 쓰는 근거를 고르면 메모가 채워집니다"><option value="">자주 쓰는 근거 고르기…</option>${[...(PHRASES[rule]||[]),...COMMON_PHRASES].map(([t,st])=>`<option value="${esc(t)}" data-st="${st}">${esc(t)} (${esc(ST[st])})</option>`).join('')}</select>`;
-const wirePhrase=(selId,noteId,stId)=>{const ph=$('#'+selId);if(!ph)return;ph.onchange=()=>{const o=ph.selectedOptions[0];if(!o||!o.value)return;$('#'+noteId).value=o.value;if(o.dataset.st&&$('#'+stId))$('#'+stId).value=o.dataset.st;$('#'+noteId).focus()}};
+const wirePhrase=(selId,noteId,stId)=>{const ph=$('#'+selId);if(!ph)return;ph.onchange=()=>{const o=ph.selectedOptions[0];if(!o||!o.value)return;$('#'+noteId).value=o.value;if(o.dataset.st&&$('#'+stId)){const s=$('#'+stId),was=s.value;s.value=o.dataset.st;s.dispatchEvent(new Event('change'));if(was!==s.value){s.classList.toggle('flash',false);void s.offsetWidth;s.classList.toggle('flash',true)}}$('#'+noteId).focus()}};
 const SELR=new Set();      // 점검대상 관리에서 고른 결과 번호(한꺼번에 처리)
 let PREFILL=null;          // 제조사 변경 안내에서 연 연결 변경 제안에 미리 채울 값
 let NOTE_FOCUS=false;
-let IS_ADMIN=false,CAN_PROPOSE=false,ME=null,VERS=[],STD=null,RULES=[],OPEN=0,PAGE=1,PAGES=1,LPAGE=1,LPAGES=1,cur='home';
+let IS_ADMIN=false,CAN_PROPOSE=false,CAN_DECIDE=false,ME=null,VERS=[],STD=null,RULES=[],OPEN=0,PAGE=1,PAGES=1,LPAGE=1,LPAGES=1,cur='home';
 
 /* 서버 호출: 로그인이 풀렸으면 로그인 화면으로 */
 async function api(url,opt){
@@ -58,7 +58,8 @@ function dialog(title,html,buttons){
   $('#dlg-btn').innerHTML=buttons.map((b,ix)=>`<button class="b" data-ix="${ix}">${b[0]}</button>`).join('');
   $('#mask').classList.add('on');
   $$('#dlg-btn button').forEach(el=>el.onclick=()=>{const b=buttons[+el.dataset.ix];if(b[1]&&b[1]()===false)return;$('#mask').classList.remove('on')});
-  setTimeout(()=>$('#dlg-btn button').focus(),0);
+  // 되돌리기 어려운 확인 창에서 Enter 연타로 확정되지 않게, 단추가 둘 이상이면 마지막(아니오·닫기)에 포커스
+  setTimeout(()=>{const bs=$$('#dlg-btn button');(bs[bs.length-1]||bs[0]).focus()},0);
 }
 const msg=(t,after)=>dialog('알림',esc(t),[['확인',after]]);
 const send=(url,method,body)=>api(url,{method,headers:Object.assign({'Accept':'application/json',[ME.csrfHeader]:ME.csrfToken},body instanceof FormData?{}:{'Content-Type':'application/json'}),body:body instanceof FormData?body:JSON.stringify(body)});
@@ -68,7 +69,7 @@ const dt=v=>String(v||'').slice(0,16).replace('T',' ');   // 2026-12-07T16:25:15
 function grid(host,cols,rows,o){
   o=o||{};host._cols=cols;host._rows=rows;host._o=o;
   host.innerHTML='<table><colgroup><col style="width:40px">'+cols.map(c=>`<col style="width:${c.w}px">`).join('')+'</colgroup><thead><tr><th>No</th>'+cols.map(c=>`<th>${esc(c.t)}</th>`).join('')+'</tr></thead><tbody>'+
-    (rows.length?rows.map((r,ri)=>`<tr data-ri="${ri}" class="${o.rowCls?o.rowCls(r):''}${o.key&&host._sel===o.key(r)?' sel':''}"><td class="n">${o.noNum&&o.noNum(r)?'':ri+1+(o.start||0)}</td>`+cols.map(c=>{const v=c.v(r);return `<td class="${c.a||''}${c.cls&&c.cls(r)?' '+c.cls(r):''}" title="${esc(c.h?'':v)}">${c.h?c.h(r):esc(v)}</td>`}).join('')+'</tr>').join(''):
+    (rows.length?rows.map((r,ri)=>`<tr data-ri="${ri}" class="${o.rowCls?o.rowCls(r):''}${o.key&&host._sel===o.key(r)?' sel':''}"><td class="n">${o.noNum&&o.noNum(r)?'':ri+1+(o.start||0)}</td>`+cols.map(c=>{const v=c.v(r);return `<td class="${c.a||''}${c.cls&&c.cls(r)?' '+c.cls(r):''}" title="${esc(v==null?'':v)}">${c.h?c.h(r):esc(v)}</td>`}).join('')+'</tr>').join(''):
     `<tr><td class="empty" colspan="${cols.length+1}">${esc(o.empty||'자료가 없습니다.')}</td></tr>`)+'</tbody></table>';
   if(host._wired)return;host._wired=1;
   host.addEventListener('click',e=>{const tr=e.target.closest('tr[data-ri]');if(tr)pick(host,+tr.dataset.ri)});
@@ -92,7 +93,7 @@ const tabBar=(tabs,onPick)=>{
   $$('#d-tabs button').forEach(b=>b.onclick=()=>{DET.tab=b.dataset.k;onPick()});
 };
 function clearDetail(host){$(host)._sel=null;DET.id=null;DET.data=null;DET.res=null;renderDetail()}
-const fmRows=rows=>rows.map(r=>'<tr>'+r.map((c,ix)=>ix%2?`<td class="${c.a||''}">${c.h!=null?c.h:esc(c.v)}</td>`:`<th>${esc(c)}</th>`).join('')+'</tr>').join('');
+const fmRows=rows=>rows.map(r=>'<tr>'+r.map((c,ix)=>ix%2?`<td class="${c.a||''}" title="${esc(c.v==null?'':c.v)}">${c.h!=null?c.h:esc(c.v)}</td>`:`<th>${esc(c)}</th>`).join('')+'</tr>').join('');
 const cols4=w=>`<colgroup><col style="width:${w}px"><col><col style="width:${w}px"><col></colgroup>`;   // 라벨 칸만 고정 폭, 값 칸은 나머지를 똑같이 나눠 가진다
 const COLS4=cols4(150);
 
@@ -154,7 +155,8 @@ async function drawTodo(d){
     d.rules.filter(r=>r.countsInDashboard&&r.urgentOpen>0).sort((a,b)=>b.urgentOpen-a.urgentOpen)
       .forEach(r=>items.push({cls:'red',t:`${r.ruleId} 우선 검토 ${fmt(r.urgentOpen)}건`,tip:rname(r.name),go:()=>openReview(r.ruleId,true)}));
     const rest=d.rules.filter(r=>r.countsInDashboard&&r.openCount>r.urgentOpen).reduce((s,r)=>s+r.openCount-r.urgentOpen,0);
-    if(rest)items.push({t:`그 밖의 미처리 ${fmt(rest)}건`,tip:'우선 검토가 아닌 미처리',go:()=>{const r=d.rules.find(x=>x.countsInDashboard&&x.openCount>x.urgentOpen);openReview(r.ruleId,false)}});
+    const restRules=d.rules.filter(r=>r.countsInDashboard&&r.openCount>r.urgentOpen);
+    if(rest)items.push({t:`그 밖의 미처리 ${fmt(rest)}건`,tip:'우선 검토가 아닌 미처리: '+restRules.map(r=>r.ruleId+' '+fmt(r.openCount-r.urgentOpen)).join(', ')+'. 누르면 '+restRules[0].ruleId+'부터 엽니다.',go:()=>{const r=d.rules.find(x=>x.countsInDashboard&&x.openCount>x.urgentOpen);openReview(r.ruleId,false)}});
     // 포장코드로 이었지만 업체명이 달라 사람이 봐야 하는 연결(보험코드 연결 탭의 '확인 필요')
     const pc=lk&&lk.counts?lk.counts.filter(c=>c.method==='PACK_CHECK').reduce((a,c)=>a+c.itemCount,0):0;
     if(pc)items.push({t:`연결 확인 필요 ${fmt(pc)}건`,tip:'포장코드로 이었지만 업체명이 달라 확인이 필요한 품목',go:()=>{$('#l-view').value='check';go('link')}});
@@ -217,7 +219,7 @@ async function openDetail(itemId,res){
 const TABS_ITEMS=[['std','공식 코드'],['chk','점검'],['notice','공고 이력'],['link','연결'],['pay','급여 조회'],['propose','연결 변경 제안']];
 const TABS_REVIEW=[['handle','처리'],['why','점검 근거'],['std','공식 코드'],['notice','공고 이력'],['propose','연결 변경 제안']];
 const TABS_PROP=[['check','승인 전 확인'],['new','새 코드 공식 행'],['old','지금 코드 공식 행']];
-const tbl=(cols,rows,empty)=>rows&&rows.length?`<div class="grid" style="flex:1"><table><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+cols.map(c=>`<td class="${c[2]||''}">${esc(c[1](r))}</td>`).join('')+'</tr>').join('')}</tbody></table></div>`:`<div style="color:#6B7B8F;padding:12px">${empty}</div>`;
+const tbl=(cols,rows,empty)=>rows&&rows.length?`<div class="grid" style="flex:1"><table><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+cols.map(c=>{const v=c[1](r);return `<td class="${c[2]||''}" title="${esc(v)}">${esc(v)}</td>`}).join('')+'</tr>').join('')}</tbody></table></div>`:`<div style="color:#6B7B8F;padding:12px">${empty}</div>`;
 const fv=(k,v)=>{   // 근거 값 하나를 말로
   if(v==null||v==='')return '';
   if(k==='newCodeBasis')return BASIS[v]||v;
@@ -264,18 +266,22 @@ function renderDetail(){
     pay:()=>payBox(),
     why:()=>DET.res?kvTable(DET.res.detail):'',
     handle:()=>{const r=DET.res&&DET.res.row;if(!r)return '';
-      const done=r.status!=='OPEN';
+      const done=r.status!=='OPEN',grp=(RULES.find(x=>x.ruleId===r.ruleId)||{}).countByGroup;
       return `<table class="fm"><tr><th style="width:28%">점검항목</th><td>${esc(r.ruleId)} · 단계 ${esc(RUN[r.runState]||r.runState)}${r.priorityFlag==='URGENT'?' · <span class="red">우선 검토</span>':''}</td></tr>
         <tr><th>처리 상태</th><td>${esc(ST[r.status]||r.status)}${done?' · '+esc(r.handledByName||'')+' '+esc(dt(r.handledAt)):''}</td></tr>
-        ${done?`<tr><th>근거 메모</th><td>${esc(r.note||'')}</td></tr>`:!CAN_PROPOSE?`<tr><th>처리</th><td style="color:#6B7B8F">처리는 담당자·관리자가 합니다.</td></tr>`:
+        ${done?`<tr><th>근거 메모</th><td>${esc(r.note||'')}</td></tr>`+(IS_ADMIN&&r.runState!=='RESOLVED'?`<tr><th>잘못 처리했으면</th><td><button class="b sm" id="h-reopen">미처리로 되돌리기</button> <span style="color:#6B7B8F">관리자만. 사유가 이력에 남습니다.</span></td></tr>`:''):!CAN_PROPOSE?`<tr><th>처리</th><td style="color:#6B7B8F">처리는 담당자·관리자가 합니다.</td></tr>`:
         `<tr><th>처리</th><td class="ed"><select id="h-st"><option value="DONE">조치완료</option><option value="EXCEPT">정상(예외)</option></select></td></tr>
          <tr><th>자주 쓰는 근거</th><td class="ed">${phraseSelect(r.ruleId,'h-ph')}</td></tr>
-         <tr><th>근거 메모</th><td class="ed"><div style="display:flex;gap:4px"><input id="h-note" type="text" maxlength="500" style="flex:1;min-width:0" placeholder="근거를 꼭 적어 주세요. Enter 로 저장합니다."><button class="b sm pri" id="h-save">처리 저장</button></div></td></tr>`}</table>`}
+         <tr><th>근거 메모</th><td class="ed"><div style="display:flex;gap:4px"><input id="h-note" type="text" maxlength="500" style="flex:1;min-width:0" placeholder="근거를 꼭 적어 주세요. Ctrl+Enter 로 저장합니다."><button class="b sm pri" id="h-save">조치완료로 저장</button></div></td></tr>`+
+         (grp?`<tr><th>함께 처리</th><td style="color:#B42318">같은 보험코드 그룹의 미처리 줄이 함께 처리됩니다.</td></tr>`:'')}</table>`}
   };
   $('#d-body').innerHTML=B[DET.tab]();
   const sv=$('#h-save');if(sv){sv.onclick=saveHandle;wirePhrase('h-ph','h-note','h-st');
-    $('#h-note').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveHandle()}});
+    // 처리는 되돌리기 어렵다(관리자만 되돌림). 단추에 지금 고른 처리 구분을 보이고, 실수로 Enter 한 번에 저장되지 않게 Ctrl+Enter 로만 저장
+    const lab=()=>{sv.textContent=ST[$('#h-st').value]+'로 저장'};$('#h-st').addEventListener('change',lab);lab();
+    $('#h-note').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveHandle()}});
     if(NOTE_FOCUS){NOTE_FOCUS=false;$('#h-note').focus()}}   // 처리 후 다음 줄이 열리면 바로 이어 적을 수 있게
+  const ro=$('#h-reopen');if(ro)ro.onclick=reopenHandle;
   if(DET.tab==='propose')wirePropose();
   if(DET.tab==='pay')wirePay();
 }
@@ -283,13 +289,23 @@ async function saveHandle(){
   const r=DET.res.row,note=$('#h-note').value.trim();
   if(!note){msg('근거 메모를 적어 주세요.');return}
   const host=$('#g-review'),ix=Math.max(0,(host._rows||[]).findIndex(x=>x.row.resultId===r.resultId)),st=$('#h-st').value;
-  try{await send('/api/checks/'+r.resultId,'PUT',{status:st,note});
+  try{const res=await send('/api/checks/'+r.resultId,'PUT',{status:st,note});
+    const what=r.hospCode+(res&&res.handled>1?' 외 같은 그룹 '+fmt(res.handled-1)+'건':'');
     // 확인 창 없이 같은 자리의 다음 줄을 바로 연다(미처리만 보는 중이면 처리한 줄이 빠지고 다음 줄이 올라온다)
     await drawReview();refreshRuleCounts();
     const rows=host._rows||[];
-    if(rows.length){DET.tab='handle';NOTE_FOCUS=true;pick(host,Math.min(ix,rows.length-1));sbmsg(r.hospCode+' 처리 완료('+ST[st]+'). 다음 줄을 열었습니다.')}
-    else sbmsg(r.hospCode+' 처리 완료('+ST[st]+'). 이 조건의 줄을 모두 처리했습니다.');
+    if(rows.length){DET.tab='handle';NOTE_FOCUS=true;pick(host,Math.min(ix,rows.length-1));sbmsg(what+' 처리 완료('+ST[st]+'). 다음 줄을 열었습니다.')}
+    else sbmsg(what+' 처리 완료('+ST[st]+'). 이 조건의 줄을 모두 처리했습니다.');
   }catch(e){msg(e.message)}
+}
+/* 잘못 처리한 것을 미처리로 되돌리기(관리자, 사유 필수). 처리 기록은 이력에 남는다 */
+function reopenHandle(){
+  const r=DET.res.row;
+  dialog('미처리로 되돌리기',`<div style="margin-bottom:6px">${esc(r.ruleId)} · ${esc(r.hospCode)} · 지금 ${esc(ST[r.status]||r.status)}</div><span class="fi"><span class="lb">사유</span><input id="ro-why" class="req" style="width:300px" maxlength="500"></span>`,
+    [['되돌리기',()=>{const why=$('#ro-why').value.trim();if(!why){$('#ro-why').focus();sbmsg('되돌리는 사유를 적어 주세요.');return false}
+      send('/api/checks/'+r.resultId+'/reopen','PUT',{reason:why}).then(async x=>{sbmsg(r.hospCode+(x.handled>1?' 외 같은 그룹 '+fmt(x.handled-1)+'건':'')+'을(를) 미처리로 되돌렸습니다.');
+        await drawReview();refreshRuleCounts()}).catch(e=>setTimeout(()=>msg(e.message),50))}],['닫기']]);
+  setTimeout(()=>$('#ro-why').focus(),10);
 }
 
 /* 표준코드 검색(모든 역할): 현재 판에서 제품명·성분명·코드로 찾는다 */
@@ -382,7 +398,7 @@ $('#l-run').onclick=()=>dialog('확인',esc('현재 표준코드 판으로 보�
 
 /* 점검대상 관리 */
 /* 규칙 고르기에 미처리·우선 수를 붙인다(대시보드에서 받은 값이 있을 때) */
-const reviewRuleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(rname(r.name))}${r.openCount!=null?` · 미처리 ${fmt(r.openCount)}${r.urgentOpen?' · 우선 '+fmt(r.urgentOpen):''}`:''}</option>`).join('');
+const reviewRuleOptions=()=>RULES.map(r=>`<option value="${r.ruleId}">${r.ruleId} ${esc(rname(r.name))}${r.openCount!=null?` · 미처리 ${fmt(r.openCount)}${r.countByGroup?'그룹':''}${r.urgentOpen?' · 우선 '+fmt(r.urgentOpen):''}`:''}</option>`).join('');
 async function refreshRuleCounts(){
   try{const d=await api('/api/dashboard');RULES=d.rules;OPEN=d.problemCount;drawStatus();
     const sel=$('#r-rule'),v=sel.value;sel.innerHTML=reviewRuleOptions();sel.value=v}catch(e){}
@@ -390,7 +406,8 @@ async function refreshRuleCounts(){
 const updBulk=()=>{$('#r-sel').textContent=fmt(SELR.size);$('#r-do').disabled=!SELR.size};
 function reviewParams(){
   const p=new URLSearchParams({rule:$('#r-rule').value});
-  if($('#r-st').value){p.set('status',$('#r-st').value);p.set('all','true')}
+  // 미처리는 해소된 줄을 빼고 본다(대시보드 건수와 같게). 처리한 것·전체를 볼 때만 해소된 줄도 함께
+  const st=$('#r-st').value;if(st)p.set('status',st);if(st!=='OPEN')p.set('all','true');
   if($('#r-urg').value)p.set('urgent','true');
   return p;
 }
@@ -449,7 +466,7 @@ $('#r-do').onclick=()=>{
     [['처리',()=>{const note=$('#bk-note').value.trim();if(!note){$('#bk-note').focus();sbmsg('근거 메모를 적어 주세요.');return false}
       const st=$('#bk-st').value;
       send('/api/checks/bulk','PUT',{ids:[...SELR],status:st,note}).then(r=>{SELR.clear();
-        sbmsg(`${fmt(r.handled)}건 처리 완료(${ST[st]})${r.skipped?', '+fmt(r.skipped)+'건은 이미 처리돼 건너뜀':''}.`);
+        sbmsg(`${fmt(r.handled)}건 처리 완료(${ST[st]})${r.skipped?', '+fmt(r.skipped)+'건은 이미 처리·해소돼 건너뜀':''}.`);
         drawReview();refreshRuleCounts()}).catch(e=>setTimeout(()=>msg(e.message),50))}],['닫기']]);
   wirePhrase('bk-ph','bk-note','bk-st');
 };
@@ -518,7 +535,7 @@ async function drawProp(){
     grid($('#g-prop'),[
       {t:'번호',w:60,a:'c',v:x=>x.proposalId},{t:'원내코드',w:100,v:x=>x.hospCode},{t:'성분명·제품명',w:260,v:x=>x.ingredient,h:x=>esc(x.ingredient)+(x.demo?DEMO_TAG:'')},
       {t:'이전 코드',w:90,a:'c',v:x=>x.oldInsCode||''},{t:'새 코드',w:90,a:'c',v:x=>x.newInsCode},{t:'상태',w:80,a:'c',v:x=>PST[x.status]||x.status,cls:x=>x.status==='PENDING'?'red':''},
-      {t:'제안자',w:90,v:x=>x.proposedByName||x.proposedByLogin||''},{t:'제안 시각',w:140,a:'c',v:x=>dt(x.proposedAt)},{t:'사유',w:300,v:x=>x.reason||''}
+      ...(CAN_DECIDE?[{t:'제안자',w:90,v:x=>x.proposedByName||x.proposedByLogin||''}]:[{t:'반려 사유',w:220,v:x=>x.rejectReason||'',cls:x=>x.rejectReason?'red':''}]),{t:'제안 시각',w:140,a:'c',v:x=>dt(x.proposedAt)},{t:'사유',w:300,v:x=>x.reason||''},...(CAN_DECIDE?[{t:'반려 사유',w:220,v:x=>x.rejectReason||''}]:[])
     ],rows,{key:x=>x.proposalId,sel:x=>openProp(x.proposalId),empty:'해당하는 제안이 없습니다.'});
     clearDetail('#g-prop');
   }catch(e){msg(e.message)}
@@ -750,10 +767,10 @@ $('#x-collect').onclick=()=>collectMfds(drawExt);
 $('#x-judge').onclick=async()=>{
   try{const r=await send('/api/maker-changes/judge','POST');msg('다시 판정했습니다. 안내 '+fmt(r.judged)+'행을 병원 목록·입찰 후보와 다시 맞췄습니다.',()=>drawExt())}catch(e){msg(e.message)}
 };
-$('#x-match').onclick=async()=>{
+$('#x-match').onclick=()=>dialog('확인',esc('저장된 식약처 공지로 원내 품목을 다시 대조합니다. EXT-001·002 결과가 해소·재발로 바뀔 수 있습니다. 계속할까요?'),[['예',async()=>{
   sbmsg('저장된 공지로 다시 대조하는 중입니다…');
-  try{const r=await send('/api/mfds/match','POST');msg(`다시 대조했습니다. 공지 ${fmt(r.notices)}건으로 걸린 원내 품목 ${fmt(r.matchedItems)}개(신규 ${fmt(r.newCnt)}, 유지 ${fmt(r.keepCnt)}, 재발 ${fmt(r.reopenCnt)}, 해소 ${fmt(r.resolvedCnt)}).`,()=>drawExt());sbmsg('다시 대조했습니다.')}catch(e){msg(e.message)}
-};
+  try{const r=await send('/api/mfds/match','POST');msg(`다시 대조했습니다. 공지 ${fmt(r.notices)}건으로 걸린 원내 품목 ${fmt(r.matchedItems)}개(신규 ${fmt(r.newCnt)}, 유지 ${fmt(r.keepCnt)}, 재발 ${fmt(r.reopenCnt)}, 해소 ${fmt(r.resolvedCnt)}).`,()=>drawExt());sbmsg('다시 대조했습니다.')}catch(e){setTimeout(()=>msg(e.message),50)}
+}],['아니오']]);
 $('#x-up').onclick=async()=>{
   const f=$('#x-up-file').files[0];if(!f){msg('올릴 제조사 변경 안내 파일(xlsx)을 골라 주세요.');return}
   const fd=new FormData();fd.append('file',f);sbmsg('올리는 중입니다…');
@@ -844,7 +861,7 @@ async function drawLog(){
         {t:'요약',w:260,v:r=>r.summary||''},{t:'실행자',w:90,v:r=>r.actor||'자동'}],rows,{empty:'작업 기록이 없습니다.'});
     }else{
       const p=new URLSearchParams({page:LPAGE});
-      const as=$('#l-act');if(as.options.length<2){try{const acts=await api('/api/audit/actions');as.insertAdjacentHTML('beforeend',acts.map(a=>`<option value="${esc(a.code)}">${esc(a.label)}</option>`).join(''))}catch(e){}}
+      const as=$('#l-act');if(as.options.length<3){try{const acts=await api('/api/audit/actions');as.insertAdjacentHTML('beforeend',acts.map(a=>`<option value="${esc(a.code)}">${esc(a.label)}</option>`).join(''))}catch(e){}}
       [['user','#l-who'],['action','#l-act'],['from','#l-from'],['to','#l-to']].forEach(([k,id])=>{const v=$(id).value.trim();if(v)p.set(k,v)});
       const d=await api('/api/audit?'+p);LPAGE=d.page;LPAGES=Math.max(1,Math.ceil(d.total/d.size));
       $('#l-cnt').textContent=fmt(d.total);$('#l-page').textContent=LPAGE+' / '+LPAGES;
@@ -888,8 +905,14 @@ $('#g-base').addEventListener('click',e=>{
 });
 $('#b-up').onclick=async()=>{
   const f=$('#b-file').files[0];if(!f){msg('올릴 CSV 파일을 골라 주세요.');return}
-  const fd=new FormData();fd.append('file',f);if($('#b-date').value)fd.append('baseDate',$('#b-date').value);
-  try{const r=await send('/api/std/versions','POST',fd);msg(r.baseDate+' 판 적재를 시작했습니다. 31만 행이라 잠시 걸립니다. 조금 뒤 조회를 눌러 상태를 확인하세요.',()=>drawBase())}catch(e){msg(e.message)}
+  const fd=new FormData();fd.append('file',f);const bd=$('#b-date').value;if(bd)fd.append('baseDate',bd);
+  const curV=VERS.find(x=>x.current),n0=new Date(),today=n0.getFullYear()+'-'+String(n0.getMonth()+1).padStart(2,'0')+'-'+String(n0.getDate()).padStart(2,'0');
+  // 기준일이 지금 현재판보다 늦으면 적재가 끝나는 대로 현재판이 되고 전 품목 연결·점검이 다시 돈다. 미리 알린다
+  const warn=(bd&&bd>today?`<div class="red" style="margin-top:6px">기준일 ${esc(bd)}이(가) 오늘보다 늦습니다. 날짜를 다시 확인하세요.</div>`:'')+
+    `<div style="margin-top:6px;color:#6B7B8F">기준일이 지금 현재판${curV?'('+esc(curV.baseDate)+')':''}보다 늦으면, 적재가 끝나는 대로 이 판이 현재판이 되고 모든 원내 품목의 자동 연결·점검이 다시 돕니다.</div>`;
+  dialog('표준코드 판 올리기',`${esc(f.name)}${bd?' · 기준일 '+esc(bd):' · 기준일은 파일 이름에서 찾습니다'}`+warn,[['올리기',async()=>{
+    try{const r=await send('/api/std/versions','POST',fd);setTimeout(()=>msg(r.baseDate+' 판 적재를 시작했습니다. 31만 행이라 잠시 걸립니다. 조금 뒤 조회를 눌러 상태를 확인하세요.',()=>drawBase()),50)}catch(e){setTimeout(()=>msg(e.message),50)}
+  }],['아니오']]);
 };
 
 /* 설정·계정 */
@@ -975,6 +998,9 @@ $('#tb-find').onclick=()=>{PAGE=1;SPAGE=1;draw();sbmsg('조회되었습니다.')
 $('#tb-reset').onclick=()=>{
   if(cur==='items'){['#i-q','#i-g','#i-link','#i-chk','#i-tj'].forEach(id=>{$(id).value=''});PAGE=1;drawItems();sbmsg('조건을 처음 상태로 돌렸습니다.')}
   else if(cur==='std'){$('#sd-q').value='';SPAGE=1;drawStd();sbmsg('조건을 처음 상태로 돌렸습니다.')}
+  else if(cur==='review'){$('#r-st').value='OPEN';$('#r-urg').value='';$('#r-q').value='';SELR.clear();drawReview();sbmsg('조건을 처음 상태로 돌렸습니다(미처리, 우선 전체).')}
+  else if(cur==='prop'){$('#p-st').value=CAN_DECIDE?'PENDING':'';$('#p-q').value='';drawProp();sbmsg('조건을 처음 상태로 돌렸습니다.')}
+  else if(cur==='ext'&&$('#x-st')){$('#x-st').value='';if($('#x-file'))$('#x-file').value='';drawExt();sbmsg('조건을 처음 상태로 돌렸습니다.')}
   else sbmsg('이 화면에는 지울 조건이 없습니다.');
 };
 $('#tb-xls').onclick=()=>{
@@ -1008,7 +1034,9 @@ $$('#mdi button').forEach(b=>b.onclick=()=>go(b.dataset.s));
     hide('year',CAN_PROPOSE);
     hide('bids',CAN_PROPOSE);                                    // 입찰 올리기·병합: 담당자·관리자
     if(!CAN_PROPOSE)$('#l-run').style.display='none';            // 자동 연결 실행: 담당자·관리자(서버도 403)
-    hide('prop',ME.roles.some(r=>r==='APPROVER'||r==='ADMIN'));  // 승인함: 승인자·관리자
+    // 승인함: 승인자·관리자는 결재, 담당자는 '내 제안'으로 내가 낸 제안의 결과·반려 사유만 본다(서버가 본인 것만 돌려줌)
+    CAN_DECIDE=ME.roles.some(r=>r==='APPROVER'||r==='ADMIN');
+    if(!CAN_DECIDE){const t=$('[data-s=prop]');t.textContent='내 제안';t.title='내가 낸 연결 변경 제안의 결과와 반려 사유';$('#p-st').value=''}
     ['impact','base','set'].forEach(t=>hide(t,IS_ADMIN));        // 판 비교·기준판·설정: 관리자만
     if(!IS_ADMIN)$('#l-kind option[value=job]').remove();        // 작업 기록도 관리자만
     drawStatus();
