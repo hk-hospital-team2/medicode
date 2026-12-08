@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<!-- 오류 화면(12-07 리허설: 영문 Whitelabel 대신). 그 밖의 4xx(예: 주소창에서 처리 버튼 주소를 직접 연 405) -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>요청을 처리할 수 없습니다 · MediCode</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" th:href="@{/}">MediCode</a>
+    <span class="hospital">일산병원 공개 자료를 모델로 한 가상 병원</span>
+</header>
+<main class="content" style="max-width: 44rem;">
+    <h1>요청을 처리할 수 없습니다</h1>
+    <p>이 주소는 화면에서 버튼을 눌러야 쓰는 주소이거나, 보낸 값이 맞지 않습니다. 이전 화면으로 돌아가 다시 해 주세요.</p>
+    <p class="muted" th:if="${path != null}">주소 <span class="code" th:text="${path}">/approvals</span>
+        · 상태 <span class="code" th:text="${status}">400</span></p>
+    <p><a th:href="@{/}">대시보드로 가기</a> · <a href="javascript:history.back()">이전 화면으로</a></p>
+</main>
+</body>
+</html>

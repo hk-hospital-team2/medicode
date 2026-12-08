@@ -59,7 +59,7 @@
                                 <td class="nowrap" th:text="${m.sourceLabel()}">공급중단</td>
                                 <td class="code"><a th:href="@{/items(q=${m.hospCode}, id=${m.itemId}, tab='check')}" th:text="${m.hospCode}">A001</a></td>
                                 <td th:text="${m.ingredient}">성분</td>
-                                <td th:text="${m.productName}">제품</td>
+                                <td th:text="${@text.name(m.productName)}">제품</td>
                                 <td th:text="${m.reason} ?: '-'">사유</td>
                                 <td class="nowrap"><span class="tag" th:classappend="${m.urgent} ? 'danger' : 'ref'" th:text="${m.urgent} ? '우선 검토' : '참고'">우선 검토</span>
                                     <span class="note" th:text="${m.open} ? '미처리' : '처리함'">미처리</span></td>
@@ -83,6 +83,11 @@
                     <label>공고 전 상태 변경</label>
                     <div class="v" th:classappend="${d.cards.beforeNoticeCount > 0} ? 'bad'"
                          th:text="${#numbers.formatInteger(d.cards.beforeNoticeCount, 1, 'COMMA')} + '개 (취소·양도양수 종료, 미처리)'">0개</div>
+                    <!-- 두 규칙의 우선 검토·미처리 목록으로 바로 간다(12-07 U-09) -->
+                    <th:block th:if="${d.cards.beforeNoticeCount > 0}"><label></label>
+                        <div class="v"><th:block th:each="r : ${d.rules}" th:if="${r.ruleId == 'CHK-003' or r.ruleId == 'CHK-004'}"><a class="propose"
+                           th:href="@{/checks(rule=${r.ruleId}, urgent=true, status='OPEN')}"
+                           th:text="${r.ruleId} + ' 우선 ' + ${r.urgentOpen}">CHK-003 우선 0</a> </th:block></div></th:block>
                     <label>미처리 검토 대상</label>
                     <div class="v" th:classappend="${d.problemCount > 0} ? 'bad'"><a th:href="@{/checks}" th:text="${#numbers.formatInteger(d.problemCount, 1, 'COMMA')} + '건'">0건</a>
                         <span class="note">CHK-012(참고) 제외</span></div>

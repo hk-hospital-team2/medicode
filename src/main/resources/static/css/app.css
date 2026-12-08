@@ -268,3 +268,8 @@ table.grid.compact td .pri.must { color: var(--danger); }
 table.grid.compact td .unit { font-size: 10.5px; color: var(--muted); margin-left: 2px; }
 .run-info { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .run-info > span { white-space: nowrap; }
+/* develop #34: 띄어쓰기 없는 긴 값도 칸 안에서 줄을 바꿔 표가 화면 밖으로 밀리지 않게(MDC-030 ③) */
+table.grid td { overflow-wrap: break-word; }   /* anywhere 는 성분명·규격을 글자 단위로 쪼개서 단어 단위로 */
+.split > .list { min-width: 0; overflow-x: auto; }
+/* develop #37: 승인 대기 중인 제안 링크는 흐리게 */
+table.grid a.propose.pending { color: var(--muted); background: none; border-color: var(--line); }

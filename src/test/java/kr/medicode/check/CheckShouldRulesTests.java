@@ -85,7 +85,7 @@ class CheckShouldRulesTests {
                 INSERT INTO bid_notice (notice_no, posted_date, kind, form_type, bid_year, file_name) VALUES
                 ('99811', '2092-04-21', 'REGULAR', 'REGULAR', 2092, '가짜1.xlsx'),
                 ('99812', '2092-06-01', 'ADD', 'ADHOC', 2092, '가짜2.xlsx'),
-                ('99810', '2091-04-21', 'REGULAR', 'REGULAR', 2091, '가짜0.xlsx')""");
+                ('99810', '2091-04-02', 'REGULAR', 'REGULAR', 2091, '지난해.xlsx')""");
 
         std("8808100000025", "810000002", "가짜정", "10mg", null);
         std("8808100000032", "810000003", "가짜정", "10mg", null);
@@ -102,7 +102,7 @@ class CheckShouldRulesTests {
         item("STEST02", "810000003", "10mg", "일반");          // 같은 코드 · 빈칸은 비교에서 뺌 → 없음
         row("99811", "STEST02", "810000003", "810000003");
         row("99812", "STEST02", "", null);
-        row("99810", "STEST02", "810000009", "810000009"); // 전년도 공고 코드는 연도별 비교 몫 → CHK-006 아님
+        row("99810", "STEST02", "810000009", "810000009");     // 지난해 공고(연도별 비교용)의 다른 코드는 세지 않음
         item("STEST03", "820000001", "10mg", "일반");          // 심평원 마약, 병원 표시 없음 → CHK-010
         item("STEST04", "820000002", "10mg", "마약류");        // 둘 다 마약 → 없음
         item("STEST05", "820000003", "10mg", "마약");          // 병원만 마약, 심평원 향정 → CHK-010 참고

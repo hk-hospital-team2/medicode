@@ -37,6 +37,10 @@
                 <p class="empty" th:if="${result.searched and result.total == 0}">
                     "<span th:text="${result.q}">검색어</span>"에 맞는 표준코드가 이 판에 없습니다.
                     코드 자릿수나 이름 철자를 확인하고, 업체명은 (주)·주식회사 없이 넣어 보세요.
+                    <!-- 병원 목록은 영문 성분명이라 담당자가 영문으로 먼저 찾는다(12-07 흐름 점검 U-16) -->
+                    <th:block th:if="${result.q != null and result.q.matches('.*[A-Za-z]{3,}.*')}"><br>
+                        심평원 표준코드에는 <strong>영문 성분명이 없습니다</strong>. 한글 성분명(예: Filgrastim → 필그라스팀)이나
+                        제품명·보험코드로 찾아 보세요.</th:block>
                 </p>
 
                 <th:block th:if="${result.total > 0}">
@@ -46,7 +50,7 @@
                     </p>
                     <table class="grid selectable">
                         <thead>
-                        <tr><th>표준코드</th><th>보험코드</th><th>제품명</th><th>업체명</th><th>규격</th></tr>
+                        <tr><th>표준코드</th><th>보험코드</th><th>제품명</th><th style="min-width: 10em">업체명</th><th>규격</th></tr>
                         </thead>
                         <tbody>
                         <tr th:each="r : ${result.rows}"
@@ -57,7 +61,7 @@
                             </td>
                             <td class="code" th:text="${r.std9}">000000000</td>
                             <td>
-                                <span th:text="${r.productName}">제품명</span>
+                                <span th:text="${@text.name(r.productName)}">제품명</span>
                                 <span class="tag danger" th:if="${r.cancelDate != null}">취소</span>
                                 <span class="tag ref" th:if="${r.cancelDate == null and r.transferEndDate != null}">양도양수 종료</span>
                             </td>
@@ -77,7 +81,7 @@
             <aside class="detail" aria-label="선택한 표준코드">
                 <p class="note" th:if="${detail == null}">목록에서 표준코드를 누르면 심평원 정보가 여기에 나옵니다.</p>
                 <th:block th:if="${detail != null}">
-                    <h2 th:text="${detail.productName}">제품명</h2>
+                    <h2 th:text="${@text.name(detail.productName)}">제품명</h2>
                     <dl>
                         <dt>표준코드</dt><dd class="code" th:text="${detail.stdCode}">-</dd>
                         <dt>대표코드</dt><dd class="code" th:text="${detail.repCode} ?: '-'">-</dd>

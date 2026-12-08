@@ -43,9 +43,11 @@
                 <td th:text="${l.actorLogin} ?: '(자동)'">staff1</td>
                 <td th:text="${l.roleLabel()}">담당자</td>
                 <td><span th:text="${l.actionLabel()}">로그인</span> <span class="note code" th:text="${l.action}">LOGIN</span></td>
-                <td class="code"><span th:text="${l.targetType}">USER</span> <span th:text="${l.targetId}">staff1</span></td>
-                <td class="detail-text" th:text="${l.detail}">-</td>
-                <td class="code" th:text="${l.clientIp}">127.0.0.1</td>
+                <td th:with="href=${l.targetHref(canDecide, isAdmin)}">
+                    <a th:if="${href != null}" th:href="@{${href}}" th:text="${l.targetLabel()}">제안 #1</a>
+                    <span th:unless="${href != null}" th:text="${l.targetLabel()}">사용자 staff1</span></td>
+                <td class="detail-text" th:text="${l.detailText()}">-</td>
+                <td class="code" th:text="${l.ipLabel()}" th:title="${l.clientIp}">127.0.0.1</td>
             </tr>
             </tbody>
         </table>

@@ -80,6 +80,10 @@ public final class CheckViews {
     }
 
     /** 최근 점검 한 번 */
+    /** 품목에 걸린 승인 대기 제안 */
+    public record PendingProposal(long itemId, long proposalId) {
+    }
+
     public record RunView(Long runId, String triggerType, LocalDateTime startedAt, LocalDateTime finishedAt,
                           LocalDate baseDate, int newCnt, int keepCnt, int reopenCnt, int resolvedCnt) {
     }

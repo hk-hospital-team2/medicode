@@ -74,7 +74,8 @@
         <!-- ③ 연결 없음 -->
         <h2>연결 없음 <span class="muted" th:text="${nones.size()} + '개'">0개</span></h2>
         <p class="note">보험코드가 9자리 숫자가 아니거나 표준코드 파일에 없는 품목입니다. 점검 CHK-001에서 처리합니다.
-            후보는 병원 성분명(영문)을 심평원 제품명의 한글 성분명과 맞추고 규격·농도로 점수를 매긴 것입니다. 자동으로 연결하지 않고, 고르면 연결 변경 제안으로 갑니다.</p>
+            후보는 병원 성분명(영문)을 심평원 제품명의 한글 성분명과 맞추고 규격·농도로 점수를 매긴 것입니다. 자동으로 연결하지 않고, 고르면 연결 변경 제안으로 갑니다.
+            <strong>유력</strong>(90점 이상)은 성분과 규격이 맞고, <strong>이름만 비슷</strong>(65점 아래)은 성분 이름만 같은 다른 제품일 수 있어 그대로 고르면 안 됩니다.</p>
         <p class="empty" th:if="${nones.isEmpty()}">연결 없는 품목이 없습니다.</p>
         <table class="grid" th:unless="${nones.isEmpty()}">
             <thead><tr class="nowrap"><th>원내코드</th><th>성분명</th><th>규격</th><th>내역서 '표준코드' 값</th><th>가장 높은 후보(점수)</th></tr></thead>
@@ -87,8 +88,10 @@
                 <td class="code" th:text="${n.insCode} ?: (${n.insCodeRaw} ?: '(빈칸)')">없음</td>
                 <td th:with="u=${candidates[n.itemId]}, b=${u != null ? u.best() : null}">
                     <th:block th:if="${b != null}">
-                        <span class="code" th:text="${b.code}">0</span> <span th:text="${b.productName}">제품</span>
+                        <span class="code" th:text="${b.code}">0</span> <span th:text="${@text.name(b.productName)}">제품</span>
                         <span class="muted" th:text="'(' + ${b.score} + '점)'">(90점)</span>
+                        <span class="tag" th:classappend="${b.score >= 90} ? 'ok' : 'ref'" th:text="${b.strength()}"
+                              th:title="${b.weak()} ? '성분 이름만 같은 다른 제품일 수 있습니다' : null">유력</span>
                         <a th:href="@{/items(q=${n.hospCode}, id=${n.itemId}, tab='link')}"
                            th:text="${u.candidates.size() > 1} ? '후보 ' + ${u.candidates.size()} + '개 보기' : '보기'">후보 보기</a>
                     </th:block>

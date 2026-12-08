@@ -10,7 +10,7 @@ public record LatestRun(long runId, String triggerType, LocalDateTime startedAt,
     /** 계기를 화면 말로. */
     public String triggerLabel() {
         return switch (triggerType) {
-            case "LOAD" -> "표준코드 적재";
+            case "LOAD" -> "자동(판 적재·판 바꿈·공고 병합)";
             case "APPROVE" -> "연결 변경 승인";
             case "MFDS" -> "식약처 수집";
             case "MANUAL" -> "직접 실행";

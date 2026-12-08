@@ -77,24 +77,24 @@
                         </thead>
                         <tbody>
                         <tr th:each="r : ${result.rows}" th:classappend="${detail != null and detail.item.itemId == r.itemId} ? 'selected'">
-                            <td class="code">
-                                <a th:href="@{${f.url(result.page, r.itemId, tab)}}"
+                            <td>
+                                <a class="code nowrap" th:href="@{${f.url(result.page, r.itemId, tab)}}"
                                    th:text="${r.hospCode}">X0001</a>
                                 <span class="tag ref" th:if="${r.demo}">시연용 데이터</span>
                             </td>
-                            <td class="code">
-                                <span th:text="${r.insCode} ?: '-'">000000000</span>
+                            <td>
+                                <span class="code nowrap" th:text="${r.insCode} ?: '-'">000000000</span>
                                 <span class="note" th:if="${r.insCode != r.hospInsCode}"
                                       th:text="'(내역서 ' + (${r.hospInsCode} ?: '없음') + ')'">(내역서)</span>
                             </td>
                             <td>
                                 <span th:text="${r.ingredient}">성분</span>
                                 <span class="tag ref" th:if="${r.exitPrevent}">퇴장방지</span>
-                                <br th:if="${r.productName != null}"><span class="note" th:text="${r.productName}">제품명</span>
+                                <br th:if="${r.productName != null}"><span class="note" th:text="${@text.name(r.productName)}">제품명</span>
                             </td>
                             <td th:text="${r.spec}">규격</td>
                             <td class="nowrap" th:text="${r.linkLabel()}">① 제품코드</td>
-                            <td class="nowrap">
+                            <td>
                                 <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c})}"
                                    th:classappend="${r.urgent} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
                             </td>
@@ -139,7 +139,7 @@
                                 <td class="code"><span th:text="${s == null} ? '-' : (${s.productCode} ?: '제품코드 없음')">000000000</span>
                                     <span class="note" th:if="${s != null}" th:text="${s.viaLabel()}">제품코드로 맞음</span></td></tr>
                             <tr><td>이름</td><td th:text="${h.ingredient} ?: '-'">성분명</td>
-                                <td th:text="${s?.productName ?: '-'}">제품명</td></tr>
+                                <td th:text="${@text.name(s?.productName) ?: '-'}">제품명</td></tr>
                             <tr><td>규격</td><td th:text="${h.spec} ?: '-'">규격</td>
                                 <td th:text="${s?.spec ?: '-'}">규격</td></tr>
                             <tr><td>업체</td><td th:text="${h.company} ?: '-'">업체</td>
@@ -158,16 +158,16 @@
                                 <p>
                                     <span class="tag" th:classappend="${p != null and p.payType == '급여'} ? 'ok' : 'ref'" th:text="${pay.status()}">급여</span>
                                     보험코드 <span class="code" th:text="${pay.code}">0</span>
-                                    <th:block th:if="${p != null}"> · 상한금액 <strong th:text="${p.maxPrice} ?: '-'">0</strong>원
-                                        · 적용 <span th:text="${p.startDate}">20260101</span></th:block>
+                                    <th:block th:if="${p != null}"> · 상한금액 <strong th:text="${p.maxPriceText()}">0</strong>원
+                                        · 적용 <span th:text="${p.startDateText()}">2026-01-01</span></th:block>
                                 </p>
                                 <p class="note" th:if="${p == null}" th:text="${pay.message}">목록에 없음</p>
                                 <table class="grid" th:if="${pay.rows.size() > 1}">
                                     <thead><tr><th>적용 시작</th><th>구분</th><th>상한금액</th><th>제품명</th></tr></thead>
                                     <tbody>
                                     <tr th:each="x, st : ${pay.rows}" th:if="${st.index < 5}">
-                                        <td class="code" th:text="${x.startDate}">-</td><td th:text="${x.payType}">-</td>
-                                        <td class="num" th:text="${x.maxPrice}">-</td><td th:text="${x.name}">-</td>
+                                        <td class="code" th:text="${x.startDateText()}">-</td><td th:text="${x.payType}">-</td>
+                                        <td class="num" th:text="${x.maxPriceText()}">-</td><td th:text="${x.name}">-</td>
                                     </tr>
                                     </tbody>
                                 </table>
@@ -198,7 +198,7 @@
                             <dd class="code"><a th:href="@{/std/search(q=${x.stdCode}, id=${x.stdId})}" th:text="${x.stdCode}">880</a></dd>
                             <dt>대표코드</dt><dd class="code" th:text="${x.repCode} ?: '-'">-</dd>
                             <dt>품목기준코드</dt><dd class="code" th:text="${x.itemSeq} ?: '-'">-</dd>
-                            <dt>제품명 · 업체</dt><dd th:text="${x.productName} + ' · ' + (${x.company} ?: '-')">-</dd>
+                            <dt>제품명 · 업체</dt><dd th:text="${@text.name(x.productName)} + ' · ' + (${x.company} ?: '-')">-</dd>
                             <dt>취소일자</dt>
                             <dd><span th:if="${x.cancelDate == null}">-</span>
                                 <span class="tag danger" th:if="${x.cancelDate != null}" th:text="${x.cancelDate}">취소일</span></dd>
@@ -225,7 +225,8 @@
                         </th:block>
                         <!-- 미연결 품목 후보(MDC-011): 보여 주기만 하고, 고르면 아래 제안 폼에 코드와 근거를 채운다 -->
                         <th:block th:if="${candidates != null}">
-                            <h3>후보 <span class="note">성분명·규격으로 점수를 매긴 상위 5개, 자동으로 연결하지 않음</span></h3>
+                            <h3>후보 <span class="note">성분명·규격으로 점수를 매긴 상위 5개, 자동으로 연결하지 않음.
+                                "이름만 비슷"은 성분 이름만 같은 다른 제품일 수 있음</span></h3>
                             <p class="note" th:if="${candidates.candidates.isEmpty()}"
                                th:text="${candidates.terms.isEmpty()} ? '병원 성분명을 한글 성분명으로 바꾸지 못해 후보를 찾지 못했습니다. 표준코드 검색에서 직접 찾아 보세요.' : '한글 성분명 ' + ${candidates.terms} + '(으)로 찾았지만 맞는 제품이 없습니다.'">후보 없음</p>
                             <table class="grid" th:unless="${candidates.candidates.isEmpty()}">
@@ -234,12 +235,13 @@
                                 <tr th:each="k : ${candidates.candidates}">
                                     <td class="code"><a th:href="@{/std/search(q=${k.stdCode})}" th:text="${k.code}">0</a>
                                         <span class="note" th:unless="${k.hasProductCode}">제품코드 없음</span></td>
-                                    <td><span th:text="${k.productName}">제품</span>
+                                    <td><span th:text="${@text.name(k.productName)}">제품</span>
                                         <span class="note" th:text="(${k.company} ?: '-') + ' · ' + (${k.spec} ?: '-')">업체 · 규격</span></td>
                                     <td><strong th:text="${k.score}">90</strong>
+                                        <span class="tag" th:classappend="${k.score >= 90} ? 'ok' : 'ref'" th:text="${k.strength()}">유력</span>
                                         <span class="note" th:text="${#strings.listJoin(k.reasons, ', ')}">근거</span></td>
                                     <td><a sec:authorize="hasAnyRole('STAFF','ADMIN')"
-                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${k.productName} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
+                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${@text.name(k.productName)} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
                                 </tr>
                                 </tbody>
                             </table>
@@ -247,7 +249,8 @@
                         <!-- 연결 변경 제안(MDC-012): 담당자·관리자. 품목마다 대기 제안은 하나 -->
                         <h3>연결 변경 제안</h3>
                         <div class="info" th:if="${proposed}" role="status">제안 <strong th:text="'#' + ${proposed}">#1</strong>을 올렸습니다.
-                            승인자가 승인함에서 승인 전 확인 3가지를 보고 결재합니다.</div>
+                            승인자가 승인함에서 승인 전 확인 3가지를 보고 결재합니다.
+                            <a th:if="${backRule}" th:href="@{/checks(rule=${backRule})}" th:text="'점검 결과(' + ${backRule} + ')로 돌아가기'">점검 결과로 돌아가기</a></div>
                         <div class="alert" th:if="${proposalError}" role="alert"><strong th:text="${proposalError}">오류</strong></div>
                         <th:block th:with="pp=${detail.pendingProposal()}">
                             <p class="note" th:if="${pp != null}">
@@ -260,6 +263,7 @@
                                 <input type="hidden" name="itemId" th:value="${detail.item.itemId}">
                                 <input type="hidden" name="q" th:value="${result.filter.q}">
                                 <input type="hidden" name="sourceResultId" th:if="${draftFrom != null or from != null}" th:value="${draftFrom} ?: ${from}">
+                                <input type="hidden" name="back" th:if="${back}" th:value="${back}">
                                 <label>새 보험코드(9자리)
                                     <input name="newInsCode" required maxlength="20" inputmode="numeric" autocomplete="off"
                                            th:value="${draftCode} ?: ${newCode}" placeholder="예: 642100030">

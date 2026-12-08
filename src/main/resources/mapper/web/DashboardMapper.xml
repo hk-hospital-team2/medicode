@@ -48,6 +48,8 @@
                r.new_cnt, r.keep_cnt, r.reopen_cnt, r.resolved_cnt
           FROM check_run r
           JOIN std_code_version v ON v.version_id = r.version_id
+         -- 식약처 대조(MFDS)는 EXT 규칙만 다시 맞춘 것이라 빼고, CHK 점검을 보여 준다(바깥 변경 화면에 따로 나옴, 12-07 리허설)
+         WHERE r.trigger_type &lt;&gt; 'MFDS'
          ORDER BY r.started_at DESC, r.run_id DESC
          LIMIT 1
     </select>
