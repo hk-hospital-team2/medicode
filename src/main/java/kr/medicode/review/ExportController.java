@@ -77,8 +77,8 @@ public class ExportController {
     @GetMapping("/export/checks.csv")
     public void checks(@RequestParam String rule, @RequestParam(defaultValue = "false") boolean all,
                        @RequestParam(required = false) String status, @RequestParam(defaultValue = "false") boolean urgent,
-                       HttpServletResponse res) throws IOException {
-        var rows = checks.results(rule, all, status, urgent);
+                       @RequestParam(required = false) String q, HttpServletResponse res) throws IOException {
+        var rows = checks.results(rule, all, status, urgent, false, q);
         audit.record("CSV_EXPORT", "CHECK_RULE", rule, "점검 결과 " + rows.size() + "행");
         try (CSVPrinter p = CsvExport.open(res, "점검결과_" + rule)) {
             p.printRecord("규칙", "원내코드", "성분명", "규격", "입찰그룹", "그룹", "원인 값", "우선순위", "이번 점검", "처리 상태",

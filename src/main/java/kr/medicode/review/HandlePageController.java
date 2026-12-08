@@ -29,7 +29,8 @@ public class HandlePageController {
                          @RequestParam(defaultValue = "false") boolean urgent,
                          @RequestParam(defaultValue = "false") boolean all,
                          @RequestParam(defaultValue = "false") boolean oldest,
-                         @RequestParam(defaultValue = "1") int page, RedirectAttributes ra) {
+                         @RequestParam(defaultValue = "1") int page,
+                         @RequestParam(required = false) String q, RedirectAttributes ra) {
         try {
             ra.addFlashAttribute("handled", service.handleBulk(ids, status, note));
         } catch (HandleException e) {
@@ -52,6 +53,9 @@ public class HandlePageController {
         }
         if (oldest) {
             ra.addAttribute("oldest", true);
+        }
+        if (q != null && !q.isBlank()) {
+            ra.addAttribute("q", q);
         }
         if (page > 1) {   // 보던 쪽으로(넘치면 /checks 가 마지막 쪽으로 맞춘다)
             ra.addAttribute("page", page);

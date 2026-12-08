@@ -34,7 +34,7 @@ public class CheckPageController {
     public String page(@RequestParam(required = false) String rule, @RequestParam(defaultValue = "false") boolean all,
                        @RequestParam(required = false) String status, @RequestParam(defaultValue = "false") boolean urgent,
                        @RequestParam(defaultValue = "false") boolean oldest, @RequestParam(defaultValue = "1") int page,
-                       Authentication auth, Model model) {
+                       @RequestParam(required = false) String q, Authentication auth, Model model) {
         List<CheckViews.RuleTab> tabs = service.tabs();
         String selected = tabs.stream().map(CheckViews.RuleTab::ruleId).filter(id -> id.equals(rule)).findFirst()
                 .orElse(tabs.isEmpty() ? null : tabs.get(0).ruleId());
@@ -43,7 +43,7 @@ public class CheckPageController {
         CheckViews.ResultPage result = selected == null ? new CheckViews.ResultPage(List.of(), 0, 1, CheckService.PAGE_SIZE)
                 : service.resultPage(selected, all, st, urgent,
                         // 그룹으로 묶는 규칙(CHK-005)은 같은 그룹이 붙어 있어야 해서 정렬을 바꾸지 않는다
-                        oldest && (tab == null || !tab.countByGroup()), page);
+                        oldest && (tab == null || !tab.countByGroup()), q, page);
         List<CheckViews.ResultItem> items = result.items();
         // 그룹으로 처리하는 규칙(CHK-005)은 그룹 머리에 고르기 칸 하나. 그룹 안 미처리 대상 하나를 보내면 서버가 그룹 전체를 처리한다
         Map<String, Long> groupPick = new HashMap<>();
@@ -58,6 +58,7 @@ public class CheckPageController {
         model.addAttribute("status", st);
         model.addAttribute("urgent", urgent);
         model.addAttribute("oldest", oldest);
+        model.addAttribute("q", CheckService.query(q));
         model.addAttribute("items", items);
         model.addAttribute("result", result);
         model.addAttribute("groupPick", groupPick);

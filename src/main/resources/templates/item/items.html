@@ -94,7 +94,7 @@
                             <td class="nowrap" th:text="${r.spec}">규격</td>
                             <td class="nowrap" th:text="${r.linkLabel()}">① 제품코드</td>
                             <td>
-                                <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c})}"
+                                <a class="tag" th:each="c : ${r.checkList()}" th:href="@{/checks(rule=${c}, q=${r.hospCode})}"
                                    th:classappend="${r.urgent} ? 'danger' : 'ref'" th:text="${c}">CHK-001</a>
                             </td>
                         </tr>
@@ -303,7 +303,7 @@
                             <thead><tr><th>규칙</th><th>원인 값</th><th>구분</th><th>재점검</th><th>처리</th></tr></thead>
                             <tbody>
                             <tr th:each="c : ${detail.checks}">
-                                <td><a class="code" th:href="@{/checks(rule=${c.ruleId}, all=${c.resolved()} ? true : null)}" th:text="${c.ruleId}">CHK-001</a><br>
+                                <td><a class="code" th:href="@{/checks(rule=${c.ruleId}, all=${c.resolved()} ? true : null, q=${h.hospCode})}" th:text="${c.ruleId}">CHK-001</a><br>
                                     <span class="note" th:text="${c.ruleName}">규칙 이름</span></td>
                                 <td th:if="${c.noticeSource == null}" class="code" th:text="${c.causeValue}">원인</td>
                                 <td th:if="${c.noticeSource != null}">

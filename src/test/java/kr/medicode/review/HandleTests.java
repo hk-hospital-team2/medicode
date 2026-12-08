@@ -233,10 +233,15 @@ class HandleTests {
                 .satisfies(x -> assertThat(x.row().hospCode()).isEqualTo("DEMO14"));
 
         // 화면 쪽 나누기: 건수는 거른 조건 그대로, 없는 쪽 번호는 마지막 쪽으로
-        var page = check.resultPage("CHK-004", false, "EXCEPT", false, false, 99);
+        var page = check.resultPage("CHK-004", false, "EXCEPT", false, false, null, 99);
         assertThat(page.total()).isEqualTo(2);
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.items()).hasSize(2);
+
+        // 원내코드 검색: 그 품목 것만(건수도 같은 조건)
+        var one = check.resultPage("CHK-003", false, null, false, false, " DEMO14 ", 1);
+        assertThat(one.total()).isEqualTo(1);
+        assertThat(one.items()).singleElement().satisfies(x -> assertThat(x.row().hospCode()).isEqualTo("DEMO14"));
     }
 
     @Test

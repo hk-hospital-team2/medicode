@@ -106,10 +106,11 @@
                 </label>
                 <label class="check"><input type="checkbox" name="urgent" value="true" th:checked="${urgent}"> 우선 검토만</label>
                 <label class="check"><input type="checkbox" name="all" value="true" th:checked="${all}"> 해소된 대상도 보기</label>
+                <label>원내코드·성분명 <input name="q" type="search" th:value="${q}" maxlength="100" placeholder="일부만 적어도 됨"></label>
                 <label class="check" th:unless="${tab.countByGroup}"><input type="checkbox" name="oldest" value="true" th:checked="${oldest}"> 오래 걸린 것부터</label>
                 <button type="submit" class="btn">거르기</button>
-                <a th:if="${status != null or urgent or all or oldest}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
-                <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null)}">이 조건 그대로 CSV 내려받기</a>
+                <a th:if="${status != null or urgent or all or oldest or q != null}" th:href="@{/checks(rule=${rule})}">거르기 지우기</a>
+                <a th:href="@{/export/checks.csv(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, q=${q})}">이 조건 그대로 CSV 내려받기</a>
             </form>
             <p class="note">
                 <th:block th:switch="${rule}">
@@ -137,6 +138,7 @@
             <input type="hidden" name="urgent" th:if="${urgent}" value="true">
             <input type="hidden" name="all" th:if="${all}" value="true">
             <input type="hidden" name="oldest" th:if="${oldest}" value="true">
+            <input type="hidden" name="q" th:if="${q}" th:value="${q}">
             <input type="hidden" name="page" th:value="${result.page}">
             <table class="grid">
                 <thead>
@@ -276,8 +278,8 @@
                 </tbody>
             </table>
             <nav class="pager" aria-label="쪽 이동" th:if="${result.totalPages() > 1}">
-                <a th:if="${result.hasPrev()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, page=${result.page - 1})}">← 이전 100건</a>
-                <a th:if="${result.hasNext()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, page=${result.page + 1})}">다음 100건 →</a>
+                <a th:if="${result.hasPrev()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, q=${q}, page=${result.page - 1})}">← 이전 100건</a>
+                <a th:if="${result.hasNext()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, q=${q}, page=${result.page + 1})}">다음 100건 →</a>
             </nav>
 
             <fieldset class="handle-panel" th:if="${canHandle}" th:disabled="${handleableCount == 0}">

@@ -160,10 +160,11 @@
            <if test="!all">AND c.run_state &lt;&gt; 'RESOLVED'</if>
            <if test="status != null">AND c.status = #{status}</if>
            <if test="urgent">AND c.priority_flag = 'URGENT'</if>
+           <if test="q != null">AND (h.hosp_code LIKE CONCAT('%', #{q}, '%') OR h.ingredient LIKE CONCAT('%', #{q}, '%'))</if>
     </sql>
 
     <select id="resultCount" resultType="long">
-        SELECT COUNT(*) FROM check_result c <include refid="resultWhere"/>
+        SELECT COUNT(*) FROM check_result c JOIN hospital_item h ON h.item_id = c.item_id <include refid="resultWhere"/>
     </select>
 
     <select id="latestRun" resultType="kr.medicode.check.CheckViews$RunView">
