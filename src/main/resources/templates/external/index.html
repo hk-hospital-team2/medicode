@@ -85,6 +85,7 @@
                 </nav>
 
                 <p class="empty" th:if="${rows.isEmpty()}">해당하는 안내 행이 없습니다.</p>
+                <div class="table-scroll">
                 <table class="grid" th:unless="${rows.isEmpty()}">
                     <thead>
                     <tr class="nowrap"><th>행</th><th>변경 전(보험코드 · 제품 · 업체)</th><th></th><th>변경 후(보험코드 · 제품 · 업체)</th>
@@ -123,6 +124,7 @@
                     </tr>
                     </tbody>
                 </table>
+                </div>
             </th:block>
         </th:block>
 

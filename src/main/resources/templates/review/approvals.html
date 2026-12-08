@@ -77,7 +77,8 @@
                     <dl>
                         <dt>원내코드</dt>
                         <dd><a class="code" th:href="@{/items(q=${p.hospCode}, id=${p.itemId}, tab='link')}" th:text="${p.hospCode}">X</a>
-                            <span th:text="${p.ingredient}">성분</span> <span class="muted" th:text="${p.spec}">규격</span></dd>
+                            <span th:text="${p.ingredient}">성분</span> <span class="muted" th:text="${p.spec}">규격</span>
+                            <span class="tag ref" th:if="${p.demo}">시연용 데이터</span></dd>
                         <dt>보험코드</dt>
                         <dd><span class="code" th:text="${p.oldInsCode} ?: '(없음)'">-</span> → <strong class="code" th:text="${p.newInsCode}">-</strong></dd>
                         <dt>근거</dt><dd th:text="${p.reason}">근거</dd>

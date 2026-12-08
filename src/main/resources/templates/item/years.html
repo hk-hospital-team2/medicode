@@ -85,7 +85,8 @@
                         <th th:text="${d.from} + ' 보험코드'">이전 보험코드</th><th></th><th th:text="${d.to} + ' 보험코드'">다음 보험코드</th></tr></thead>
                     <tbody>
                     <tr th:each="k : ${rows}" th:classappend="${tab == 'kept' and k.codeChanged()} ? 'warn'">
-                        <td class="code"><a th:href="@{/items(q=${k.hospCode()})}" th:text="${k.hospCode()}">A001</a></td>
+                        <td class="code"><a th:href="@{/items(q=${k.hospCode()})}" th:text="${k.hospCode()}">A001</a>
+                            <span class="tag ref" th:if="${#strings.startsWith(k.after.noticeNo, 'DEMO')}">시연용 데이터</span></td>
                         <td th:text="${k.after.ingredient}">성분</td>
                         <td th:text="${k.after.spec}">규격</td>
                         <td th:text="${k.after.bidGroup}">그룹</td>
@@ -115,7 +116,8 @@
                         <td th:text="${r.bidGroup}">그룹</td>
                         <td th:text="${r.exitPrevent} ? 'Y' : ''"></td>
                         <td class="code" th:text="${r.insCode} ?: '-'">012345678</td>
-                        <td class="code" th:text="${r.noticeNo}">11449</td>
+                        <td class="code"><span th:text="${r.noticeNo}">11449</span>
+                            <span class="tag ref" th:if="${#strings.startsWith(r.noticeNo, 'DEMO')}">시연용 데이터</span></td>
                     </tr>
                     </tbody>
                 </table>

@@ -140,6 +140,7 @@
             <input type="hidden" name="oldest" th:if="${oldest}" value="true">
             <input type="hidden" name="q" th:if="${q}" th:value="${q}">
             <input type="hidden" name="page" th:value="${result.page}">
+            <div class="table-scroll">
             <table class="grid">
                 <thead>
                 <tr>
@@ -277,6 +278,7 @@
                 </th:block>
                 </tbody>
             </table>
+            </div>
             <nav class="pager" aria-label="쪽 이동" th:if="${result.totalPages() > 1}">
                 <a th:if="${result.hasPrev()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, q=${q}, page=${result.page - 1})}">← 이전 100건</a>
                 <a th:if="${result.hasNext()}" th:href="@{/checks(rule=${rule}, status=${status}, urgent=${urgent} ? true : null, all=${all} ? true : null, oldest=${oldest} ? true : null, q=${q}, page=${result.page + 1})}">다음 100건 →</a>
