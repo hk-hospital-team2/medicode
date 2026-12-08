@@ -240,7 +240,7 @@
                                         <span class="tag" th:classappend="${k.score >= 90} ? 'ok' : 'ref'" th:text="${k.strength()}">유력</span>
                                         <span class="note" th:text="${#strings.listJoin(k.reasons, ', ')}">근거</span></td>
                                     <td><a sec:authorize="hasAnyRole('STAFF','ADMIN')"
-                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시(MDC-011): ' + ${@text.name(k.productName)} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
+                                           th:href="@{/items(q=${h.hospCode}, id=${h.itemId}, tab='link', newCode=${k.code}, reason='후보 제시: ' + ${@text.name(k.productName)} + ' · ' + ${#strings.listJoin(k.reasons, ', ')})}">이 코드로 제안</a></td>
                                 </tr>
                                 </tbody>
                             </table>

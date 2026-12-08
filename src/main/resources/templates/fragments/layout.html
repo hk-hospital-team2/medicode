@@ -26,7 +26,8 @@
     <!-- 식약처 수집 실패 알림 띠: 매일 자동 수집이 실패하면 바깥 변경 화면에 가지 않아도 알 수 있게(다음 수집이 성공하면 사라짐) -->
     <a class="alert-bar" sec:authorize="isAuthenticated()" th:if="${mfdsFailure != null}" th:href="@{/external(tab='mfds')}" role="alert">
         식약처 공지 수집 실패 · <span th:text="${#temporals.format(mfdsFailure.startedAt, 'MM-dd HH:mm')}">12-08 06:00</span>
-        <span th:text="${mfdsFailure.message}">까닭</span> → 바깥 변경 확인에서 다시 수집</a>
+        <span th:text="${mfdsFailure.message}">까닭</span>
+        <span sec:authorize="hasRole('ADMIN')">→ 바깥 변경 확인에서 다시 수집</span><span sec:authorize="!hasRole('ADMIN')">→ 관리자에게 다시 수집을 요청하세요</span></a>
     <!-- 인쇄할 때만 보이는 머리(결재용 출력): 출력 일시·출력자·기준 판 + 병원 결재란(담당 → 검토 → 승인) -->
     <div class="print-head" sec:authorize="isAuthenticated()" aria-hidden="true">
         <div class="print-meta">
