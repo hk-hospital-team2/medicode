@@ -274,7 +274,10 @@ class ProposalTests {
         mvc.perform(get("/api/proposals/{id}", id).with(user("staff1").roles("STAFF")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mine").value(true))
-                .andExpect(jsonPath("$.precheck.checks.length()").value(3));
+                .andExpect(jsonPath("$.precheck.checks.length()").value(3))
+                // 같은 성분인지는 확인 3가지와 따로, 참고로 함께 보낸다(승인을 막지 않음)
+                .andExpect(jsonPath("$.ingredient.level").exists())
+                .andExpect(jsonPath("$.ingredient.detail").exists());
         mvc.perform(get("/api/proposals/{id}", id).with(user("approver1").roles("APPROVER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mine").value(false));
@@ -287,6 +290,7 @@ class ProposalTests {
                 .andExpect(content().string(containsString("DEMO16")))
                 .andExpect(content().string(containsString("승인 전 확인")))
                 .andExpect(content().string(containsString("통과")))
+                .andExpect(content().string(containsString("같은 성분(참고)")))
                 .andExpect(content().string(containsString("새시연제약")))
                 .andExpect(content().string(containsString("반려 사유")));
         mvc.perform(post("/approvals/{id}/reject", id).param("reason", "").with(user("approver1").roles("APPROVER")).with(csrf()))
