@@ -14,6 +14,10 @@ import kr.medicode.review.ProposalViews.ProposalRow;
 @Mapper
 public interface ProposalMapper {
 
+    /** item_link 쓰기 차례 잡기(V20261208_0900). 트랜잭션이 끝날 때까지 자동 연결·승인 중 하나만 돈다 */
+    @Select("SELECT name FROM app_lock WHERE name = 'item_link' FOR UPDATE")
+    String lockLinks();
+
     Optional<ItemTarget> item(@Param("itemId") long itemId);
 
     /** 이 품목의 대기 제안(있으면 새 제안을 받지 않는다) */

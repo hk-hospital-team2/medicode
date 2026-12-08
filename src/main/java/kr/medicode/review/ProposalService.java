@@ -36,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>승인 전 확인 3가지: 9자리 숫자 / 현재 판에 있음(제품코드 → 대표코드 → 포장코드) / 맞는 포장이 모두 취소·양도양수 종료는 아님</li>
  *   <li>승인: 한 트랜잭션에서 이전 연결 보존(is_current = FALSE) → 새 연결(MANUAL) → 감사 기록 → 재점검(APPROVE).
  *       재점검은 전체를 돌린다(CHK-005 같은 그룹 판정이 다른 품목과 엮여 있어서. 실제 1,803개 1초 남짓)</li>
+ *   <li>승인과 자동 연결은 app_lock 행 잠금으로 차례로 돈다(지금 연결 UNIQUE 경합 방지)</li>
  *   <li>반려: 사유 필수</li>
  * </ul>
  * 본인 제안 결재 시도(403)와 확인 실패(422)는 기록을 남기고 되돌리지 않는다(쓰기 전에 거른다).
@@ -128,6 +129,7 @@ public class ProposalService {
     /** REVIEW-005: 200 결과 / 403 본인 제안 / 404 / 409 이미 결재 / 422 확인 실패 */
     @Transactional(noRollbackFor = ProposalException.class)
     public ApproveResult approve(long id) {
+        mapper.lockLinks();   // 자동 연결과 겹치지 않게(같은 품목 지금 연결 둘 → 500 방지)
         ProposalRow p = decidable(id, "PROPOSAL_APPROVE");
         Precheck pc = precheck(p.newInsCode());
         String pcJson = json.writeValueAsString(pc);
