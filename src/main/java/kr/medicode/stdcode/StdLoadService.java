@@ -3,6 +3,7 @@ package kr.medicode.stdcode;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.CharacterCodingException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -109,6 +110,7 @@ public class StdLoadService {
         if (!running.compareAndSet(false, true)) {
             throw new StdLoadException(HttpStatus.CONFLICT, "다른 표준코드 적재가 진행 중입니다. 끝난 뒤 다시 올려 주세요.");
         }
+        Path copied = null;
         try {
             if (mapper.existsBaseDate(date)) {
                 throw new StdLoadException(HttpStatus.CONFLICT,
@@ -117,18 +119,18 @@ public class StdLoadService {
             Files.createDirectories(uploadDir);
             Path file = uploadedFile(date);
             Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+            copied = file;
 
             List<String> problems = checkHeader(file);
             if (!problems.isEmpty()) {
-                Files.deleteIfExists(file);
                 throw new StdLoadException(HttpStatus.BAD_REQUEST,
                         "열 이름·개수가 기존 형식과 달라 적재하지 않았습니다.", problems);
             }
             problems = checkCodes(file);
             if (!problems.isEmpty()) {
-                Files.deleteIfExists(file);
                 throw new StdLoadException(HttpStatus.BAD_REQUEST, "표준코드 값이 원본과 달라 적재하지 않았습니다.", problems);
             }
+            copied = null;   // 여기부터는 판이 생기므로 다시 실행(rerun)에 쓸 파일을 남긴다
             String name = displayName(originalName);
             mapper.insertVersion(date, name, currentLogin());
             long versionId = mapper.findVersionId(date);
@@ -136,6 +138,9 @@ public class StdLoadService {
             return new Ticket(versionId, date, file);
         } catch (IOException | RuntimeException e) {
             running.set(false);
+            if (copied != null) {   // 확인에서 막히거나 읽다 실패한 파일은 남기지 않는다
+                Files.deleteIfExists(copied);
+            }
             throw e;
         }
     }
@@ -321,7 +326,8 @@ public class StdLoadService {
     }
 
     private static List<String> checkCodes(Path file) throws IOException {
-        try (BufferedReader r = Files.newBufferedReader(file, StdCsvLineReader.CP949)) {
+        // 머리글은 엄격히 봤으니, 본문은 적재처럼 깨진 글자를 대체 문자로 읽는다(한 글자 때문에 500 나지 않게)
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(Files.newInputStream(file), StdCsvLineReader.CP949))) {
             return StdCsvFormat.checkCodes(r);
         }
     }

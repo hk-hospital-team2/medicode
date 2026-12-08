@@ -1,5 +1,6 @@
 package kr.medicode.stdcode;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
@@ -40,28 +41,30 @@ public final class StdCsvFormat {
      * 적재 전에 표준코드 열을 훑는다(MDC-003 ②). 13자리 표준코드 가운데 절반 넘게 뒤 7자리가 0이면(예: 8806420000000)
      * 엑셀에서 열었다 저장해 코드가 숫자로 바뀐(앞 6자리만 남은) 파일로 보고 문제를 돌려준다. 비어 있으면 맞는 것.
      * 실제 원본(2025-10-31·2026-08-31판)에는 이런 코드가 한 행도 없다.
+     * 적재(StdCsvLineReader·toRow)처럼 한 줄씩 나눠, 따옴표가 깨진 줄 하나 때문에 전체가 멈추지 않게 그 줄만 건너뛴다.
      */
     public static List<String> checkCodes(Reader in) throws IOException {
         long codes = 0;
         long zeroTail = 0;
         String example = null;
-        try (CSVParser p = CSVParser.parse(in, FORMAT)) {
-            boolean header = true;
-            for (CSVRecord r : p) {
-                if (header) {
-                    header = false;
-                    continue;
-                }
-                if (r.size() != HEADER.size()) {
-                    continue;
-                }
-                String code = r.get(STD_CODE).strip();
-                if (isDigits(code, 13)) {
-                    codes++;
-                    if (code.endsWith("0000000")) {
-                        zeroTail++;
-                        example = example == null ? code : example;
-                    }
+        BufferedReader r = new BufferedReader(in);
+        r.readLine();   // 머리글
+        for (String line = r.readLine(); line != null; line = r.readLine()) {
+            List<String> f;
+            try {
+                f = split(line);
+            } catch (IOException | RuntimeException e) {
+                continue;
+            }
+            if (f.size() != HEADER.size()) {
+                continue;
+            }
+            String code = f.get(STD_CODE).strip();
+            if (isDigits(code, 13)) {
+                codes++;
+                if (code.endsWith("0000000")) {
+                    zeroTail++;
+                    example = example == null ? code : example;
                 }
             }
         }

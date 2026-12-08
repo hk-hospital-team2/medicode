@@ -22,6 +22,17 @@ class StdCsvFormatTests {
     }
 
     @Test
+    void checkCodesSkipsBrokenLineInsteadOfFailing() throws Exception {
+        String ok = line("가짜정", "가짜제약", "200000001", "8806400000017", "8806400000017", "640000001", "", "", "");
+        String broken = "가짜\"정,따옴표가 안 닫힘,\"끝";
+        assertThat(StdCsvFormat.checkCodes(new java.io.StringReader(String.join("\n", HEADER, ok, broken, ok)))).isEmpty();
+        // 깨진 줄이 있어도 엑셀로 망가진 코드(뒤 7자리 0)는 여전히 잡는다
+        String excel = line("가짜정", "가짜제약", "200000001", "8806400000000", "8806400000000", "640000001", "", "", "");
+        assertThat(StdCsvFormat.checkCodes(new java.io.StringReader(String.join("\n", HEADER, broken, excel, excel, ok))))
+                .singleElement().asString().contains("8806400000000");
+    }
+
+    @Test
     void headerMustMatchExactly() {
         assertThat(StdCsvFormat.checkHeader(HEADER)).isEmpty();
         assertThat(StdCsvFormat.checkHeader("﻿" + HEADER)).isEmpty();
