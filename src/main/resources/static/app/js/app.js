@@ -1031,6 +1031,8 @@ $('#tb-xls').onclick=()=>{
   const url={items:()=>'/export/items.csv?'+params(),
     review:()=>'/export/checks.csv?'+reviewParams(),
     prop:()=>'/export/changes.csv?status='+($('#p-st').value||'ALL')}[cur];
+  // 승인함 CSV는 승인자·관리자만 받을 수 있다(서버 403). 담당자 '내 제안'에서 누르면 권한 없음 페이지로 넘어가 버리던 것을 막는다(12-08 QA)
+  if(cur==='prop'&&!CAN_DECIDE){msg('승인함 CSV는 승인자·관리자만 내려받을 수 있습니다. 내 제안의 결과는 이 목록에서 확인하세요.');return}
   if(!url){msg('약품마스터 조회, 점검대상 관리, 승인함 화면에서 쓸 수 있습니다.');return}
   location.href=url();
   sbmsg(cur==='review'&&$('#r-q').value.trim()?'CSV를 내려받습니다. 검색어는 CSV에 반영되지 않습니다.':'지금 조건 그대로 CSV를 내려받습니다.');
