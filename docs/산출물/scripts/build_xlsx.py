@@ -195,7 +195,7 @@ def build_wbs():
     clear_below(ws, 1)
     start = dt.date(2026, 11, 23)
     days = [start + dt.timedelta(d) for d in range((dt.date(2026, 12, 11) - start).days + 1)]
-    base = dt.date(2026, 12, 6)
+    base = dt.date(2026, *map(int, D.WBS_BASE.split("-")))   # 기준일(data.WBS_BASE)
     C0 = 7                                           # 첫 날짜 열(G)
     last = C0 + len(days) - 1
     widths(ws, [12, 12, 12, 36, 17, 11] + [5.5] * len(days))

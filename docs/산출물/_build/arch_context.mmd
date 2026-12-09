@@ -12,7 +12,7 @@ flowchart LR
         SVC --> JOB --> MAP
         JOB --> RC
     end
-    DB[("MariaDB 11.8 (Docker)<br/>업무 테이블 17 · BATCH_* · Flyway 이력<br/>앱 계정 medicode_app: 데이터만<br/>audit_log 수정·삭제는 트리거가 거절")]
+    DB[("MariaDB 11.8 (Docker)<br/>업무 테이블 19 · BATCH_* · Flyway 이력<br/>앱 계정 medicode_app: 데이터만<br/>audit_log 수정·삭제는 트리거가 거절")]
     EXT["공공데이터포털<br/>식약처 공급중단 · 회수 API<br/>(심평원 약가기준 · Should)"]
     F["파일 입력(화면에서 올림)<br/>표준코드 CSV(cp949) · 입찰 내역서 xlsx · 제조사 변경 xlsx<br/>원본은 각자 PC data/raw (저장소 제외)"]
     U -- "HTTP 세션 쿠키" --> SEC

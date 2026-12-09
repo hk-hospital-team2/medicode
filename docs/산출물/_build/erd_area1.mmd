@@ -27,6 +27,9 @@ erDiagram
         BIGINT updated_by FK "바꾼 사람 → app_user"
         DATETIME updated_at "바꾼 시각"
     }
+    app_lock {
+        VARCHAR(40) name PK "잠금 이름: item_link"
+    }
     bid_notice {
         BIGINT notice_id PK "다른 영역: 병원 목록"
     }
@@ -51,3 +54,4 @@ erDiagram
     style app_user fill:#DDEBF7,stroke:#7F7F7F
     style audit_log fill:#DDEBF7,stroke:#7F7F7F
     style app_setting fill:#DDEBF7,stroke:#7F7F7F
+    style app_lock fill:#DDEBF7,stroke:#7F7F7F

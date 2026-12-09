@@ -11,6 +11,7 @@ erDiagram
         DATETIME retired_at "폐기 시각"
         BIGINT proposal_id FK "승인으로 생겼으면 → link_propo"
         DATETIME created_at "만든 시각"
+        BIGINT current_item_id UK "지금 연결의 품목"
     }
     link_proposal {
         BIGINT proposal_id PK "일련번호"
