@@ -195,11 +195,11 @@ def wire_frame(s, scr):
         for i, c in enumerate(scr["cards"]):
             box(s, cx + i * (gw + 70000), cy + 280000, gw, 520000, f"{c}\n000", 7, WHITE, LINE, NAVY, True)
         text(s, cx, cy + 880000, cw, 200000, "규칙별 점검 결과", 8, True)
-        rules = ["CHK-001", "CHK-002", "CHK-003", "CHK-004", "CHK-005", "CHK-006", "CHK-007", "EXT-001"]
-        gw2 = (cw - 3 * 70000) / 4
+        rules = ["CHK-001", "CHK-002", "CHK-003", "CHK-004", "CHK-005", "CHK-006", "CHK-010", "CHK-012", "EXT-001", "EXT-002"]
+        gw2 = (cw - 4 * 70000) / 5
         for i, r in enumerate(rules):
-            box(s, cx + (i % 4) * (gw2 + 70000), cy + 1100000 + (i // 4) * 430000, gw2, 380000,
-                f"{r}\n건수 · 미처리 · 우선 · 처리율", 6.5, WHITE, LINE)
+            box(s, cx + (i % 5) * (gw2 + 70000), cy + 1100000 + (i // 5) * 430000, gw2, 380000,
+                f"{r}\n건수·미처리·우선·처리율", 6, WHITE, LINE)
         text(s, cx, cy + 2000000, cw, 200000, "최근 재점검", 8, True)
         for i in range(3):
             box(s, cx, cy + 2220000 + i * 210000, cw, 200000,
@@ -320,11 +320,11 @@ STACK = [
     ("DevOps (형상관리)", ["Git · GitHub", "GitHub Actions (CI)", "Docker Compose", "기준선 태그"]),
     ("Dev Tools · OS", ["IntelliJ IDEA", "Docker Desktop", "Windows 11 (개발 · 시연 PC)"]),
 ]
-PKGS = [("common", "D", "보안 설정 · 공통 설정 · 예외 처리"), ("user", "D", "MDC-001 로그인 · 002 권한"),
-        ("audit", "D", "MDC-022 감사 이력(추가만)"), ("web", "D", "공통 화면 · MDC-024 대시보드"),
-        ("stdcode", "A", "MDC-003 적재 · 004 판 비교 · 005 검색"), ("item", "A", "MDC-006 업로드 · 007 병합 · 008 조회(C)"),
-        ("link", "B", "MDC-010 자동 연결 · 011 후보"), ("check", "B", "MDC-013~019 점검 규칙 · 025 정확도"),
-        ("review", "C", "MDC-012 제안·승인 · 020 처리·재점검 · 023 CSV"), ("external", "A", "MDC-021 제조사 변경 · 027 식약처 · 026 급여")]
+PKGS = [("common", "김태경", "보안 설정 · 공통 설정 · 예외 처리"), ("user", "지승현", "MDC-001 로그인 · 002 권한"),
+        ("audit", "지승현", "MDC-022 감사 이력(추가만)"), ("web", "임종서", "공통 화면 · MDC-024 대시보드(지승현)"),
+        ("stdcode", "김태경", "MDC-003 적재 · 004 판 비교 · 005 검색(지승현)"), ("item", "김태경", "MDC-006 업로드 · 007 병합 · 008 조회(임종서)"),
+        ("link", "김형준", "MDC-010 자동 연결 · 011 후보"), ("check", "김형준", "MDC-013~019 점검 규칙 · 025 정확도"),
+        ("review", "임종서", "MDC-012 제안·승인 · 020 처리·재점검 · 023 CSV(김형준)"), ("external", "임종서", "MDC-027 식약처 · 021 제조사 변경(지승현) · 026 급여(김형준)")]
 
 
 def build_arch():
@@ -389,7 +389,7 @@ def build_arch():
             c.fill.fore_color.rgb = WHITE if i % 2 else LIGHT
             set_text(c, v if j else f"kr.medicode.{v}", 11, j == 0, RGBColor(0, 0, 0))
     text(s, 457200, 1050000 + 400000 * (len(PKGS) + 1) + 80000, W - 914400, 300000,
-         "흐름: Controller(화면·요청) → Service(업무 규칙, @Transactional) → Mapper(SQL). 담당 A~D는 역할 확정 후 이름으로 바꿈",
+         "흐름: Controller(화면·요청) → Service(업무 규칙, @Transactional) → Mapper(SQL). 담당은 WBS 책임자와 같음",
          11, False, GREY)
     out = os.path.join(OUT_DIR, "8.System_Architecture.pptx")
     prs.save(out)

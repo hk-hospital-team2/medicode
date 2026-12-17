@@ -314,7 +314,7 @@ def build_itest():
         put(ws, 3, i, h, head)
     day = D.ITEST_DATE[5:]
     for r, (tid, name, expect, actual, res, note) in enumerate(D.ITEST, 4):
-        row = [tid, name, expect, day, D.AUTHOR, res, actual, BUG_OF.get(tid, ""), note]
+        row = [tid, name, expect, day, D.ITEST_BY.get(tid, "전원"), res, actual, BUG_OF.get(tid, ""), note]
         for c, v in enumerate(row, 1):
             put(ws, r, c, v, left if len(str(v)) > 12 else cen, True)
     r = 4 + len(D.ITEST)
