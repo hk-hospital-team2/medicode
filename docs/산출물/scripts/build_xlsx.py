@@ -198,7 +198,7 @@ def build_wbs():
     base = dt.date(2026, *map(int, D.WBS_BASE.split("-")))   # 기준일(data.WBS_BASE)
     C0 = 7                                           # 첫 날짜 열(G)
     last = C0 + len(days) - 1
-    widths(ws, [12, 12, 12, 36, 17, 11] + [5.5] * len(days))
+    widths(ws, [12, 12, 12, 36, 31, 11] + [5.5] * len(days))   # 책임자: 역할 + 함께한 사람
     for c, h in ((1, "WBS ID"), (2, "업무구분"), (5, "책임자")):
         put(ws, 1, c, h, st["head"])
     ws.merge_cells("A1:A5")
@@ -244,7 +244,7 @@ def build_wbs():
             put(ws, r, 1, f"WWT{n1:02d}{n2:02d}00", st["wid"])
             put(ws, r, 3, f"{wid} {name}", st["name"])
             ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=4)
-            put(ws, r, 5, D.owner_label(own) if own in D.OWNER_NAME else own, st["own"])
+            put(ws, r, 5, D.owner_label(own), st["own"])
             put(ws, r, 6, wt / total_w, st["wt"])
             children[lvl1_rows[-1]].append(r)
             done = stt == "완료" and as_ and ae
